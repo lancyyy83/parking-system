@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { Car, Bike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
+import Modal from '../../components/Modal';
 
 // Defined locally to prevent Vite import errors
 type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
@@ -17,6 +18,9 @@ interface VehicleInfo {
 }
 
 const CheckIn = () => {
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const navigate = useNavigate();
   const { slots, checkIn } = useParking(); // Pulling global state
   
@@ -52,13 +56,15 @@ const CheckIn = () => {
   const handleNext = () => {
     if (currentStep === 1) {
       if (!vehicleInfo.plateNumber.trim()) {
-        alert('Please enter a plate number');
+        setErrorMessage('Please enter a plate number');
+        setShowErrorModal(true);
         return;
       }
       setCurrentStep(2);
     } else if (currentStep === 2) {
       if (!selectedSlot) {
-        alert('Please select a parking slot');
+        setErrorMessage('Please select a parking slot');
+        setShowErrorModal(true);
         return;
       }
       setCurrentStep(3);
@@ -73,8 +79,7 @@ const CheckIn = () => {
 
   const handleCheckIn = () => {
     checkIn(vehicleInfo, selectedSlot, remarks); // Update global state
-    alert('Vehicle checked in successfully!');
-    navigate('/dashboard');
+    setShowSuccessModal(true);
   };
 
   return (
@@ -311,6 +316,64 @@ const CheckIn = () => {
           </div>
         </div>
       </div>
+
+      <Modal
+        isOpen={showErrorModal}
+        onClose={() => setShowErrorModal(false)}
+      >
+        <div className="text-center">
+          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
+            <span className="text-red-600 text-2xl font-bold">!</span>
+          </div>
+
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Error
+          </h2>
+
+          <p className="text-gray-600 mb-6">
+            {errorMessage}
+          </p>
+
+          <button
+            onClick={() => setShowErrorModal(false)}
+            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+          >
+            OK
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showSuccessModal}
+        onClose={() => {
+          setShowSuccessModal(false);
+          navigate('/dashboard');
+        }}
+      >
+        <div className="text-center">
+          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-green-100 rounded-full">
+            <Check size={32} className="text-green-600" />
+          </div>
+
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Check-In Successful
+          </h2>
+
+          <p className="text-gray-600 mb-6">
+            The vehicle has been successfully registered.
+          </p>
+
+          <button
+            onClick={() => {
+              setShowSuccessModal(false);
+              navigate('/dashboard');
+            }}
+            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+          >
+            Continue
+          </button>
+        </div>
+      </Modal>
     </Layout>
   );
 };

@@ -2,8 +2,11 @@ import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
 import { Search, Car, Bike, Clock, CreditCard } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
+import Modal from '../../components/Modal';
 
 const CheckOut = () => {
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
   const { parkedVehicles, checkOut } = useParking(); // Connecting to global state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null);
@@ -23,12 +26,20 @@ const CheckOut = () => {
       v.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.slot.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
+  
   const handleCheckOut = () => {
     if (!selectedVehicle) return;
 
-    checkOut(selectedVehicle.id, paymentMethod); // This will update history and free the slot globally
-    alert('Vehicle checked out successfully!');
+    setShowConfirmModal(true);
+  };
+
+  const confirmCheckOut = () => {
+    if (!selectedVehicle) return;
+
+    checkOut(selectedVehicle.id, paymentMethod);
+
+    setShowConfirmModal(false);
+    setShowSuccessModal(true);
   };
 
   const formatDateTime = (dateString: string) => {
@@ -191,6 +202,77 @@ const CheckOut = () => {
           )}
         </div>
       </div>
+
+    <Modal
+      isOpen={showConfirmModal}
+      onClose={() => setShowConfirmModal(false)}
+    >
+      <div className="text-center">
+        <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-yellow-100 rounded-full">
+          <CreditCard size={32} className="text-yellow-600" />
+        </div>
+
+        <h2 className="text-xl font-bold text-gray-900 mb-2">
+          Confirm Payment
+        </h2>
+
+        <p className="text-gray-600 mb-6">
+          Are you sure you want to process payment and check out this vehicle?
+        </p>
+
+        <div className="flex gap-3 justify-center">
+          <button
+            onClick={() => setShowConfirmModal(false)}
+            className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={confirmCheckOut}
+            className="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+          >
+            Proceed
+          </button>
+        </div>
+      </div>
+    </Modal>
+
+      <Modal
+        isOpen={showSuccessModal}
+        onClose={() => {
+          setShowSuccessModal(false);
+          navigate('/dashboard');
+        }}
+      >
+        <div className="text-center">
+          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-blue-100 rounded-full">
+            <CreditCard size={32} className="text-blue-600" />
+          </div>
+
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Check-Out Successful
+          </h2>
+
+          <p className="text-gray-600 mb-4">
+            Payment has been processed successfully.
+          </p>
+
+          <p className="text-sm text-gray-500 mb-6">
+            Payment Method: <span className="font-medium">{paymentMethod}</span>
+          </p>
+
+          <button
+            onClick={() => {
+              setShowSuccessModal(false);
+              navigate('/dashboard');
+            }}
+            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+          >
+            Continue
+          </button>
+        </div>
+      </Modal>
     </Layout>
   );
 };
