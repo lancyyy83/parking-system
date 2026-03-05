@@ -2,6 +2,30 @@ import { useMemo } from 'react';
 import Layout from '../../components/Layout';
 import { Car, TrendingUp, DollarSign, Motorbike, Clock, AlertCircle } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
+import PageWrapper from '../../components/PageWrapper';
+import { motion } from "framer-motion";
+
+const containerVariants = {
+  hidden: {},
+  visible: {
+    transition: {
+      staggerChildren: 0.15
+    }
+  }
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 25 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: "spring",
+      stiffness: 120,
+      damping: 14
+    }
+  }
+};
 
 const Dashboard = () => {
   const { parkedVehicles, slots, history } = useParking();
@@ -52,6 +76,7 @@ const Dashboard = () => {
   return (
     <Layout>
       <div className="max-w-7xl mx-auto">
+
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Parking Dashboard</h1>
@@ -59,9 +84,17 @@ const Dashboard = () => {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+
           {/* Total Spaces */}
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+          <motion.div
+            variants={itemVariants}
+            className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+              
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Total Spaces</p>
@@ -72,10 +105,12 @@ const Dashboard = () => {
                 <Car className="text-gray-600" size={24} />
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Occupancy Rate */}
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+          <motion.div
+            variants={itemVariants}
+            className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Occupancy Rate</p>
@@ -88,10 +123,12 @@ const Dashboard = () => {
                 <TrendingUp className="text-gray-600" size={24} />
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Revenue Today */}
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+                    <motion.div
+            variants={itemVariants}
+            className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Revenue Today</p>
@@ -102,10 +139,12 @@ const Dashboard = () => {
                 <DollarSign className="text-gray-600" size={24} />
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Active Vehicles */}
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+          <motion.div
+            variants={itemVariants}
+            className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Active Vehicles</p>
@@ -116,21 +155,27 @@ const Dashboard = () => {
                 <Motorbike className="text-gray-600" size={24} />
               </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
 
         {/* Currently Parked Vehicles */}
+        <PageWrapper>
         <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-8">
           <h2 className="text-xl font-bold text-gray-900 mb-6">Currently Parked Vehicles</h2>
           
           {parkedVehicles.length === 0 ? (
             <p className="text-gray-500">No vehicles currently parked.</p>
           ) : (
-            <div className="space-y-4">
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              animate="visible"
+              className="space-y-4"
+            >
               {parkedVehicles.map((vehicle) => (
-                <div
-                  key={vehicle.id}
-                  className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                <motion.div
+                  variants={itemVariants}
+                  className="flex items-center gap-4 p-4 border border-gray-200 rounded-lg hover:bg-gray-50"
                 >
                   <div className="text-gray-600">{getVehicleIcon(vehicle.vehicleType)}</div>
                   <div className="flex-1">
@@ -163,13 +208,15 @@ const Dashboard = () => {
                       </div>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
-            </div>
+            </motion.div>
           )}
         </div>
+        </PageWrapper>
 
         {/* Zone Overview */}
+        <PageWrapper>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {zones.map((zone) => {
             const occupancyPercent = zone.total > 0 ? (zone.occupied / zone.total) * 100 : 0;
@@ -194,6 +241,7 @@ const Dashboard = () => {
             );
           })}
         </div>
+        </PageWrapper>
       </div>
     </Layout>
   );

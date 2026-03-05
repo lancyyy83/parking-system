@@ -3,6 +3,7 @@ import Layout from '../../components/Layout';
 import { Search, Car, Motorbike, Clock, CreditCard } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
+import PageWrapper from '../../components/PageWrapper';
 
 const CheckOut = () => {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -61,6 +62,7 @@ const CheckOut = () => {
 
   return (
     <Layout>
+      <PageWrapper>
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
@@ -273,7 +275,9 @@ const CheckOut = () => {
           </button>
         </div>
       </Modal>
+      </PageWrapper>
     </Layout>
+    
   );
 };
 

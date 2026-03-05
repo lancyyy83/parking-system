@@ -175,6 +175,67 @@ const Reports = () => {
     ],
   };
 
+  // ────────────────────────────────────────────────
+// Payment Methods pie chart (static)
+// ────────────────────────────────────────────────
+const paymentMethodData = {
+  cash: 180,
+  gcash: 95,
+  paymaya: 70,
+  creditCard: 55,
+};
+
+const paymentPieData = {
+  labels: ['Cash', 'GCash', 'PayMaya', 'Credit Card'],
+  datasets: [
+    {
+      label: 'Payments',
+      data: [
+        paymentMethodData.cash,
+        paymentMethodData.gcash,
+        paymentMethodData.paymaya,
+        paymentMethodData.creditCard,
+      ],
+      backgroundColor: [
+        'rgba(34,197,94,0.8)',   // green
+        'rgba(59,130,246,0.8)',  // blue
+        'rgba(168,85,247,0.8)',  // purple
+        'rgba(249,115,22,0.8)',  // orange
+      ],
+      borderColor: [
+        'rgb(34,197,94)',
+        'rgb(59,130,246)',
+        'rgb(168,85,247)',
+        'rgb(249,115,22)',
+      ],
+      borderWidth: 1,
+    },
+  ],
+};
+
+const paymentPieOptions = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      position: 'bottom' as const,
+      labels: {
+        font: { size: 14 },
+        padding: 20,
+      },
+    },
+    tooltip: {
+      callbacks: {
+        label: (context: any) => {
+          const label = context.label || '';
+          const value = context.parsed || 0;
+          return `${label}: ${value} payments`;
+        },
+      },
+    },
+  },
+};
+
   const pieOptions = {
     responsive: true,
     maintainAspectRatio: false,
@@ -347,8 +408,10 @@ const Reports = () => {
 
                 <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
                   <div className="h-80">
-                    <Pie data={pieData} options={pieOptions} />
+                    <Pie data={pieData} options={pieOptions}/>
+                    
                   </div>
+                  
 
                   {/* Legend / Summary below chart */}
                   <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-center">
@@ -377,11 +440,38 @@ const Reports = () => {
                 </div>
               </div>
             )}
-
             {activeTab === 'Payment Methods' && (
-              <div>
-                <h2 className="text-xl font-bold text-gray-900 mb-6">Payment Method Distribution</h2>
-                <p className="text-gray-600">Chart coming soon...</p>
+              <div className="space-y-6">
+                <h2 className="text-xl font-bold text-gray-900">Payment Method Distribution</h2>
+
+                <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                  <div className="h-80">
+                    <Pie data={paymentPieData} options={paymentPieOptions} />
+                  </div>
+
+                  {/* Summary */}
+                  <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center text-sm">
+                    <div>
+                      <div className="w-4 h-4 bg-green-500 inline-block mr-2 rounded-full"></div>
+                      Cash: {paymentMethodData.cash}
+                    </div>
+
+                    <div>
+                      <div className="w-4 h-4 bg-blue-500 inline-block mr-2 rounded-full"></div>
+                      GCash: {paymentMethodData.gcash}
+                    </div>
+
+                    <div>
+                      <div className="w-4 h-4 bg-purple-500 inline-block mr-2 rounded-full"></div>
+                      PayMaya: {paymentMethodData.paymaya}
+                    </div>
+
+                    <div>
+                      <div className="w-4 h-4 bg-orange-500 inline-block mr-2 rounded-full"></div>
+                      Credit Card: {paymentMethodData.creditCard}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>

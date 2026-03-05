@@ -4,6 +4,7 @@ import Layout from '../../components/Layout';
 import { Car, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
+import PageWrapper from '../../components/PageWrapper';
 
 // Defined locally to prevent Vite import errors
 type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
@@ -84,6 +85,7 @@ const CheckIn = () => {
 
   return (
     <Layout>
+      <PageWrapper>
       <div className="max-w-4xl mx-auto">
         {/* Header */}
         <div className="mb-8">
@@ -374,6 +376,7 @@ const CheckIn = () => {
           </button>
         </div>
       </Modal>
+      </PageWrapper>
     </Layout>
   );
 };

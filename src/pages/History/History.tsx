@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import Layout from '../../components/Layout';
 import { Search, Download, Car, Motorbike } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
+import  PageWrapper  from '../../components/PageWrapper';
 
 const History = () => {
   const { history } = useParking(); // Accessing global live history
@@ -79,6 +80,7 @@ const History = () => {
 
   return (
     <Layout>
+      <PageWrapper>
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
@@ -225,6 +227,7 @@ const History = () => {
           </div>
         </div>
       </div>
+      </PageWrapper>
     </Layout>
   );
 };
