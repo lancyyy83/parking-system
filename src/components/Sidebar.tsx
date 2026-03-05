@@ -1,14 +1,16 @@
 import { LayoutDashboard, Car, Calendar, Settings } from 'lucide-react';
 import { useSidebar } from '../context/SidebarContext';
+import { useNavigate } from 'react-router-dom';
 
 const Sidebar = () => {
   const { isOpen } = useSidebar();
+  const navigate = useNavigate();
 
   const menuItems = [
-    { icon: <LayoutDashboard size={20} />, label: 'Dashboard' },
-    { icon: <Car size={20} />, label: 'Manage Spots' },
-    { icon: <Calendar size={20} />, label: 'Bookings' },
-    { icon: <Settings size={20} />, label: 'Settings' },
+    { icon: <LayoutDashboard size={20} />, label: 'Dashboard', path: '/' },
+    { icon: <Car size={20} />, label: 'Manage Spots', path: '/spots' },
+    { icon: <Calendar size={20} />, label: 'Check In', path: '/CheckIn' },
+    { icon: <Settings size={20} />, label: 'Settings', path: '/settings' },
   ];
 
   return (
@@ -25,8 +27,9 @@ const Sidebar = () => {
       <nav className="flex-1">
         {menuItems.map((item, index) => (
           <button 
-            key={index} 
+            key={index}
             title={item.label}
+            onClick={() => navigate(item.path)}
             className="flex items-center gap-4 w-full p-3 mb-2 rounded-lg hover:bg-slate-800 transition-colors text-slate-300 hover:text-white overflow-hidden whitespace-nowrap"
           >
             <div className="min-w-[20px]">{item.icon}</div>
