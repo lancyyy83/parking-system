@@ -8,7 +8,7 @@ const Footer = () => {
       <div className="flex flex-col items-center justify-between gap-4 px-8 md:flex-row">
         {/* Copyright Section */}
         <div className="text-sm text-slate-500">
-          © {currentYear} <span className="font-semibold text-slate-800">ParkIt</span>. All rights reserved.
+          © {currentYear} <span className="font-semibold text-slate-800">PARKsys</span>. All rights reserved.
         </div>
 
         {/* Links Section */}
