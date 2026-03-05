@@ -1,14 +1,149 @@
 const express = require('express');
 const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// In-memory data store (replace with database in production)
+// Data file paths
+const DATA_DIR = path.join(__dirname, 'data');
+const VEHICLES_FILE = path.join(DATA_DIR, 'vehicles.json');
+const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
+
+// Ensure data directory exists
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+// In-memory data store (loaded from files, saved to files)
 let vehicles = [];
 let slots = [];
 let history = [];
+
+// Load data from JSON files
+const loadData = () => {
+  const errors = [];
+  
+  try {
+    if (fs.existsSync(VEHICLES_FILE)) {
+      const vehiclesData = fs.readFileSync(VEHICLES_FILE, 'utf8');
+      const parsed = JSON.parse(vehiclesData);
+      
+      // Validate each vehicle
+      if (Array.isArray(parsed)) {
+        vehicles = parsed.filter((vehicle, index) => {
+          const validation = validateVehicle(vehicle);
+          if (!validation.valid) {
+            errors.push(`Vehicle at index ${index} (ID: ${vehicle.id || 'unknown'}): ${validation.error}`);
+            return false;
+          }
+          return true;
+        });
+        
+        if (errors.length > 0) {
+          console.warn('⚠️  Some vehicles were skipped due to validation errors:');
+          errors.forEach(err => console.warn(`   - ${err}`));
+        }
+      } else {
+        console.error('Vehicles file must contain an array');
+        vehicles = [];
+      }
+    } else {
+      vehicles = [];
+      saveVehicles();
+    }
+  } catch (error) {
+    console.error('Error loading vehicles:', error.message);
+    if (error instanceof SyntaxError) {
+      console.error('   The vehicles.json file contains invalid JSON. Please check the syntax.');
+    }
+    vehicles = [];
+  }
+
+  try {
+    if (fs.existsSync(HISTORY_FILE)) {
+      const historyData = fs.readFileSync(HISTORY_FILE, 'utf8');
+      const parsed = JSON.parse(historyData);
+      
+      // Validate each history entry
+      if (Array.isArray(parsed)) {
+        history = parsed.filter((entry, index) => {
+          const validation = validateHistory(entry);
+          if (!validation.valid) {
+            errors.push(`History entry at index ${index} (ID: ${entry.id || 'unknown'}): ${validation.error}`);
+            return false;
+          }
+          return true;
+        });
+      } else {
+        console.error('History file must contain an array');
+        history = [];
+      }
+    } else {
+      history = [];
+      saveHistory();
+    }
+  } catch (error) {
+    console.error('Error loading history:', error.message);
+    if (error instanceof SyntaxError) {
+      console.error('   The history.json file contains invalid JSON. Please check the syntax.');
+    }
+    history = [];
+  }
+  
+  return errors;
+};
+
+// Save data to JSON files
+const saveVehicles = () => {
+  try {
+    fs.writeFileSync(VEHICLES_FILE, JSON.stringify(vehicles, null, 2), 'utf8');
+  } catch (error) {
+    console.error('Error saving vehicles:', error);
+  }
+};
+
+const saveHistory = () => {
+  try {
+    fs.writeFileSync(HISTORY_FILE, JSON.stringify(history, null, 2), 'utf8');
+  } catch (error) {
+    console.error('Error saving history:', error);
+  }
+};
+
+// Validate vehicle data structure
+const validateVehicle = (vehicle) => {
+  const required = ['id', 'vehicleType', 'plateNumber', 'slot', 'entryTime'];
+  const missing = required.filter(field => !vehicle[field]);
+  if (missing.length > 0) {
+    return { valid: false, error: `Missing required fields: ${missing.join(', ')}` };
+  }
+  
+  // Validate slot format
+  if (!/^[A-D][1-3]-\d{2}$/.test(vehicle.slot)) {
+    return { valid: false, error: `Invalid slot format: ${vehicle.slot}. Expected format: A1-01, B2-15, etc.` };
+  }
+  
+  // Validate vehicle type
+  const validTypes = ['Motorcycle', 'Car', 'Van', 'Truck'];
+  if (!validTypes.includes(vehicle.vehicleType)) {
+    return { valid: false, error: `Invalid vehicle type: ${vehicle.vehicleType}. Must be one of: ${validTypes.join(', ')}` };
+  }
+  
+  return { valid: true };
+};
+
+// Validate history entry
+const validateHistory = (entry) => {
+  const required = ['id', 'dateTime', 'plateNumber', 'vehicleType', 'slot', 'duration', 'fee', 'paymentMethod', 'status'];
+  const missing = required.filter(field => !entry[field]);
+  if (missing.length > 0) {
+    return { valid: false, error: `Missing required fields: ${missing.join(', ')}` };
+  }
+  return { valid: true };
+};
 
 // Initialize slots
 const initializeSlots = () => {
@@ -71,8 +206,19 @@ const initializeSlots = () => {
   }
 };
 
-// Initialize with some sample data
+// Initialize slots and load data
 initializeSlots();
+loadData();
+
+// Update slot statuses based on loaded vehicles
+vehicles.forEach((vehicle) => {
+  if (!vehicle.exitTime) {
+    const slot = slots.find((s) => s.id === vehicle.slot);
+    if (slot) {
+      slot.status = 'occupied';
+    }
+  }
+});
 
 // Helper function to calculate parking fee
 const calculateFee = (entryTime, vehicleType) => {
@@ -122,25 +268,25 @@ const formatDuration = (entryTime) => {
 // Dashboard
 app.get('/api/dashboard', (req, res) => {
   const totalSpaces = 210;
-  const occupied = vehicles.length;
+  const occupied = vehicles.filter(v => !v.exitTime).length; // Only count parked vehicles
   const available = totalSpaces - occupied;
   const occupancyRate = ((occupied / totalSpaces) * 100).toFixed(0);
   
   // Calculate revenue today
   const today = new Date().toDateString();
   const revenueToday = history
-    .filter((h) => new Date(h.exitTime).toDateString() === today)
-    .reduce((sum, h) => sum + h.fee, 0);
+    .filter((h) => new Date(h.dateTime).toDateString() === today)
+    .reduce((sum, h) => sum + (h.fee || 0), 0);
   
   // Calculate revenue this month
   const currentMonth = new Date().getMonth();
   const currentYear = new Date().getFullYear();
   const revenueMonth = history
     .filter((h) => {
-      const exitDate = new Date(h.exitTime);
+      const exitDate = new Date(h.dateTime);
       return exitDate.getMonth() === currentMonth && exitDate.getFullYear() === currentYear;
     })
-    .reduce((sum, h) => sum + h.fee, 0);
+    .reduce((sum, h) => sum + (h.fee || 0), 0);
   
   // Calculate average stay
   const totalDuration = vehicles.reduce((sum, v) => {
@@ -237,6 +383,57 @@ app.get('/api/slots', (req, res) => {
   res.json(filteredSlots);
 });
 
+// Manually add vehicle (for UI data entry)
+app.post('/api/vehicles/manual-add', (req, res) => {
+  const { vehicleType, plateNumber, brand, model, color, slot, entryTime, remarks } = req.body;
+  
+  // Validate slot availability
+  const slotObj = slots.find((s) => s.id === slot);
+  if (!slotObj) {
+    return res.status(400).json({ error: 'Invalid slot' });
+  }
+  
+  // Check if slot is already occupied
+  const isOccupied = vehicles.some((v) => v.slot === slot && !v.exitTime);
+  if (isOccupied) {
+    return res.status(400).json({ error: 'Slot is already occupied' });
+  }
+  
+  // Check if vehicle is already parked
+  const existingVehicle = vehicles.find((v) => v.plateNumber === plateNumber && !v.exitTime);
+  if (existingVehicle) {
+    return res.status(400).json({ error: 'Vehicle is already parked' });
+  }
+  
+  // Validate vehicle data
+  const vehicle = {
+    id: `v${Date.now()}`,
+    vehicleType,
+    plateNumber,
+    brand: brand || '',
+    model: model || '',
+    color: color || '',
+    slot,
+    entryTime,
+    remarks: remarks || null,
+  };
+  
+  const validation = validateVehicle(vehicle);
+  if (!validation.valid) {
+    return res.status(400).json({ error: validation.error });
+  }
+  
+  vehicles.push(vehicle);
+  
+  // Update slot status
+  slotObj.status = 'occupied';
+  
+  // Save to file
+  saveVehicles();
+  
+  res.json({ success: true, vehicle });
+});
+
 // Check-in vehicle
 app.post('/api/vehicles/check-in', (req, res) => {
   const { vehicleType, plateNumber, brand, model, color, slot, remarks } = req.body;
@@ -274,6 +471,9 @@ app.post('/api/vehicles/check-in', (req, res) => {
   
   // Update slot status
   slotObj.status = 'occupied';
+  
+  // Save to file
+  saveVehicles();
   
   res.json({ success: true, vehicle });
 });
@@ -341,7 +541,52 @@ app.post('/api/vehicles/:id/check-out', (req, res) => {
     status: 'Completed',
   });
   
+  // Save to files
+  saveVehicles();
+  saveHistory();
+  
   res.json({ success: true, vehicle });
+});
+
+// Manually add history entry (for UI data entry)
+app.post('/api/history/manual-add', (req, res) => {
+  const { plateNumber, vehicleType, slot, dateTime, duration, fee, paymentMethod, status } = req.body;
+  
+  // Validate required fields
+  if (!plateNumber || !vehicleType || !slot || !dateTime || !duration || fee === undefined || !paymentMethod || !status) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+  
+  // Validate fee is a number
+  const feeNum = parseFloat(fee);
+  if (isNaN(feeNum) || feeNum < 0) {
+    return res.status(400).json({ error: 'Fee must be a valid positive number' });
+  }
+  
+  // Create history entry
+  const entry = {
+    id: `h${Date.now()}`,
+    dateTime,
+    plateNumber,
+    vehicleType,
+    slot,
+    duration,
+    fee: feeNum,
+    paymentMethod,
+    status,
+  };
+  
+  const validation = validateHistory(entry);
+  if (!validation.valid) {
+    return res.status(400).json({ error: validation.error });
+  }
+  
+  history.push(entry);
+  
+  // Save to file
+  saveHistory();
+  
+  res.json({ success: true, entry });
 });
 
 // Get history
@@ -395,11 +640,124 @@ app.get('/api/reports', (req, res) => {
 
 // Status route
 app.get('/api/status', (req, res) => {
-  res.json({ message: 'Backend is running! 🚗', status: 'ok' });
+  res.json({ 
+    message: 'Backend is running! 🚗', 
+    status: 'ok',
+    parkedVehicles: vehicles.filter(v => !v.exitTime).length,
+    historyEntries: history.length,
+    dataFiles: {
+      vehicles: VEHICLES_FILE,
+      history: HISTORY_FILE
+    }
+  });
+});
+
+// Utility endpoint to reload data from files (useful after manual edits)
+app.post('/api/reload-data', (req, res) => {
+  const errors = loadData();
+  
+  // Update slot statuses
+  slots.forEach(slot => {
+    slot.status = 'available';
+  });
+  vehicles.forEach((vehicle) => {
+    if (!vehicle.exitTime) {
+      const slot = slots.find((s) => s.id === vehicle.slot);
+      if (slot) {
+        slot.status = 'occupied';
+      } else {
+        console.warn(`⚠️  Vehicle ${vehicle.plateNumber} has invalid slot: ${vehicle.slot}`);
+      }
+    }
+  });
+  
+  res.json({ 
+    success: true, 
+    message: 'Data reloaded from files',
+    parkedVehicles: vehicles.filter(v => !v.exitTime).length,
+    historyEntries: history.length,
+    errors: errors.length > 0 ? errors : undefined,
+    warnings: errors.length > 0 ? `${errors.length} entries were skipped due to validation errors` : undefined
+  });
+});
+
+// Validate data endpoint (check if manually added data is valid)
+app.get('/api/validate-data', (req, res) => {
+  const errors = [];
+  const warnings = [];
+  
+  // Validate vehicles
+  vehicles.forEach((vehicle, index) => {
+    const validation = validateVehicle(vehicle);
+    if (!validation.valid) {
+      errors.push({
+        type: 'vehicle',
+        index,
+        id: vehicle.id,
+        plateNumber: vehicle.plateNumber,
+        error: validation.error
+      });
+    }
+    
+    // Check if slot exists
+    const slot = slots.find(s => s.id === vehicle.slot);
+    if (!slot && !vehicle.exitTime) {
+      warnings.push({
+        type: 'vehicle',
+        id: vehicle.id,
+        plateNumber: vehicle.plateNumber,
+        warning: `Slot ${vehicle.slot} does not exist`
+      });
+    }
+    
+    // Check for duplicate parked vehicles (same plate, no exitTime)
+    const duplicates = vehicles.filter(
+      v => v.plateNumber === vehicle.plateNumber && 
+           !v.exitTime && 
+           v.id !== vehicle.id
+    );
+    if (duplicates.length > 0) {
+      warnings.push({
+        type: 'vehicle',
+        id: vehicle.id,
+        plateNumber: vehicle.plateNumber,
+        warning: `Duplicate parked vehicle found (same plate number already parked)`
+      });
+    }
+  });
+  
+  // Validate history
+  history.forEach((entry, index) => {
+    const validation = validateHistory(entry);
+    if (!validation.valid) {
+      errors.push({
+        type: 'history',
+        index,
+        id: entry.id,
+        error: validation.error
+      });
+    }
+  });
+  
+  res.json({
+    valid: errors.length === 0,
+    errors,
+    warnings,
+    summary: {
+      totalVehicles: vehicles.length,
+      parkedVehicles: vehicles.filter(v => !v.exitTime).length,
+      totalHistory: history.length,
+      errorCount: errors.length,
+      warningCount: warnings.length
+    }
+  });
 });
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   console.log(`API available at http://localhost:${PORT}/api`);
+  console.log(`Loaded ${vehicles.filter(v => !v.exitTime).length} parked vehicles`);
+  console.log(`Loaded ${history.length} history entries`);
+  console.log(`\n💡 Tip: You can edit data files in backend/data/ to add static data`);
 });

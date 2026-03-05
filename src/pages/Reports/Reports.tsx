@@ -10,6 +10,7 @@ interface RevenueData {
 
 const Reports = () => {
   const [activeTab, setActiveTab] = useState('Revenue');
+  const [isLoaded, setIsLoaded] = useState(false);
   const [stats, setStats] = useState({
     totalRevenue: 240.0,
     avgRevenue: 80.0,
@@ -20,6 +21,8 @@ const Reports = () => {
 
   useEffect(() => {
     fetchReports();
+    // Trigger animation after component mounts
+    setTimeout(() => setIsLoaded(true), 100);
   }, []);
 
   const fetchReports = async () => {
@@ -56,14 +59,22 @@ const Reports = () => {
     <Layout>
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-8">
+        <div
+          className={`mb-8 transition-all duration-700 ${
+            isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'
+          }`}
+        >
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Reports & Analytics</h1>
           <p className="text-gray-600">Comprehensive parking operation insights</p>
         </div>
 
         {/* KPI Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+          <div
+            className={`bg-white rounded-xl shadow-sm p-6 border border-gray-200 transition-all duration-700 delay-100 ${
+              isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+          >
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Total Revenue</p>
@@ -76,7 +87,11 @@ const Reports = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+          <div
+            className={`bg-white rounded-xl shadow-sm p-6 border border-gray-200 transition-all duration-700 delay-200 ${
+              isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+          >
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Avg Revenue</p>
@@ -89,7 +104,11 @@ const Reports = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+          <div
+            className={`bg-white rounded-xl shadow-sm p-6 border border-gray-200 transition-all duration-700 delay-300 ${
+              isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+          >
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Total Sessions</p>
@@ -102,7 +121,11 @@ const Reports = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+          <div
+            className={`bg-white rounded-xl shadow-sm p-6 border border-gray-200 transition-all duration-700 delay-400 ${
+              isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+          >
             <div className="flex items-start justify-between mb-4">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Avg Duration</p>
@@ -117,7 +140,11 @@ const Reports = () => {
         </div>
 
         {/* Tabs */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+        <div
+          className={`bg-white rounded-xl shadow-sm border border-gray-200 mb-6 transition-all duration-700 delay-500 ${
+            isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+          }`}
+        >
           <div className="border-b border-gray-200">
             <div className="flex gap-4 px-6">
               {['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].map((tab) => (
@@ -145,7 +172,13 @@ const Reports = () => {
                   {revenueData.map((data, index) => {
                     const height = maxRevenue > 0 ? (data.revenue / maxRevenue) * 100 : 0;
                     return (
-                      <div key={index} className="flex-1 flex flex-col items-center">
+                      <div
+                        key={index}
+                        className="flex-1 flex flex-col items-center"
+                        style={{
+                          animation: `slideUp 0.6s ease-out ${0.6 + index * 0.1}s both`,
+                        }}
+                      >
                         <div className="w-full flex items-end justify-center" style={{ height: '200px' }}>
                           <div
                             className="w-full bg-blue-500 rounded-t transition-all hover:bg-blue-600"

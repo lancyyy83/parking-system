@@ -1,0 +1,63 @@
+[
+  {
+    "id": "v1",
+    "vehicleType": "Car",
+    "plateNumber": "ABC 1234",
+    "brand": "Toyota",
+    "model": "Vios",
+    "color": "Silver",
+    "slot": "B1-01",
+    "entryTime": "2026-03-05T06:25:00.000Z",
+    "remarks": null
+  },
+  {
+    "id": "v2",
+    "vehicleType": "Motorcycle",
+    "plateNumber": "XYZ 5678",
+    "brand": "Honda",
+    "model": "Wave",
+    "color": "Red",
+    "slot": "A1-05",
+    "entryTime": "2026-03-05T07:37:00.000Z",
+    "remarks": null
+  },
+  {
+    "id": "v3",
+    "vehicleType": "Car",
+    "plateNumber": "DEF 9012",
+    "brand": "Nissan",
+    "model": "Urvan",
+    "color": "White",
+    "slot": "D1-05",
+    "entryTime": "2026-03-05T03:21:00.000Z",
+    "remarks": null
+  },
+  {
+    "id": "v1772674069306",
+    "vehicleType": "Car",
+    "plateNumber": "NHJ 2911",
+    "brand": "Toyota",
+    "model": "Rush",
+    "color": "Red",
+    "slot": "B1-02",
+    "entryTime": "2026-03-05T01:27:49.306Z",
+    "remarks": "pa park lang po ",
+    "exitTime": "2026-03-05T01:28:11.881Z",
+    "paymentMethod": "Cash",
+    "fee": 40
+  },
+  {
+    "id": "v1772674413112",
+    "vehicleType": "Motorcycle",
+    "plateNumber": "FRK 1234",
+    "brand": "Honda",
+    "model": "Click",
+    "color": "White",
+    "slot": "A1-01",
+    "entryTime": "2026-03-05T01:33:33.112Z",
+    "remarks": "",
+    "exitTime": "2026-03-05T01:35:22.402Z",
+    "paymentMethod": "Credit Card",
+    "fee": 20
+  }
+]
