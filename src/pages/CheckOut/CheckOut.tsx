@@ -6,6 +6,7 @@ import Modal from '../../components/Modal';
 import PageWrapper from '../../components/PageWrapper';
 
 const CheckOut = () => {
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const { parkedVehicles, checkOut } = useParking(); // Connecting to global state
@@ -39,9 +40,11 @@ const CheckOut = () => {
 
     checkOut(selectedVehicle.id, paymentMethod);
 
-    setShowConfirmModal(false);
+    setShowReceiptModal(false);
     setShowSuccessModal(true);
   };
+
+
 
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -231,7 +234,10 @@ const CheckOut = () => {
           </button>
 
           <button
-            onClick={confirmCheckOut}
+            onClick={() => {
+              setShowConfirmModal(false);
+              setShowReceiptModal(true);
+            }}
             className="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
           >
             Proceed
@@ -239,6 +245,117 @@ const CheckOut = () => {
         </div>
       </div>
     </Modal>
+
+    <Modal
+  isOpen={showReceiptModal}
+  onClose={() => setShowReceiptModal(false)}
+>
+  <div className="text-left font-mono">
+
+    {/* Receipt Header */}
+    <div className="text-center mb-6">
+      <h2 className="text-lg font-bold text-gray-900">
+        PARKING RECEIPT
+      </h2>
+      <p className="text-sm text-gray-500">
+        Transaction Summary
+      </p>
+    </div>
+
+    {/* Transaction Info */}
+    <div className="text-sm text-gray-600 mb-4 space-y-1">
+      <p>
+        <span className="font-medium">Transaction ID:</span>{" "}
+        {`TXN-${Date.now()}`}
+      </p>
+      <p>
+        <span className="font-medium">Date:</span>{" "}
+        {new Date().toLocaleString()}
+      </p>
+    </div>
+
+    {/* Divider */}
+    <div className="border-t border-dashed border-gray-300 my-4" />
+
+    {/* Vehicle Details */}
+    <div className="space-y-2 text-sm">
+
+      <div className="flex justify-between">
+        <span>Vehicle Type</span>
+        <span className="font-medium">
+          {selectedVehicle?.vehicleType}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Plate Number</span>
+        <span className="font-medium">
+          {selectedVehicle?.plateNumber}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Slot</span>
+        <span className="font-medium">
+          {selectedVehicle?.slot}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Duration</span>
+        <span className="font-medium">
+          {selectedVehicle?.duration}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Payment Method</span>
+        <span className="font-medium">
+          {paymentMethod}
+        </span>
+      </div>
+
+    </div>
+
+    {/* Fee Section */}
+    <div className="space-y-2 text-sm mt-4">
+
+      <div className="flex justify-between font-bold">
+        <span>Total Fee</span>
+        <span>
+          ₱{(selectedVehicle?.fee || 50).toFixed(2)}
+        </span>
+      </div>
+
+    </div>
+
+    {/* Divider */}
+    <div className="border-t border-dashed border-gray-300 my-4" />
+
+    {/* Footer */}
+    <div className="text-xs text-gray-500 text-center mb-6">
+      Please confirm to finalize check-out.
+    </div>
+
+    {/* Buttons */}
+    <div className="flex gap-4">
+      <button
+        onClick={() => setShowReceiptModal(false)}
+        className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+      >
+        Cancel
+      </button>
+
+      <button
+        onClick={confirmCheckOut}
+        className="flex-1 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+      >
+        Confirm
+      </button>
+    </div>
+
+  </div>
+</Modal>
 
       <Modal
         isOpen={showSuccessModal}

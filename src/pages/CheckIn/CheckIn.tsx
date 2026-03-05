@@ -19,6 +19,8 @@ interface VehicleInfo {
 }
 
 const CheckIn = () => {
+  const calculatedFee = 50; // Static demo fee
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -79,9 +81,15 @@ const CheckIn = () => {
   };
 
   const handleCheckIn = () => {
-    checkIn(vehicleInfo, selectedSlot, remarks); // Update global state
-    setShowSuccessModal(true);
+    setShowSummaryModal(true);
   };
+
+  const confirmCheckIn = () => {
+  checkIn(vehicleInfo, selectedSlot, remarks);
+
+  setShowSummaryModal(false);
+  setShowSuccessModal(true);
+};
 
   return (
     <Layout>
@@ -342,6 +350,125 @@ const CheckIn = () => {
           >
             OK
           </button>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showSummaryModal}
+        onClose={() => setShowSummaryModal(false)}
+      >
+        <div className="text-left font-mono">
+
+          {/* Receipt Header */}
+          <div className="text-center mb-6">
+            <h2 className="text-lg font-bold text-gray-900">
+              PARKING RECEIPT
+            </h2>
+            <p className="text-sm text-gray-500">
+              Transaction Summary
+            </p>
+          </div>
+
+          {/* Transaction Info */}
+          <div className="text-sm text-gray-600 mb-4 space-y-1">
+            <p>
+              <span className="font-medium">Transaction ID:</span>{" "}
+              {`TXN-${Date.now()}`}
+            </p>
+            <p>
+              <span className="font-medium">Date:</span>{" "}
+              {new Date().toLocaleString()}
+            </p>
+          </div>
+
+          {/* Dashed Line */}
+          <div className="border-t border-dashed border-gray-300 my-4" />
+
+          {/* Vehicle Details */}
+          <div className="space-y-2 text-sm">
+
+            <div className="flex justify-between">
+              <span>Vehicle Type</span>
+              <span className="font-medium">
+                {vehicleInfo.vehicleType}
+              </span>
+            </div>
+
+            <div className="flex justify-between">
+              <span>Plate Number</span>
+              <span className="font-medium">
+                {vehicleInfo.plateNumber}
+              </span>
+            </div>
+
+            <div className="flex justify-between">
+              <span>Brand / Model</span>
+              <span className="font-medium">
+                {vehicleInfo.brand || '-'} {vehicleInfo.model || ''}
+              </span>
+            </div>
+
+            <div className="flex justify-between">
+              <span>Color</span>
+              <span className="font-medium">
+                {vehicleInfo.color || '-'}
+              </span>
+            </div>
+
+            <div className="flex justify-between">
+              <span>Parking Slot</span>
+              <span className="font-medium">
+                {selectedSlot}
+              </span>
+            </div>
+
+            <div className="flex justify-between">
+              <span>Remarks</span>
+              <span className="font-medium">
+                {remarks || 'None'}
+              </span>
+            </div>
+          </div>
+
+          {/* Fee Section */}
+        <div className="space-y-2 text-sm mt-4">
+
+          <div className="flex justify-between">
+            <span>Parking Fee (4 hours)</span>
+            <span className="font-medium">
+              ₱{calculatedFee.toFixed(2)}
+            </span>
+          </div>
+
+        </div>
+
+        <div className="border-t border-dashed border-gray-300 my-4" />
+
+          {/* Dashed Line */}
+          <div className="border-t border-dashed border-gray-300 my-4" />
+
+          {/* Footer Note */}
+          <div className="text-xs text-gray-500 text-center mb-6">
+            Please confirm to finalize check-in.
+          </div>
+
+          {/* Buttons */}
+          <div className="flex gap-4">
+            <button
+              onClick={() => setShowSummaryModal(false)}
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              Cancel
+            </button>
+
+            <button
+              onClick={confirmCheckIn}
+              className="flex-1 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+            >
+              Confirm
+            </button>
+          </div>
+
         </div>
       </Modal>
 
