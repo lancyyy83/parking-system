@@ -10,12 +10,22 @@ import {
   LinearScale,
   PointElement,
   LineElement,
+  ArcElement,
   Tooltip,
+  Legend,
 } from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import { Line, Pie } from 'react-chartjs-2';
 
 // Register Chart.js components
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
+ChartJS.register(
+  CategoryScale, 
+  LinearScale, 
+  PointElement, 
+  LineElement, 
+  ArcElement, 
+  Tooltip, 
+  Legend
+);
 
 const Reports = () => {
   const { history } = useParking(); // live history from context
@@ -27,7 +37,6 @@ const Reports = () => {
     setTimeout(() => setIsLoaded(true), 100);
   }, []);
 
-  
   const stats = useMemo(() => {
     const totalSessions = history.length;
     const totalRevenue = history.reduce((sum, entry) => sum + (entry.fee || 0), 0);
@@ -135,6 +144,56 @@ const Reports = () => {
           font: { size: 11 },
         },
         grid: { color: '#e5e7eb', drawBorder: false },
+      },
+    },
+  };
+
+  // ────────────────────────────────────────────────
+  // Vehicle Types pie chart
+  // ────────────────────────────────────────────────
+  const vehicleTypeData = {
+    car: 120.0,
+    motorcycle: 40.0,
+  };
+
+  const pieData = {
+    labels: ['Car', 'Motorcycle'],
+    datasets: [
+      {
+        label: 'Revenue',
+        data: [vehicleTypeData.car, vehicleTypeData.motorcycle],
+        backgroundColor: [
+          'rgba(59, 130, 246, 0.8)',   // blue for Car
+          'rgba(168, 85, 247, 0.8)',   // purple for Motorcycle
+        ],
+        borderColor: [
+          'rgb(59, 130, 246)',
+          'rgb(168, 85, 247)',
+        ],
+        borderWidth: 1,
+      },
+    ],
+  };
+
+  const pieOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom' as const,
+        labels: {
+          font: { size: 14 },
+          padding: 20,
+        },
+      },
+      tooltip: {
+        callbacks: {
+          label: (context: any) => {
+            const label = context.label || '';
+            const value = context.parsed || 0;
+            return `${label}: ₱${value.toFixed(2)}`;
+          },
+        },
       },
     },
   };
@@ -282,6 +341,30 @@ const Reports = () => {
               </div>
             )}
 
+            {activeTab === 'Vehicle Types' && (
+              <div className="space-y-6">
+                <h2 className="text-xl font-bold text-gray-900">Revenue by Vehicle Type</h2>
+
+                <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                  <div className="h-80">
+                    <Pie data={pieData} options={pieOptions} />
+                  </div>
+
+                  {/* Legend / Summary below chart */}
+                  <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-center">
+                    <div>
+                      <div className="inline-block w-4 h-4 rounded-full bg-blue-500 mr-2"></div>
+                      <span className="font-medium">Car:</span> ₱{vehicleTypeData.car.toFixed(2)}
+                    </div>
+                    <div>
+                      <div className="inline-block w-4 h-4 rounded-full bg-purple-500 mr-2"></div>
+                      <span className="font-medium">Motorcycle:</span> ₱{vehicleTypeData.motorcycle.toFixed(2)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {activeTab === 'Peak Hours' && (
               <div>
                 <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
@@ -292,13 +375,6 @@ const Reports = () => {
                   <div className="w-4 h-4 bg-green-500 rounded-full"></div>
                   <span>Sessions</span>
                 </div>
-              </div>
-            )}
-
-            {activeTab === 'Vehicle Types' && (
-              <div>
-                <h2 className="text-xl font-bold text-gray-900 mb-6">Vehicle Type Distribution</h2>
-                <p className="text-gray-600">Chart coming soon...</p>
               </div>
             )}
 
