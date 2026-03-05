@@ -1,34 +1,53 @@
-import { Bell, User, Search } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3 } from 'lucide-react';
 
 const Navbar = () => {
-  return (
-    <header className="h-16 border-b bg-white flex items-center justify-between px-8">
-      {/* Search Bar */}
-      <div className="relative w-96">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-        <input 
-          type="text" 
-          placeholder="Search spots..." 
-          className="w-full pl-10 pr-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-      </div>
+  const location = useLocation();
 
-      {/* Profile & Notifications */}
-      <div className="flex items-center gap-6">
-        <button className="relative text-slate-600 hover:text-blue-600">
-          <Bell size={22} />
-          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center">3</span>
-        </button>
-        <div className="flex items-center gap-3 border-l pl-6">
-          <div className="text-right">
-            <p className="text-sm font-bold">Admin User</p>
-            <p className="text-xs text-slate-500">Manager</p>
-          </div>
-          <div className="w-10 h-10 bg-slate-200 rounded-full flex items-center justify-center">
-            <User size={24} className="text-slate-600" />
-          </div>
+  const navItems = [
+    { path: '/dashboard', label: 'Dashboard', icon: Car },
+    { path: '/check-in', label: 'Check In', icon: ArrowRight },
+    { path: '/check-out', label: 'Check Out', icon: ArrowLeft },
+    { path: '/parking-map', label: 'Parking Map', icon: MapPin },
+    { path: '/history', label: 'History', icon: Clock },
+    { path: '/reports', label: 'Reports', icon: BarChart3 },
+  ];
+
+  const isActive = (path: string) => location.pathname === path;
+
+  return (
+    <header className="h-20 border-b bg-white flex items-center justify-between px-8">
+      {/* Logo */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 bg-gray-800 rounded flex items-center justify-center">
+          <Car className="text-white" size={20} />
+        </div>
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">ParkSmart</h1>
+          <p className="text-xs text-gray-500">Parking Management System</p>
         </div>
       </div>
+
+      {/* Navigation */}
+      <nav className="flex items-center gap-1">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors ${
+                isActive(item.path)
+                  ? 'bg-gray-900 text-white'
+                  : 'text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              <Icon size={18} />
+              <span className="font-medium">{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 };

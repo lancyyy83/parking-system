@@ -1,0 +1,195 @@
+import { useState, useEffect } from 'react';
+import Layout from '../../components/Layout';
+import { DollarSign, TrendingUp, Car, Clock } from 'lucide-react';
+import axios from 'axios';
+
+interface RevenueData {
+  date: string;
+  revenue: number;
+}
+
+const Reports = () => {
+  const [activeTab, setActiveTab] = useState('Revenue');
+  const [stats, setStats] = useState({
+    totalRevenue: 240.0,
+    avgRevenue: 80.0,
+    totalSessions: 3,
+    avgDuration: 141,
+  });
+  const [revenueData, setRevenueData] = useState<RevenueData[]>([]);
+
+  useEffect(() => {
+    fetchReports();
+  }, []);
+
+  const fetchReports = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/reports');
+      setStats(response.data.stats);
+      setRevenueData(response.data.revenueData);
+    } catch (error) {
+      console.error('Error fetching reports:', error);
+      // Mock data
+      setRevenueData([
+        { date: '2026-02-27', revenue: 0 },
+        { date: '2026-02-28', revenue: 0 },
+        { date: '2026-03-01', revenue: 0 },
+        { date: '2026-03-02', revenue: 0 },
+        { date: '2026-03-03', revenue: 0 },
+        { date: '2026-03-04', revenue: 0 },
+        { date: '2026-03-05', revenue: 240.0 },
+      ]);
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const months = ['Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = months[date.getMonth()];
+    const day = date.getDate();
+    return `${month} ${day}`;
+  };
+
+  const maxRevenue = Math.max(...revenueData.map((d) => d.revenue), 240);
+
+  return (
+    <Layout>
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Reports & Analytics</h1>
+          <p className="text-gray-600">Comprehensive parking operation insights</p>
+        </div>
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Total Revenue</p>
+                <p className="text-3xl font-bold text-gray-900">₱{stats.totalRevenue.toFixed(2)}</p>
+                <p className="text-xs text-gray-500 mt-1">All time</p>
+              </div>
+              <div className="bg-gray-100 p-3 rounded-lg">
+                <DollarSign className="text-gray-600" size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Avg Revenue</p>
+                <p className="text-3xl font-bold text-gray-900">₱{stats.avgRevenue.toFixed(2)}</p>
+                <p className="text-xs text-gray-500 mt-1">Per session</p>
+              </div>
+              <div className="bg-gray-100 p-3 rounded-lg">
+                <TrendingUp className="text-gray-600" size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Total Sessions</p>
+                <p className="text-3xl font-bold text-gray-900">{stats.totalSessions}</p>
+                <p className="text-xs text-gray-500 mt-1">Completed</p>
+              </div>
+              <div className="bg-gray-100 p-3 rounded-lg">
+                <Car className="text-gray-600" size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Avg Duration</p>
+                <p className="text-3xl font-bold text-gray-900">{stats.avgDuration}</p>
+                <p className="text-xs text-gray-500 mt-1">Minutes</p>
+              </div>
+              <div className="bg-gray-100 p-3 rounded-lg">
+                <Clock className="text-gray-600" size={24} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
+          <div className="border-b border-gray-200">
+            <div className="flex gap-4 px-6">
+              {['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-4 py-3 font-medium border-b-2 transition-colors ${
+                    activeTab === tab
+                      ? 'border-gray-900 text-gray-900'
+                      : 'border-transparent text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Tab Content */}
+          <div className="p-6">
+            {activeTab === 'Revenue' && (
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Daily Revenue (Last 7 Days)</h2>
+                <div className="h-64 flex items-end justify-between gap-2">
+                  {revenueData.map((data, index) => {
+                    const height = maxRevenue > 0 ? (data.revenue / maxRevenue) * 100 : 0;
+                    return (
+                      <div key={index} className="flex-1 flex flex-col items-center">
+                        <div className="w-full flex items-end justify-center" style={{ height: '200px' }}>
+                          <div
+                            className="w-full bg-blue-500 rounded-t transition-all hover:bg-blue-600"
+                            style={{ height: `${height}%` }}
+                            title={`${formatDate(data.date)}: ₱${data.revenue.toFixed(2)}`}
+                          />
+                        </div>
+                        <p className="text-xs text-gray-600 mt-2">{formatDate(data.date)}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center justify-center gap-2 mt-4">
+                  <div className="w-4 h-4 bg-blue-500 rounded"></div>
+                  <span className="text-sm text-gray-600">Revenue</span>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'Vehicle Types' && (
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Vehicle Type Distribution</h2>
+                <p className="text-gray-600">Chart coming soon...</p>
+              </div>
+            )}
+
+            {activeTab === 'Peak Hours' && (
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Peak Hours Analysis</h2>
+                <p className="text-gray-600">Chart coming soon...</p>
+              </div>
+            )}
+
+            {activeTab === 'Payment Methods' && (
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Payment Method Distribution</h2>
+                <p className="text-gray-600">Chart coming soon...</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+};
+
+export default Reports;
