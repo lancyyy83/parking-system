@@ -1,4 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ParkingProvider } from './context/ParkingContext'; // <-- Import the provider
+
 import Dashboard from './pages/Dashboard/Dashboard';
 import CheckIn from './pages/CheckIn/CheckIn';
 import CheckOut from './pages/CheckOut/CheckOut';
@@ -8,17 +10,20 @@ import Reports from './pages/Reports/Reports';
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/check-in" element={<CheckIn />} />
-        <Route path="/check-out" element={<CheckOut />} />
-        <Route path="/parking-map" element={<ParkingMap />} />
-        <Route path="/history" element={<History />} />
-        <Route path="/reports" element={<Reports />} />
-      </Routes>
-    </BrowserRouter>
+    // Wrap the entire app in the ParkingProvider
+    <ParkingProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/check-in" element={<CheckIn />} />
+          <Route path="/check-out" element={<CheckOut />} />
+          <Route path="/parking-map" element={<ParkingMap />} />
+          <Route path="/history" element={<History />} />
+          <Route path="/reports" element={<Reports />} />
+        </Routes>
+      </BrowserRouter>
+    </ParkingProvider>
   );
 }
 

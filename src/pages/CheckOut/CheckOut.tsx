@@ -1,108 +1,34 @@
 import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
 import { Search, Car, Bike, Clock, CreditCard } from 'lucide-react';
-import axios from 'axios';
-
-interface ParkedVehicle {
-  id: string;
-  plateNumber: string;
-  vehicleType: string;
-  brand: string;
-  model: string;
-  color: string;
-  slot: string;
-  entryTime: string;
-  duration: string;
-  fee: number;
-}
+import { useParking } from '../../context/ParkingContext';
 
 const CheckOut = () => {
+  const { parkedVehicles, checkOut } = useParking(); // Connecting to global state
   const [searchQuery, setSearchQuery] = useState('');
-  const [vehicles, setVehicles] = useState<ParkedVehicle[]>([]);
-  const [selectedVehicle, setSelectedVehicle] = useState<ParkedVehicle | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('Cash');
 
   useEffect(() => {
-    fetchVehicles();
-  }, []);
-
-  useEffect(() => {
-    if (vehicles.length > 0 && !selectedVehicle) {
-      setSelectedVehicle(vehicles[0]);
+    // If we have vehicles, default to selecting the first one
+    if (parkedVehicles.length > 0 && (!selectedVehicle || !parkedVehicles.find(v => v.id === selectedVehicle.id))) {
+      setSelectedVehicle(parkedVehicles[0]);
+    } else if (parkedVehicles.length === 0) {
+      setSelectedVehicle(null);
     }
-  }, [vehicles]);
+  }, [parkedVehicles]);
 
-  const fetchVehicles = async () => {
-    try {
-      const response = await axios.get('http://localhost:5000/api/vehicles/parked');
-      setVehicles(response.data);
-      if (response.data.length > 0) {
-        setSelectedVehicle(response.data[0]);
-      }
-    } catch (error) {
-      console.error('Error fetching vehicles:', error);
-      // Mock data
-      setVehicles([
-        {
-          id: '1',
-          plateNumber: 'XYZ 5678',
-          vehicleType: 'Motorcycle',
-          brand: 'Honda',
-          model: 'Wave',
-          color: 'Red',
-          slot: 'A1-05',
-          entryTime: new Date(Date.now() - 49 * 60000).toISOString(),
-          duration: '49 mins',
-          fee: 20.0,
-        },
-        {
-          id: '2',
-          plateNumber: 'DEF 9012',
-          vehicleType: 'Car',
-          brand: 'Nissan',
-          model: 'Urvan',
-          color: 'White',
-          slot: 'D1-05',
-          entryTime: new Date(Date.now() - 5 * 60 * 60000).toISOString(),
-          duration: '5 hrs 4 mins',
-          fee: 175.0,
-        },
-      ]);
-      setSelectedVehicle({
-        id: '1',
-        plateNumber: 'XYZ 5678',
-        vehicleType: 'Motorcycle',
-        brand: 'Honda',
-        model: 'Wave',
-        color: 'Red',
-        slot: 'A1-05',
-        entryTime: new Date(Date.now() - 49 * 60000).toISOString(),
-        duration: '49 mins',
-        fee: 20.0,
-      });
-    }
-  };
-
-  const filteredVehicles = vehicles.filter(
+  const filteredVehicles = parkedVehicles.filter(
     (v) =>
       v.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.slot.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleCheckOut = async () => {
+  const handleCheckOut = () => {
     if (!selectedVehicle) return;
 
-    try {
-      await axios.post(`http://localhost:5000/api/vehicles/${selectedVehicle.id}/check-out`, {
-        paymentMethod,
-      });
-      alert('Vehicle checked out successfully!');
-      fetchVehicles();
-      setSelectedVehicle(null);
-    } catch (error) {
-      console.error('Error checking out vehicle:', error);
-      alert('Failed to check out vehicle. Please try again.');
-    }
+    checkOut(selectedVehicle.id, paymentMethod); // This will update history and free the slot globally
+    alert('Vehicle checked out successfully!');
   };
 
   const formatDateTime = (dateString: string) => {
@@ -150,38 +76,42 @@ const CheckOut = () => {
 
             {/* Vehicle List */}
             <div className="space-y-3">
-              {filteredVehicles.map((vehicle) => (
-                <button
-                  key={vehicle.id}
-                  onClick={() => setSelectedVehicle(vehicle)}
-                  className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
-                    selectedVehicle?.id === vehicle.id
-                      ? 'border-gray-900 bg-gray-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="text-gray-600">{getVehicleIcon(vehicle.vehicleType)}</div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-gray-900">{vehicle.plateNumber}</p>
-                      <p className="text-sm text-gray-600">
-                        {vehicle.brand} {vehicle.model}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2">
-                        <span className="text-sm text-gray-600">Slot {vehicle.slot}</span>
-                        <div className="flex items-center gap-1 text-sm text-gray-600">
-                          <Clock size={14} />
-                          {vehicle.duration}
+              {filteredVehicles.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">No vehicles found.</p>
+              ) : (
+                filteredVehicles.map((vehicle) => (
+                  <button
+                    key={vehicle.id}
+                    onClick={() => setSelectedVehicle(vehicle)}
+                    className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
+                      selectedVehicle?.id === vehicle.id
+                        ? 'border-gray-900 bg-gray-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="text-gray-600">{getVehicleIcon(vehicle.vehicleType)}</div>
+                      <div className="flex-1">
+                        <p className="font-semibold text-gray-900">{vehicle.plateNumber}</p>
+                        <p className="text-sm text-gray-600">
+                          {vehicle.brand} {vehicle.model}
+                        </p>
+                        <div className="flex items-center gap-4 mt-2">
+                          <span className="text-sm text-gray-600">Slot {vehicle.slot}</span>
+                          <div className="flex items-center gap-1 text-sm text-gray-600">
+                            <Clock size={14} />
+                            {vehicle.duration}
+                          </div>
                         </div>
                       </div>
+                      <div className="text-right">
+                        <p className="font-bold text-gray-900">₱{(vehicle.fee || 50).toFixed(2)}</p>
+                        <p className="text-xs text-gray-500">Parking Fee</p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold text-gray-900">₱{vehicle.fee.toFixed(2)}</p>
-                      <p className="text-xs text-gray-500">Parking Fee</p>
-                    </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                ))
+              )}
             </div>
           </div>
 
@@ -231,7 +161,7 @@ const CheckOut = () => {
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Payment</h2>
                 <div className="mb-6">
                   <p className="text-2xl font-bold text-gray-900 mb-1">
-                    Total Amount: ₱{selectedVehicle.fee.toFixed(2)}
+                    Total Amount: ₱{(selectedVehicle.fee || 50).toFixed(2)}
                   </p>
                 </div>
                 <div className="mb-6">

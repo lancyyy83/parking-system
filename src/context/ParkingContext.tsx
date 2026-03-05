@@ -1,0 +1,176 @@
+import React, { createContext, useContext, useState, ReactNode } from 'react';
+
+// --- Types ---
+export type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
+
+export interface Slot {
+  id: string;
+  zone: string;
+  level: number;
+  number: string;
+  status: 'available' | 'occupied' | 'reserved' | 'maintenance';
+  vehicleType: VehicleType | string;
+}
+
+export interface ParkedVehicle {
+  id: string;
+  plateNumber: string;
+  vehicleType: VehicleType | string;
+  brand: string;
+  model: string;
+  color: string;
+  slot: string;
+  zone: string;
+  entryTime: string;
+  duration: string;
+  fee: number;
+  isExtended: boolean;
+}
+
+export interface HistoryEntry {
+  id: string;
+  dateTime: string;
+  plateNumber: string;
+  vehicleType: string;
+  slot: string;
+  duration: string;
+  fee: number;
+  paymentMethod: string;
+  status: string;
+}
+
+interface ParkingContextType {
+  slots: Slot[];
+  parkedVehicles: ParkedVehicle[];
+  history: HistoryEntry[];
+  checkIn: (vehicleInfo: any, selectedSlot: string, remarks: string) => void;
+  checkOut: (vehicleId: string, paymentMethod: string) => void;
+}
+
+// --- Initial Mock Data ---
+const generateMockSlots = (): Slot[] => {
+  const mockSlots: Slot[] = [];
+  for (let i = 1; i <= 20; i++) {
+    mockSlots.push({
+      id: `A1-${i.toString().padStart(2, '0')}`,
+      zone: 'A', level: 1, number: i.toString().padStart(2, '0'),
+      status: 'available', vehicleType: 'Motorcycle',
+    });
+  }
+  for (let i = 1; i <= 20; i++) {
+    mockSlots.push({
+      id: `B1-${i.toString().padStart(2, '0')}`,
+      zone: 'B', level: 1, number: i.toString().padStart(2, '0'),
+      status: 'available', vehicleType: 'Car',
+    });
+  }
+  for (let i = 1; i <= 15; i++) {
+    mockSlots.push({
+      id: `C1-${i.toString().padStart(2, '0')}`,
+      zone: 'C', level: 1, number: i.toString().padStart(2, '0'),
+      status: 'available', vehicleType: 'Car', // Treating Vans under car slots for simplicity or adjust as needed
+    });
+  }
+  for (let i = 1; i <= 15; i++) {
+    mockSlots.push({
+      id: `D1-${i.toString().padStart(2, '0')}`,
+      zone: 'D', level: 1, number: i.toString().padStart(2, '0'),
+      status: 'available', vehicleType: 'Truck',
+    });
+  }
+  return mockSlots;
+};
+
+const initialVehicles: ParkedVehicle[] = [
+  {
+    id: '1', plateNumber: 'XYZ 5678', vehicleType: 'Motorcycle',
+    brand: 'Honda', model: 'Wave', color: 'Red', slot: 'A1-05', zone: 'A',
+    entryTime: new Date(Date.now() - 49 * 60000).toISOString(),
+    duration: '49 mins', fee: 20.0, isExtended: false,
+  },
+  {
+    id: '2', plateNumber: 'DEF 9012', vehicleType: 'Car',
+    brand: 'Nissan', model: 'Urvan', color: 'White', slot: 'B1-05', zone: 'B',
+    entryTime: new Date(Date.now() - 5 * 60 * 60000).toISOString(),
+    duration: '5 hrs 4 mins', fee: 175.0, isExtended: true,
+  },
+];
+
+const initialHistory: HistoryEntry[] = [
+  {
+    id: 'h1', dateTime: new Date(Date.now() - 86400000).toISOString(),
+    plateNumber: 'ABC 1234', vehicleType: 'Car', slot: 'B1-01',
+    duration: '2 hrs 4 mins', fee: 80.0, paymentMethod: 'Cash', status: 'Completed',
+  }
+];
+
+// --- Context Provider ---
+const ParkingContext = createContext<ParkingContextType | undefined>(undefined);
+
+export const ParkingProvider = ({ children }: { children: ReactNode }) => {
+  const [slots, setSlots] = useState<Slot[]>(() => {
+    const defaultSlots = generateMockSlots();
+    // Mark initial vehicles as occupied
+    initialVehicles.forEach(v => {
+      const slot = defaultSlots.find(s => s.id === v.slot);
+      if (slot) slot.status = 'occupied';
+    });
+    return defaultSlots;
+  });
+  
+  const [parkedVehicles, setParkedVehicles] = useState<ParkedVehicle[]>(initialVehicles);
+  const [history, setHistory] = useState<HistoryEntry[]>(initialHistory);
+
+  const checkIn = (vehicleInfo: any, selectedSlot: string, remarks: string) => {
+    const slotData = slots.find(s => s.id === selectedSlot);
+    const newVehicle: ParkedVehicle = {
+      ...vehicleInfo,
+      id: Date.now().toString(),
+      slot: selectedSlot,
+      zone: slotData?.zone || 'A',
+      entryTime: new Date().toISOString(),
+      duration: 'Just now',
+      fee: 0,
+      isExtended: false,
+    };
+
+    setParkedVehicles(prev => [...prev, newVehicle]);
+    setSlots(prev => prev.map(s => s.id === selectedSlot ? { ...s, status: 'occupied' } : s));
+  };
+
+  const checkOut = (vehicleId: string, paymentMethod: string) => {
+    const vehicle = parkedVehicles.find(v => v.id === vehicleId);
+    if (!vehicle) return;
+
+    // Calculate a dummy fee if 0
+    const finalFee = vehicle.fee > 0 ? vehicle.fee : 50.0;
+
+    const historyEntry: HistoryEntry = {
+      id: Date.now().toString(),
+      dateTime: new Date().toISOString(),
+      plateNumber: vehicle.plateNumber,
+      vehicleType: vehicle.vehicleType,
+      slot: vehicle.slot,
+      duration: vehicle.duration,
+      fee: finalFee,
+      paymentMethod,
+      status: 'Completed',
+    };
+
+    setHistory(prev => [historyEntry, ...prev]);
+    setParkedVehicles(prev => prev.filter(v => v.id !== vehicleId));
+    setSlots(prev => prev.map(s => s.id === vehicle.slot ? { ...s, status: 'available' } : s));
+  };
+
+  return (
+    <ParkingContext.Provider value={{ slots, parkedVehicles, history, checkIn, checkOut }}>
+      {children}
+    </ParkingContext.Provider>
+  );
+};
+
+export const useParking = () => {
+  const context = useContext(ParkingContext);
+  if (!context) throw new Error('useParking must be used within a ParkingProvider');
+  return context;
+};

@@ -1,49 +1,49 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Layout from '../../components/Layout';
 import { DollarSign, TrendingUp, Car, Clock } from 'lucide-react';
-import axios from 'axios';
-
-interface RevenueData {
-  date: string;
-  revenue: number;
-}
+import { useParking } from '../../context/ParkingContext';
 
 const Reports = () => {
+  const { history } = useParking();
   const [activeTab, setActiveTab] = useState('Revenue');
   const [isLoaded, setIsLoaded] = useState(false);
-  const [stats, setStats] = useState({
-    totalRevenue: 240.0,
-    avgRevenue: 80.0,
-    totalSessions: 3,
-    avgDuration: 141,
-  });
-  const [revenueData, setRevenueData] = useState<RevenueData[]>([]);
 
   useEffect(() => {
-    fetchReports();
     // Trigger animation after component mounts
     setTimeout(() => setIsLoaded(true), 100);
   }, []);
 
-  const fetchReports = async () => {
-    try {
-      const response = await axios.get('http://localhost:5000/api/reports');
-      setStats(response.data.stats);
-      setRevenueData(response.data.revenueData);
-    } catch (error) {
-      console.error('Error fetching reports:', error);
-      // Mock data
-      setRevenueData([
-        { date: '2026-02-27', revenue: 0 },
-        { date: '2026-02-28', revenue: 0 },
-        { date: '2026-03-01', revenue: 0 },
-        { date: '2026-03-02', revenue: 0 },
-        { date: '2026-03-03', revenue: 0 },
-        { date: '2026-03-04', revenue: 0 },
-        { date: '2026-03-05', revenue: 240.0 },
-      ]);
+  // Calculate stats dynamically from your global history
+  const stats = useMemo(() => {
+    const totalSessions = history.length;
+    const totalRevenue = history.reduce((sum, entry) => sum + entry.fee, 0);
+    const avgRevenue = totalSessions > 0 ? totalRevenue / totalSessions : 0;
+    
+    return {
+      totalRevenue,
+      avgRevenue,
+      totalSessions,
+      avgDuration: 141, // Keeping static for now, or calculate if duration is numeric
+    };
+  }, [history]);
+
+  // Dynamically generate the last 7 days of revenue for your chart
+  const revenueData = useMemo(() => {
+    const data = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const dateStr = d.toISOString().split('T')[0]; // YYYY-MM-DD
+      
+      // Sum the fees for matching dates in history
+      const dayRevenue = history
+        .filter(h => h.dateTime.startsWith(dateStr))
+        .reduce((sum, h) => sum + h.fee, 0);
+
+      data.push({ date: dateStr, revenue: dayRevenue });
     }
-  };
+    return data;
+  }, [history]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -53,6 +53,7 @@ const Reports = () => {
     return `${month} ${day}`;
   };
 
+  // Prevent dividing by zero if there's no revenue yet
   const maxRevenue = Math.max(...revenueData.map((d) => d.revenue), 240);
 
   return (

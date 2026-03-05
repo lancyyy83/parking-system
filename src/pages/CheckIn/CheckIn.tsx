@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { Car, Bike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
-import axios from 'axios';
+import { useParking } from '../../context/ParkingContext';
 
+// Defined locally to prevent Vite import errors
 type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
 type Step = 1 | 2 | 3;
 
@@ -17,6 +18,8 @@ interface VehicleInfo {
 
 const CheckIn = () => {
   const navigate = useNavigate();
+  const { slots, checkIn } = useParking(); // Pulling global state
+  
   const [currentStep, setCurrentStep] = useState<Step>(1);
   const [vehicleInfo, setVehicleInfo] = useState<VehicleInfo>({
     vehicleType: 'Car',
@@ -26,7 +29,6 @@ const CheckIn = () => {
     color: '',
   });
   const [selectedSlot, setSelectedSlot] = useState<string>('');
-  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [remarks, setRemarks] = useState('');
 
   const vehicleTypes: { type: VehicleType; icon: typeof Car; label: string }[] = [
@@ -36,29 +38,22 @@ const CheckIn = () => {
     { type: 'Truck', icon: Truck, label: 'Truck' },
   ];
 
-  const handleNext = async () => {
+  // Dynamically filter available slots from the global state based on vehicle type
+  const availableSlots = useMemo(() => {
+    // Basic mapping for simplicity (e.g., Vans use Car slots)
+    let mappedType = vehicleInfo.vehicleType;
+    if (mappedType === 'Van') mappedType = 'Car'; 
+
+    return slots
+      .filter(s => s.status === 'available' && s.vehicleType === mappedType)
+      .map(s => s.id);
+  }, [slots, vehicleInfo.vehicleType]);
+
+  const handleNext = () => {
     if (currentStep === 1) {
-      // Validate vehicle info
       if (!vehicleInfo.plateNumber.trim()) {
         alert('Please enter a plate number');
         return;
-      }
-      // Fetch available slots for the vehicle type
-      try {
-        const response = await axios.get(
-          `http://localhost:5000/api/slots/available?vehicleType=${vehicleInfo.vehicleType}`
-        );
-        setAvailableSlots(response.data.slots);
-      } catch (error) {
-        console.error('Error fetching slots:', error);
-        // Mock slots for now
-        setAvailableSlots([
-          'B1-01', 'B1-02', 'B1-03', 'B1-04', 'B1-05', 'B1-06', 'B1-07', 'B1-08',
-          'B1-09', 'B1-10', 'B1-11', 'B1-12', 'B1-13', 'B1-14', 'B1-15', 'B1-16',
-          'B1-17', 'B1-18', 'B1-19', 'B1-20', 'B2-01', 'B2-02', 'B2-03', 'B2-04',
-          'B2-05', 'B2-06', 'B2-07', 'B2-08', 'B2-09', 'B2-10', 'B2-11', 'B2-12',
-          'B2-13', 'B2-14', 'B2-16', 'B2-17', 'B2-18', 'B2-19', 'B2-20', 'B3-01',
-        ]);
       }
       setCurrentStep(2);
     } else if (currentStep === 2) {
@@ -76,19 +71,10 @@ const CheckIn = () => {
     }
   };
 
-  const handleCheckIn = async () => {
-    try {
-      await axios.post('http://localhost:5000/api/vehicles/check-in', {
-        ...vehicleInfo,
-        slot: selectedSlot,
-        remarks,
-      });
-      alert('Vehicle checked in successfully!');
-      navigate('/dashboard');
-    } catch (error) {
-      console.error('Error checking in vehicle:', error);
-      alert('Failed to check in vehicle. Please try again.');
-    }
+  const handleCheckIn = () => {
+    checkIn(vehicleInfo, selectedSlot, remarks); // Update global state
+    alert('Vehicle checked in successfully!');
+    navigate('/dashboard');
   };
 
   return (
@@ -148,7 +134,10 @@ const CheckIn = () => {
                   {vehicleTypes.map(({ type, icon: Icon, label }) => (
                     <button
                       key={type}
-                      onClick={() => setVehicleInfo({ ...vehicleInfo, vehicleType: type })}
+                      onClick={() => {
+                        setVehicleInfo({ ...vehicleInfo, vehicleType: type });
+                        setSelectedSlot(''); // Reset slot on type change
+                      }}
                       className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
                         vehicleInfo.vehicleType === type
                           ? 'border-gray-900 bg-gray-50'
@@ -220,21 +209,26 @@ const CheckIn = () => {
               <p className="text-gray-600 mb-6">
                 Available slots for {vehicleInfo.vehicleType.toLowerCase()} ({availableSlots.length} available)
               </p>
-              <div className="grid grid-cols-8 gap-3">
-                {availableSlots.map((slot) => (
-                  <button
-                    key={slot}
-                    onClick={() => setSelectedSlot(slot)}
-                    className={`px-4 py-2 rounded-lg border-2 transition-all ${
-                      selectedSlot === slot
-                        ? 'border-gray-900 bg-gray-900 text-white'
-                        : 'border-gray-200 hover:border-gray-300 text-gray-700'
-                    }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
-              </div>
+              
+              {availableSlots.length === 0 ? (
+                <p className="text-red-500 bg-red-50 p-4 rounded-lg">No available slots for this vehicle type.</p>
+              ) : (
+                <div className="grid grid-cols-8 gap-3">
+                  {availableSlots.map((slot) => (
+                    <button
+                      key={slot}
+                      onClick={() => setSelectedSlot(slot)}
+                      className={`px-4 py-2 rounded-lg border-2 transition-all ${
+                        selectedSlot === slot
+                          ? 'border-gray-900 bg-gray-900 text-white'
+                          : 'border-gray-200 hover:border-gray-300 text-gray-700'
+                      }`}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -254,15 +248,15 @@ const CheckIn = () => {
                 </div>
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Brand</p>
-                  <p className="font-medium text-gray-900">{vehicleInfo.brand}</p>
+                  <p className="font-medium text-gray-900">{vehicleInfo.brand || '-'}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Model</p>
-                  <p className="font-medium text-gray-900">{vehicleInfo.model}</p>
+                  <p className="font-medium text-gray-900">{vehicleInfo.model || '-'}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Color</p>
-                  <p className="font-medium text-gray-900">{vehicleInfo.color.toUpperCase()}</p>
+                  <p className="font-medium text-gray-900">{vehicleInfo.color.toUpperCase() || '-'}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Parking Slot</p>
@@ -300,7 +294,8 @@ const CheckIn = () => {
             {currentStep < 3 ? (
               <button
                 onClick={handleNext}
-                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2"
+                disabled={currentStep === 2 && availableSlots.length === 0}
+                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50"
               >
                 Next
                 <ArrowRight size={18} />

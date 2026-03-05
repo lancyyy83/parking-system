@@ -1,94 +1,36 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import Layout from '../../components/Layout';
 import { Search, Download, Car, Bike } from 'lucide-react';
-import axios from 'axios';
-
-interface HistoryEntry {
-  id: string;
-  dateTime: string;
-  plateNumber: string;
-  vehicleType: string;
-  slot: string;
-  duration: string;
-  fee: number;
-  paymentMethod: string;
-  status: string;
-}
+import { useParking } from '../../context/ParkingContext';
 
 const History = () => {
+  const { history } = useParking(); // Accessing global live history
   const [searchQuery, setSearchQuery] = useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
   const [timeFilter, setTimeFilter] = useState('All Time');
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
-  const [stats, setStats] = useState({
-    totalSessions: 0,
-    totalRevenue: 0,
-    averageFee: 0,
-  });
 
-  useEffect(() => {
-    fetchHistory();
-  }, []);
-
-  useEffect(() => {
-    // Calculate stats
+  // Dynamically calculate stats based on the global history array
+  const stats = useMemo(() => {
     const totalSessions = history.length;
     const totalRevenue = history.reduce((sum, entry) => sum + entry.fee, 0);
     const averageFee = totalSessions > 0 ? totalRevenue / totalSessions : 0;
-    setStats({ totalSessions, totalRevenue, averageFee });
+    
+    return {
+      totalSessions,
+      totalRevenue,
+      averageFee,
+    };
   }, [history]);
 
-  const fetchHistory = async () => {
-    try {
-      const response = await axios.get('http://localhost:5000/api/history');
-      setHistory(response.data);
-    } catch (error) {
-      console.error('Error fetching history:', error);
-      // Mock data
-      setHistory([
-        {
-          id: '1',
-          dateTime: '2026-03-05T08:26:00',
-          plateNumber: 'ABC 1234',
-          vehicleType: 'Car',
-          slot: 'B1-01',
-          duration: '2 hrs 4 mins',
-          fee: 80.0,
-          paymentMethod: 'Cash',
-          status: 'Completed',
-        },
-        {
-          id: '2',
-          dateTime: '2026-03-05T03:22:00',
-          plateNumber: 'GHI 3456',
-          vehicleType: 'Car',
-          slot: 'B1-05',
-          duration: '3 hrs',
-          fee: 120.0,
-          paymentMethod: 'Cash',
-          status: 'Completed',
-        },
-        {
-          id: '3',
-          dateTime: '2026-03-05T04:22:00',
-          plateNumber: 'JKL 7890',
-          vehicleType: 'Motorcycle',
-          slot: 'A1-08',
-          duration: '2 hrs',
-          fee: 40.0,
-          paymentMethod: 'Gcash',
-          status: 'Completed',
-        },
-      ]);
-    }
-  };
-
+  // Filter the global history based on search and dropdowns
   const filteredHistory = history.filter((entry) => {
     const matchesSearch =
       entry.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       entry.slot.toLowerCase().includes(searchQuery.toLowerCase());
+      
     const matchesType =
       vehicleTypeFilter === 'All Types' || entry.vehicleType === vehicleTypeFilter;
+      
     return matchesSearch && matchesType;
   });
 
@@ -100,9 +42,10 @@ const History = () => {
     const year = date.getFullYear();
     const hours = date.getHours();
     const minutes = date.getMinutes();
-    const ampm = hours >= 12 ? 'AM' : 'AM';
+    const ampm = hours >= 12 ? 'PM' : 'AM';
     const displayHours = hours % 12 || 12;
     const displayMinutes = minutes.toString().padStart(2, '0');
+    
     return `${month} ${day}, ${year}, ${displayHours}:${displayMinutes} ${ampm}`;
   };
 
@@ -111,7 +54,6 @@ const History = () => {
   };
 
   const handleExport = () => {
-    // Export functionality
     const csv = [
       ['Date & Time', 'Vehicle', 'Slot', 'Duration', 'Fee', 'Payment', 'Status'],
       ...filteredHistory.map((entry) => [
@@ -270,6 +212,14 @@ const History = () => {
                     </td>
                   </tr>
                 ))}
+                
+                {filteredHistory.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
+                      No history records found.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

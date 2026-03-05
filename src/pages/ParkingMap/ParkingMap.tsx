@@ -1,85 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Layout from '../../components/Layout';
 import { Car, Bike, Truck, Van } from 'lucide-react';
-import axios from 'axios';
-
-interface Slot {
-  id: string;
-  zone: string;
-  level: number;
-  number: string;
-  status: 'available' | 'occupied' | 'reserved' | 'maintenance';
-  vehicleType: string;
-}
+import { useParking } from '../../context/ParkingContext';
 
 const ParkingMap = () => {
+  const { slots } = useParking(); // Connecting to global live map state
   const [currentLevel, setCurrentLevel] = useState(1);
-  const [slots, setSlots] = useState<Slot[]>([]);
-
-  useEffect(() => {
-    fetchSlots();
-  }, [currentLevel]);
-
-  const fetchSlots = async () => {
-    try {
-      const response = await axios.get(`http://localhost:5000/api/slots?level=${currentLevel}`);
-      setSlots(response.data);
-    } catch (error) {
-      console.error('Error fetching slots:', error);
-      // Mock data
-      const mockSlots: Slot[] = [];
-      
-      // Zone A - Motorcycles (20 slots)
-      for (let i = 1; i <= 20; i++) {
-        mockSlots.push({
-          id: `A1-${i.toString().padStart(2, '0')}`,
-          zone: 'A',
-          level: 1,
-          number: i.toString().padStart(2, '0'),
-          status: i === 5 ? 'occupied' : 'available',
-          vehicleType: 'Motorcycle',
-        });
-      }
-      
-      // Zone B - Cars (20 slots)
-      for (let i = 1; i <= 20; i++) {
-        mockSlots.push({
-          id: `B1-${i.toString().padStart(2, '0')}`,
-          zone: 'B',
-          level: 1,
-          number: i.toString().padStart(2, '0'),
-          status: 'available',
-          vehicleType: 'Car',
-        });
-      }
-      
-      // Zone C - Cars & Vans (15 slots)
-      for (let i = 1; i <= 15; i++) {
-        mockSlots.push({
-          id: `C1-${i.toString().padStart(2, '0')}`,
-          zone: 'C',
-          level: 1,
-          number: i.toString().padStart(2, '0'),
-          status: 'available',
-          vehicleType: 'Car',
-        });
-      }
-      
-      // Zone D - Vans & Trucks (15 slots)
-      for (let i = 1; i <= 15; i++) {
-        mockSlots.push({
-          id: `D1-${i.toString().padStart(2, '0')}`,
-          zone: 'D',
-          level: 1,
-          number: i.toString().padStart(2, '0'),
-          status: 'available',
-          vehicleType: 'Truck',
-        });
-      }
-      
-      setSlots(mockSlots);
-    }
-  };
 
   const getZoneSlots = (zone: string) => {
     return slots.filter((slot) => slot.zone === zone && slot.level === currentLevel);
@@ -116,10 +42,10 @@ const ParkingMap = () => {
   };
 
   const zones = [
-    { id: 'A', name: 'Zone A', vehicleType: 'Motorcycles', rows: 4, cols: 5 },
-    { id: 'B', name: 'Zone B', vehicleType: 'Cars', rows: 4, cols: 5 },
-    { id: 'C', name: 'Zone C', vehicleType: 'Cars & Vans', rows: 3, cols: 5 },
-    { id: 'D', name: 'Zone D', vehicleType: 'Vans & Trucks', rows: 3, cols: 5 },
+    { id: 'A', name: 'Zone A', vehicleType: 'Motorcycle', rows: 4, cols: 5 },
+    { id: 'B', name: 'Zone B', vehicleType: 'Car', rows: 4, cols: 5 },
+    { id: 'C', name: 'Zone C', vehicleType: 'Car', rows: 3, cols: 5 },
+    { id: 'D', name: 'Zone D', vehicleType: 'Truck', rows: 3, cols: 5 },
   ];
 
   return (
@@ -156,7 +82,7 @@ const ParkingMap = () => {
         {/* Level Selector */}
         <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200 mb-6">
           <div className="flex items-center gap-4">
-            {[1, 2, 3].map((level) => (
+            {[1].map((level) => ( // Simplified to level 1 for the static mockup
               <button
                 key={level}
                 onClick={() => setCurrentLevel(level)}
@@ -178,14 +104,13 @@ const ParkingMap = () => {
             const zoneSlots = getZoneSlots(zone.id);
             const occupied = zoneSlots.filter((s) => s.status === 'occupied').length;
             const total = zoneSlots.length;
-            const vehicleType = zoneSlots[0]?.vehicleType || 'Car';
 
             return (
               <div key={zone.id} className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h3 className="text-xl font-bold text-gray-900">{zone.name}</h3>
-                    <p className="text-sm text-gray-600">{zone.vehicleType}</p>
+                    <p className="text-sm text-gray-600">{zone.vehicleType}s</p>
                   </div>
                   <div className="text-right">
                     <p className="text-lg font-bold text-gray-900">
@@ -209,7 +134,7 @@ const ParkingMap = () => {
                       )}`}
                       title={`${slot.id} - ${slot.status}`}
                     >
-                      {getZoneIcon(vehicleType)}
+                      {getZoneIcon(zone.vehicleType)}
                     </button>
                   ))}
                 </div>
