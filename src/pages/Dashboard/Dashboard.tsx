@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import Layout from '../../components/Layout';
-import { Car, TrendingUp, DollarSign, Bike, Clock, AlertCircle } from 'lucide-react';
+import { Car, TrendingUp, DollarSign, Motorbike, Clock, AlertCircle } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 
 const Dashboard = () => {
@@ -46,7 +46,7 @@ const Dashboard = () => {
   }, [slots]);
 
   const getVehicleIcon = (type: string) => {
-    return type === 'Motorcycle' ? <Bike size={24} /> : <Car size={24} />;
+    return type === 'Motorcycle' ? <Motorbike size={24} /> : <Car size={24} />;
   };
 
   return (
@@ -113,7 +113,7 @@ const Dashboard = () => {
                 <p className="text-xs text-gray-500 mt-1">Avg. stay: {stats.avgStay}</p>
               </div>
               <div className="bg-gray-100 p-3 rounded-lg">
-                <Bike className="text-gray-600" size={24} />
+                <Motorbike className="text-gray-600" size={24} />
               </div>
             </div>
           </div>

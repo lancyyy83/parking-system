@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Car, Bike, Clock, CreditCard } from 'lucide-react';
+import { Search, Car, Motorbike, Clock, CreditCard } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
 
@@ -56,7 +56,7 @@ const CheckOut = () => {
   };
 
   const getVehicleIcon = (type: string) => {
-    return type === 'Motorcycle' ? <Bike size={24} /> : <Car size={24} />;
+    return type === 'Motorcycle' ? <Motorbike size={24} /> : <Car size={24} />;
   };
 
   return (

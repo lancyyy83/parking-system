@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Layout from '../../components/Layout';
-import { Car, Bike, Truck, Van } from 'lucide-react';
+import { Car, Motorbike, Truck, Van } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 
 const ParkingMap = () => {
@@ -29,7 +29,7 @@ const ParkingMap = () => {
   const getZoneIcon = (vehicleType: string) => {
     switch (vehicleType) {
       case 'Motorcycle':
-        return <Bike size={20} />;
+        return <Motorbike size={20} />;
       case 'Car':
         return <Car size={20} />;
       case 'Van':

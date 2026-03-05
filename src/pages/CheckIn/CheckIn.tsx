@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
-import { Car, Bike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Car, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
 
@@ -36,7 +36,7 @@ const CheckIn = () => {
   const [remarks, setRemarks] = useState('');
 
   const vehicleTypes: { type: VehicleType; icon: typeof Car; label: string }[] = [
-    { type: 'Motorcycle', icon: Bike, label: 'Motorcycle' },
+    { type: 'Motorcycle', icon: Motorbike, label: 'Motorcycle' },
     { type: 'Car', icon: Car, label: 'Car' },
     { type: 'Van', icon: Van, label: 'Van' },
     { type: 'Truck', icon: Truck, label: 'Truck' },

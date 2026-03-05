@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Download, Car, Bike } from 'lucide-react';
+import { Search, Download, Car, Motorbike } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 
 const History = () => {
@@ -50,7 +50,7 @@ const History = () => {
   };
 
   const getVehicleIcon = (type: string) => {
-    return type === 'Motorcycle' ? <Bike size={18} /> : <Car size={18} />;
+    return type === 'Motorcycle' ? <Motorbike size={18} /> : <Car size={18} />;
   };
 
   const handleExport = () => {
