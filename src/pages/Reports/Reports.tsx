@@ -3,8 +3,22 @@ import Layout from '../../components/Layout';
 import { DollarSign, TrendingUp, Car, Clock } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 
+// Chart.js + react-chartjs-2 imports
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+} from 'chart.js';
+import { Line } from 'react-chartjs-2';
+
+// Register Chart.js components
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
+
 const Reports = () => {
-  const { history } = useParking();
+  const { history } = useParking(); // live history from context
   const [activeTab, setActiveTab] = useState('Revenue');
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -13,35 +27,47 @@ const Reports = () => {
     setTimeout(() => setIsLoaded(true), 100);
   }, []);
 
-  // Calculate stats dynamically from your global history
+  
   const stats = useMemo(() => {
     const totalSessions = history.length;
-    const totalRevenue = history.reduce((sum, entry) => sum + entry.fee, 0);
+    const totalRevenue = history.reduce((sum, entry) => sum + (entry.fee || 0), 0);
     const avgRevenue = totalSessions > 0 ? totalRevenue / totalSessions : 0;
-    
+
+    // Optional: calculate real avg duration if duration exists in history
+    const durations = history
+      .filter(h => h.duration && typeof h.duration === 'number')
+      .map(h => h.duration);
+    const avgDuration = durations.length > 0
+      ? durations.reduce((sum, d) => sum + d, 0) / durations.length
+      : 141; // fallback
+
     return {
       totalRevenue,
       avgRevenue,
       totalSessions,
-      avgDuration: 141, // Keeping static for now, or calculate if duration is numeric
+      avgDuration: Math.round(avgDuration),
     };
   }, [history]);
 
-  // Dynamically generate the last 7 days of revenue for your chart
+  // ────────────────────────────────────────────────
+  // Last 7 days revenue (dynamic from history)
+  // ────────────────────────────────────────────────
   const revenueData = useMemo(() => {
     const data = [];
+    const today = new Date();
+
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
       const dateStr = d.toISOString().split('T')[0]; // YYYY-MM-DD
-      
-      // Sum the fees for matching dates in history
+
       const dayRevenue = history
-        .filter(h => h.dateTime.startsWith(dateStr))
-        .reduce((sum, h) => sum + h.fee, 0);
+        .filter(h => h.dateTime?.startsWith(dateStr))
+        .reduce((sum, h) => sum + (h.fee || 0), 0);
 
       data.push({ date: dateStr, revenue: dayRevenue });
     }
+
     return data;
   }, [history]);
 
@@ -53,8 +79,65 @@ const Reports = () => {
     return `${month} ${day}`;
   };
 
-  // Prevent dividing by zero if there's no revenue yet
   const maxRevenue = Math.max(...revenueData.map((d) => d.revenue), 240);
+
+  // ────────────────────────────────────────────────
+  // Peak Hours line chart (matches screenshot style)
+  // ────────────────────────────────────────────────
+  const peakHoursLabels = Array.from({ length: 24 }, (_, i) =>
+    `${i.toString().padStart(2, '0')}:00`
+  );
+
+  const peakHoursData = {
+    labels: peakHoursLabels,
+    datasets: [
+      {
+        label: 'Sessions',
+        data: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        borderColor: '#22c55e',
+        backgroundColor: '#22c55e',
+        pointBackgroundColor: '#22c55e',
+        pointBorderColor: '#ffffff',
+        pointHoverBackgroundColor: '#ffffff',
+        pointHoverBorderColor: '#22c55e',
+        tension: 0.4,
+        borderWidth: 2,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      },
+    ],
+  };
+
+  const peakHoursOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(0,0,0,0.75)',
+        titleFont: { size: 13 },
+        bodyFont: { size: 12 },
+        padding: 10,
+      },
+    },
+    scales: {
+      x: {
+        grid: { color: '#e5e7eb', drawBorder: false },
+        ticks: { color: '#6b7280', font: { size: 11 } },
+      },
+      y: {
+        type: 'linear' as const,
+        min: 0,
+        max: 1.2,
+        ticks: {
+          stepSize: 0.25,
+          color: '#6b7280',
+          font: { size: 11 },
+        },
+        grid: { color: '#e5e7eb', drawBorder: false },
+      },
+    },
+  };
 
   return (
     <Layout>
@@ -199,16 +282,22 @@ const Reports = () => {
               </div>
             )}
 
-            {activeTab === 'Vehicle Types' && (
+            {activeTab === 'Peak Hours' && (
               <div>
-                <h2 className="text-xl font-bold text-gray-900 mb-6">Vehicle Type Distribution</h2>
-                <p className="text-gray-600">Chart coming soon...</p>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
+                <div className="h-80 bg-white rounded-lg border border-gray-200 p-4">
+                  <Line data={peakHoursData} options={peakHoursOptions} />
+                </div>
+                <div className="flex items-center justify-center gap-2 mt-4 text-sm text-gray-600">
+                  <div className="w-4 h-4 bg-green-500 rounded-full"></div>
+                  <span>Sessions</span>
+                </div>
               </div>
             )}
 
-            {activeTab === 'Peak Hours' && (
+            {activeTab === 'Vehicle Types' && (
               <div>
-                <h2 className="text-xl font-bold text-gray-900 mb-6">Peak Hours Analysis</h2>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Vehicle Type Distribution</h2>
                 <p className="text-gray-600">Chart coming soon...</p>
               </div>
             )}
