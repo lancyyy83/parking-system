@@ -4,6 +4,7 @@ import { Car, Motorbike, Truck, Van } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
+import Modal from '../../components/Modal';
 
 const containerVariants = {
   hidden: {},
@@ -33,9 +34,28 @@ const slotVariants = {
 };
 
 const ParkingMap = () => {
-  const { slots } = useParking(); // Connecting to global live map state
+  const [selectedSlotInfo, setSelectedSlotInfo] = useState<any | null>(null);
+  const [showSlotModal, setShowSlotModal] = useState(false);
+  const { slots, parkedVehicles } = useParking(); // Connecting to global live map state
   const [currentLevel, setCurrentLevel] = useState(1);
 
+  const getVehicleBySlot = (slotId: string) => {
+    return parkedVehicles.find((v) => v.slot === slotId);
+  };
+
+  const handleSlotClick = (slot: any) => {
+    if (slot.status !== 'occupied') return;
+
+    const vehicle = getVehicleBySlot(slot.id);
+
+    setSelectedSlotInfo({
+      ...slot,
+      vehicle,
+    });
+
+    setShowSlotModal(true);
+  };
+  
   const getZoneSlots = (zone: string) => {
     return slots.filter((slot) => slot.zone === zone && slot.level === currentLevel);
   };
@@ -171,9 +191,10 @@ const ParkingMap = () => {
                   {zoneSlots.map((slot) => (
                     <motion.button
                       variants={slotVariants}
-                      whileHover={{ scale: 1.15 }}
-                      whileTap={{ scale: 0.95 }}
+                      whileHover={{ scale: slot.status === 'occupied' ? 1.2 : 1 }}
+                      whileTap={{ scale: slot.status === 'occupied' ? 0.9 : 1 }}
                       key={slot.id}
+                      onClick={() => handleSlotClick(slot)}
                       className={`aspect-square rounded-lg text-white font-medium text-sm transition-colors flex items-center justify-center ${getSlotStatusColor(
                         slot.status
                       )}`}
@@ -188,6 +209,74 @@ const ParkingMap = () => {
           })}
         </div>
       </div>
+      <Modal
+        isOpen={showSlotModal}
+        onClose={() => setShowSlotModal(false)}
+      >
+        {selectedSlotInfo && (
+          <div className="text-left">
+
+            {/* Header */}
+            <div className="text-center mb-6">
+              <h2 className="text-lg font-bold text-gray-900">
+                Slot Information
+              </h2>
+              <p className="text-sm text-gray-500">
+                {selectedSlotInfo.id}
+              </p>
+            </div>
+
+            <div className="border-t border-dashed border-gray-300 my-4" />
+
+            {/* Details */}
+            <div className="space-y-2 text-sm">
+
+              <div className="flex justify-between">
+                <span>Status</span>
+                <span className="font-medium capitalize">
+                  {selectedSlotInfo.status}
+                </span>
+              </div>
+
+              <div className="flex justify-between">
+                <span>Vehicle Type</span>
+                <span className="font-medium">
+                  {selectedSlotInfo.vehicleType}
+                </span>
+              </div>
+
+              {/* Plate Number */}
+              <div className="flex justify-between">
+                <span>Plate Number</span>
+                <span className="font-medium">
+                  {selectedSlotInfo.vehicle?.plateNumber || 'N/A'}
+                </span>
+              </div>
+
+              {/* Entry Time */}
+              <div className="flex justify-between">
+                <span>Entry Time</span>
+                <span className="font-medium">
+                  {selectedSlotInfo.vehicle?.entryTime
+                    ? new Date(selectedSlotInfo.vehicle.entryTime).toLocaleString()
+                    : 'N/A'}
+                </span>
+              </div>
+
+            </div>
+
+            <div className="border-t border-dashed border-gray-300 my-4" />
+
+            <button
+              onClick={() => setShowSlotModal(false)}
+              className="w-full px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+            >
+              Close
+            </button>
+
+          </div>
+        )}
+      </Modal>
       </PageWrapper>
     </Layout>
   );
