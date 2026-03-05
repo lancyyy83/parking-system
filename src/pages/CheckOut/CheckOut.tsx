@@ -6,6 +6,7 @@ import Modal from '../../components/Modal';
 import PageWrapper from '../../components/PageWrapper';
 
 const CheckOut = () => {
+  const [currentTime, setCurrentTime] = useState(new Date());
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -22,6 +23,33 @@ const CheckOut = () => {
       setSelectedVehicle(null);
     }
   }, [parkedVehicles]);
+
+  useEffect(() => {
+  const interval = setInterval(() => {
+    setCurrentTime(new Date());
+  }, 1000); // update every second
+
+  return () => clearInterval(interval);
+}, []);
+
+const calculateDuration = (entryTime: string) => {
+  const start = new Date(entryTime);
+  const diff = currentTime.getTime() - start.getTime();
+
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${remainingMinutes}m`;
+  }
+
+  if (minutes > 0) {
+    return `${minutes}m`;
+  }
+
+  return 'Just now';
+};
 
   const filteredVehicles = parkedVehicles.filter(
     (v) =>
@@ -167,7 +195,7 @@ const CheckOut = () => {
                       <Clock size={16} />
                       Duration:
                     </span>
-                    <span className="font-medium text-gray-900">{selectedVehicle.duration}</span>
+                    <span className="font-medium text-gray-900">{calculateDuration(selectedVehicle.entryTime)}</span>
                   </div>
                 </div>
               </div>
@@ -304,7 +332,7 @@ const CheckOut = () => {
       <div className="flex justify-between">
         <span>Duration</span>
         <span className="font-medium">
-          {selectedVehicle?.duration}
+          {selectedVehicle && calculateDuration(selectedVehicle.entryTime)}
         </span>
       </div>
 
