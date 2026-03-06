@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
-import { Car, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
 import PageWrapper from '../../components/PageWrapper';
@@ -21,6 +21,7 @@ interface VehicleInfo {
 const CheckIn = () => {
   const calculatedFee = 50; // Static demo fee
   const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [showPrintSuccess, setShowPrintSuccess] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -44,6 +45,17 @@ const CheckIn = () => {
     { type: 'Van', icon: Van, label: 'Van' },
     { type: 'Truck', icon: Truck, label: 'Truck' },
   ];
+  const handlePrintReceipt = () => {
+    const printContent = document.getElementById("receipt-content").innerHTML;
+    const originalContent = document.body.innerHTML;
+
+    document.body.innerHTML = printContent;
+    window.print();
+    document.body.innerHTML = originalContent;
+    window.location.reload();
+
+    setShowPrintSuccess(true);
+  };
 
   // Dynamically filter available slots from the global state based on vehicle type
   const availableSlots = useMemo(() => {
@@ -362,7 +374,7 @@ const CheckIn = () => {
         isOpen={showSummaryModal}
         onClose={() => setShowSummaryModal(false)}
       >
-        <div className="text-left font-mono">
+        <div id="receipt-content" className="text-left font-mono">
 
           {/* Receipt Header */}
           <div className="text-center mb-6">
@@ -458,12 +470,20 @@ const CheckIn = () => {
           </div>
 
           {/* Buttons */}
-          <div className="flex gap-4">
+          <div className="flex gap-4 no-print">
             <button
               onClick={() => setShowSummaryModal(false)}
               className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
             >
               Cancel
+            </button>
+
+            <button
+              onClick={handlePrintReceipt}
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            >
+              <Printer size={18} />
+
             </button>
 
             <button
@@ -508,6 +528,31 @@ const CheckIn = () => {
           </button>
         </div>
       </Modal>
+
+      <Modal
+        isOpen={showPrintSuccess}
+        onClose={() => setShowPrintSuccess(false)}
+      >
+        <div className="text-center p-6">
+
+          <h2 className="text-lg font-bold text-green-600 mb-3">
+            Print Successful
+          </h2>
+
+          <p className="text-sm text-gray-600 mb-6">
+            The receipt has been printed successfully.
+          </p>
+
+          <button
+            onClick={() => setShowPrintSuccess(false)}
+            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800"
+          >
+            OK
+          </button>
+
+        </div>
+      </Modal>
+
       </PageWrapper>
     </Layout>
   );
