@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3 } from 'lucide-react';
+import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3, DollarSign } from 'lucide-react';
 
 const Navbar = () => {
   const location = useLocation();
@@ -9,6 +9,7 @@ const Navbar = () => {
     { path: '/check-in', label: 'Check In', icon: ArrowRight },
     { path: '/check-out', label: 'Check Out', icon: ArrowLeft },
     { path: '/parking-map', label: 'Parking Map', icon: MapPin },
+    { path: '/rates', label: 'Rates', icon: DollarSign },
     { path: '/history', label: 'History', icon: Clock },
     { path: '/reports', label: 'Reports', icon: BarChart3 },
   ];

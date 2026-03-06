@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { ParkingProvider } from './context/ParkingContext'; // <-- Import the provider
+import { ParkingProvider } from './context/ParkingContext'; 
 
 import Dashboard from './pages/Dashboard/Dashboard';
 import CheckIn from './pages/CheckIn/CheckIn';
@@ -7,6 +7,7 @@ import CheckOut from './pages/CheckOut/CheckOut';
 import ParkingMap from './pages/ParkingMap/ParkingMap';
 import History from './pages/History/History';
 import Reports from './pages/Reports/Reports';
+import Rates from './pages/Rates/Rates';
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
           <Route path="/parking-map" element={<ParkingMap />} />
           <Route path="/history" element={<History />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/rates" element={<Rates />} /> {/* Add this line for Rates page */}
         </Routes>
       </BrowserRouter>
     </ParkingProvider>
