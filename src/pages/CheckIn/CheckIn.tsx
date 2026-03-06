@@ -174,7 +174,12 @@ const CheckIn = () => {
                 <input
                   type="text"
                   value={vehicleInfo.plateNumber}
-                  onChange={(e) => setVehicleInfo({ ...vehicleInfo, plateNumber: e.target.value })}
+                  onChange={(e) =>
+                    setVehicleInfo({
+                      ...vehicleInfo,
+                      plateNumber: e.target.value.toUpperCase(),
+                    })
+                  }
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
                   placeholder="ABC 1234"
                 />
