@@ -9,9 +9,7 @@ import Modal from '../../components/Modal';
 const containerVariants = {
   hidden: {},
   show: {
-    transition: {
-      staggerChildren: 0.03
-    }
+    transition: { staggerChildren: 0.03 }
   }
 };
 
@@ -26,12 +24,12 @@ const slotVariants = {
 };
 
 const ParkingMap = () => {
-  const { slots } = useParking();
+  const { slots, parkedVehicles } = useParking();
   const [currentLevel, setCurrentLevel] = useState(1);
   const [selectedSlotInfo, setSelectedSlotInfo] = useState<any | null>(null);
   const [showSlotModal, setShowSlotModal] = useState(false);
 
-  // ─── New state for Create Zone modal ───
+  // ─── Create Zone Modal State ───
   const [showCreateZoneModal, setShowCreateZoneModal] = useState(false);
   const [newZone, setNewZone] = useState({
     name: '',
@@ -45,9 +43,16 @@ const ParkingMap = () => {
   };
 
   const handleSlotClick = (slot: any) => {
+    // Only open modal for occupied slots
     if (slot.status !== 'occupied') return;
+
     const vehicle = getVehicleBySlot(slot.id);
-    setSelectedSlotInfo({ ...slot, vehicle });
+
+    setSelectedSlotInfo({
+      ...slot,
+      vehicle: vehicle || { plateNumber: 'N/A', entryTime: null }
+    });
+
     setShowSlotModal(true);
   };
 
@@ -82,13 +87,11 @@ const ParkingMap = () => {
     { id: 'D', name: 'Zone D', vehicleType: 'Truck', rows: 3, cols: 5 },
   ];
 
-  // ─── Handle creating new zone (for now just console log – later add to context) ───
   const handleCreateZone = () => {
-    console.log('Creating new zone:', newZone);
-    // Future: dispatch to context, or send to backend
-    // e.g. addZone(newZone);
+    console.log('New zone created:', newZone);
+    // TODO: Add to context or send to backend
     setShowCreateZoneModal(false);
-    setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 }); // reset form
+    setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
   };
 
   return (
@@ -101,9 +104,8 @@ const ParkingMap = () => {
             <p className="text-gray-600">Visual layout of all parking spaces</p>
           </div>
 
-          {/* Legend + Create Zone button (aligned right) */}
+          {/* Legend + Create Zone button */}
           <div className="flex items-center justify-between mb-6">
-            {/* Legend */}
             <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200 flex-grow">
               <div className="flex items-center gap-6">
                 <div className="flex items-center gap-2">
@@ -125,7 +127,6 @@ const ParkingMap = () => {
               </div>
             </div>
 
-            {/* Create Zone Button - far right */}
             <button
               onClick={() => setShowCreateZoneModal(true)}
               className="ml-6 flex items-center gap-2 px-5 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors shadow-sm font-medium"
@@ -189,9 +190,7 @@ const ParkingMap = () => {
                     variants={containerVariants}
                     initial="hidden"
                     animate="show"
-                    style={{
-                      gridTemplateColumns: `repeat(${zone.cols}, minmax(0, 1fr))`,
-                    }}
+                    style={{ gridTemplateColumns: `repeat(${zone.cols}, minmax(0, 1fr))` }}
                   >
                     {zoneSlots.map((slot) => (
                       <motion.button
@@ -215,55 +214,69 @@ const ParkingMap = () => {
           </div>
         </div>
 
-        {/* Existing Slot Detail Modal */}
+        {/* Occupied Slot Info Modal */}
         <Modal isOpen={showSlotModal} onClose={() => setShowSlotModal(false)}>
           {selectedSlotInfo && (
-            <div className="text-left">
-              <div className="text-center mb-6">
-                <h2 className="text-lg font-bold text-gray-900">Slot Information</h2>
-                <p className="text-sm text-gray-500">{selectedSlotInfo.id}</p>
-              </div>
-              <div className="border-t border-dashed border-gray-300 my-4" />
-              <div className="space-y-2 text-sm">
+            <div className="p-6">
+              <h2 className="text-xl font-bold text-gray-900 mb-4 text-center">
+                Slot {selectedSlotInfo.id}
+              </h2>
+
+              <div className="space-y-4 text-sm">
                 <div className="flex justify-between">
-                  <span>Status</span>
+                  <span className="text-gray-600">Status</span>
                   <span className="font-medium capitalize">{selectedSlotInfo.status}</span>
                 </div>
+
                 <div className="flex justify-between">
-                  <span>Vehicle Type</span>
+                  <span className="text-gray-600">Vehicle Type</span>
                   <span className="font-medium">{selectedSlotInfo.vehicleType}</span>
                 </div>
+
                 <div className="flex justify-between">
-                  <span>Plate Number</span>
-                  <span className="font-medium">{selectedSlotInfo.vehicle?.plateNumber || 'N/A'}</span>
+                  <span className="text-gray-600">Plate Number</span>
+                  <span className="font-medium">
+                    {selectedSlotInfo.vehicle?.plateNumber || 'No vehicle data'}
+                  </span>
                 </div>
+
                 <div className="flex justify-between">
-                  <span>Entry Time</span>
+                  <span className="text-gray-600">Entry Time</span>
                   <span className="font-medium">
                     {selectedSlotInfo.vehicle?.entryTime
                       ? new Date(selectedSlotInfo.vehicle.entryTime).toLocaleString()
                       : 'N/A'}
                   </span>
                 </div>
+
+                {selectedSlotInfo.vehicle?.additionalInfo && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Additional Info</span>
+                    <span className="font-medium">{selectedSlotInfo.vehicle.additionalInfo}</span>
+                  </div>
+                )}
               </div>
-              <div className="border-t border-dashed border-gray-300 my-4" />
-              <button
-                onClick={() => setShowSlotModal(false)}
-                className="w-full px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
-              >
-                Close
-              </button>
+
+              <div className="mt-8">
+                <button
+                  onClick={() => setShowSlotModal(false)}
+                  className="w-full px-4 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors font-medium"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           )}
         </Modal>
 
-        {/* New: Create Zone Modal */}
+        {/* Create Zone Modal */}
         <Modal isOpen={showCreateZoneModal} onClose={() => setShowCreateZoneModal(false)}>
-          <div className="text-left">
-            <h2 className="text-xl font-bold text-gray-900 mb-6">Create New Zone</h2>
+          <div className="p-6">
+            <h2 className="text-xl font-bold text-gray-900 mb-6 text-center">
+              Create New Zone
+            </h2>
 
             <div className="space-y-5">
-              {/* Zone Name */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Zone Name
@@ -277,7 +290,6 @@ const ParkingMap = () => {
                 />
               </div>
 
-              {/* Vehicle Type */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Vehicle Type
@@ -291,11 +303,9 @@ const ParkingMap = () => {
                   <option value="Car">Car</option>
                   <option value="Van">Van</option>
                   <option value="Truck">Truck</option>
-                  <option value="Other">Other</option>
                 </select>
               </div>
 
-              {/* Rows & Columns */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -304,7 +314,6 @@ const ParkingMap = () => {
                   <input
                     type="number"
                     min="1"
-                    max="10"
                     value={newZone.rows}
                     onChange={(e) => setNewZone({ ...newZone, rows: Number(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
@@ -317,7 +326,6 @@ const ParkingMap = () => {
                   <input
                     type="number"
                     min="1"
-                    max="10"
                     value={newZone.cols}
                     onChange={(e) => setNewZone({ ...newZone, cols: Number(e.target.value) })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
@@ -329,14 +337,14 @@ const ParkingMap = () => {
             <div className="mt-8 flex justify-end gap-3">
               <button
                 onClick={() => setShowCreateZoneModal(false)}
-                className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors"
+                className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-100"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateZone}
                 disabled={!newZone.name.trim()}
-                className="px-5 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-5 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
               >
                 Create Zone
               </button>
