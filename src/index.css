@@ -120,6 +120,22 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+button {
+  cursor: pointer;
+}
+
+
+button:hover {
+  transform: scale(1.03);
+  transition: all; 
+  animation-duration: 200 ease-in-out;
+}
+
+button:active {
+  transform: scale(0.98);
+  transition: all; 
+  animation-duration: 200 ease-in-out;
+}
 /* Hide default scrollbar */
 ::-webkit-scrollbar {
   width: 0px;

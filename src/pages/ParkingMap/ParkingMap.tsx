@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import Layout from '../../components/Layout';
-import { Car, Bike, Truck, Van, Plus } from 'lucide-react';
+import { Car, Bike, Truck, Van, Plus, Settings2 } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
 import Modal from '../../components/Modal';
+
 
 const containerVariants = {
   hidden: {},
@@ -24,7 +25,9 @@ const slotVariants = {
 };
 
 const ParkingMap = () => {
-  const { slots, parkedVehicles } = useParking();
+  
+  const [editingZone, setEditingZone] = useState<any | null>(null);
+  const { slots, parkedVehicles, createZone, updateZone } = useParking();
   const [currentLevel, setCurrentLevel] = useState(1);
   const [selectedSlotInfo, setSelectedSlotInfo] = useState<any | null>(null);
   const [showSlotModal, setShowSlotModal] = useState(false);
@@ -80,19 +83,55 @@ const ParkingMap = () => {
     }
   };
 
-  const zones = [
+  const [zones, setZones] = useState([
     { id: 'A', name: 'Zone A', vehicleType: 'Motorcycle', rows: 4, cols: 5 },
     { id: 'B', name: 'Zone B', vehicleType: 'Car', rows: 4, cols: 5 },
     { id: 'C', name: 'Zone C', vehicleType: 'Car', rows: 3, cols: 5 },
     { id: 'D', name: 'Zone D', vehicleType: 'Truck', rows: 3, cols: 5 },
-  ];
+  ]);
 
-  const handleCreateZone = () => {
-    console.log('New zone created:', newZone);
-    // TODO: Add to context or send to backend
+  const handleSaveZone = () => {
+    if (editingZone) {
+      // Update existing zone using context
+      updateZone(
+        editingZone.id,
+        newZone.vehicleType,
+        newZone.rows,
+        newZone.cols,
+        currentLevel
+      );
+      // Update local zone info for display
+      setZones(
+        zones.map((z) =>
+          z.id === editingZone.id
+            ? { ...z, ...newZone }
+            : z
+        )
+      );
+    } else {
+      // Create new zone using context
+      const newId = newZone.name.replace(/\s/g, '').toUpperCase();
+      createZone(
+        newId,
+        newZone.vehicleType,
+        newZone.rows,
+        newZone.cols,
+        currentLevel
+      );
+      setZones([
+        ...zones,
+        { id: newId, ...newZone }
+      ]);
+    }
+
+    // Reset modal state
     setShowCreateZoneModal(false);
+    setEditingZone(null);
     setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
   };
+
+
+
 
   return (
     <Layout>
@@ -127,13 +166,15 @@ const ParkingMap = () => {
               </div>
             </div>
 
-            <button
+            <motion.button
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.95 }}
               onClick={() => setShowCreateZoneModal(true)}
               className="ml-6 flex items-center gap-2 px-5 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors shadow-sm font-medium"
             >
               <Plus size={18} />
               Create Zone
-            </button>
+            </motion.button>
           </div>
 
           {/* Level Selector */}
@@ -174,6 +215,20 @@ const ParkingMap = () => {
                   className="bg-white rounded-xl shadow-sm p-6 border border-gray-200"
                 >
                   <div className="flex items-center justify-between mb-4">
+                    <motion.button
+                      whileHover={{ scale: 1.15 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingZone(zone);
+                        setNewZone(zone);
+                        setShowCreateZoneModal(true);
+                      }}
+                      className="text-sm px-3 py-1 cursor-pointer"
+                    >
+                     <Settings2 size={18} />
+                    </motion.button>
+
                     <div>
                       <h3 className="text-xl font-bold text-gray-900">{zone.name}</h3>
                       <p className="text-sm text-gray-600">{zone.vehicleType}s</p>
@@ -273,7 +328,7 @@ const ParkingMap = () => {
         <Modal isOpen={showCreateZoneModal} onClose={() => setShowCreateZoneModal(false)}>
           <div className="p-6">
             <h2 className="text-xl font-bold text-gray-900 mb-6 text-center">
-              Create New Zone
+              {editingZone ? 'Edit Zone' : 'Create New Zone'}
             </h2>
 
             <div className="space-y-5">
@@ -342,7 +397,7 @@ const ParkingMap = () => {
                 Cancel
               </button>
               <button
-                onClick={handleCreateZone}
+                onClick={handleSaveZone}
                 disabled={!newZone.name.trim()}
                 className="px-5 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
               >

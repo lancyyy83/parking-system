@@ -45,6 +45,10 @@ interface ParkingContextType {
   history: HistoryEntry[];
   checkIn: (vehicleInfo: any, selectedSlot: string, remarks: string) => void;
   checkOut: (vehicleId: string, paymentMethod: string) => void;
+
+  // ✅ ADD THESE
+  createZone: (zone: string, vehicleType: VehicleType, rows: number, cols: number, level: number) => void;
+  updateZone: (zone: string, vehicleType: VehicleType, rows: number, cols: number, level: number) => void;
 }
 
 // --- Initial Mock Data ---
@@ -108,6 +112,60 @@ const initialHistory: HistoryEntry[] = [
 const ParkingContext = createContext<ParkingContextType | undefined>(undefined);
 
 export const ParkingProvider = ({ children }: { children: ReactNode }) => {
+  const createZone = (
+    zone: string,
+    vehicleType: VehicleType,
+    rows: number,
+    cols: number,
+    level: number
+  ) => {
+    const newSlots: Slot[] = [];
+
+    for (let r = 1; r <= rows; r++) {
+      for (let c = 1; c <= cols; c++) {
+        newSlots.push({
+          id: `${zone}-${r}-${c}`,
+          zone,
+          level,
+          number: `${r}-${c}`,
+          status: 'available',
+          vehicleType,
+        });
+      }
+    }
+
+    setSlots(prev => [...prev, ...newSlots]);
+  };
+
+  const updateZone = (
+    zone: string,
+    vehicleType: VehicleType,
+    rows: number,
+    cols: number,
+    level: number
+  ) => {
+    // Remove old zone slots
+    setSlots(prev => prev.filter(s => s.zone !== zone));
+
+    // Recreate
+    const updatedSlots: Slot[] = [];
+
+    for (let r = 1; r <= rows; r++) {
+      for (let c = 1; c <= cols; c++) {
+        updatedSlots.push({
+          id: `${zone}-${r}-${c}`,
+          zone,
+          level,
+          number: `${r}-${c}`,
+          status: 'available',
+          vehicleType,
+        });
+      }
+    }
+
+    setSlots(prev => [...prev, ...updatedSlots]);
+  };
+
   const [slots, setSlots] = useState<Slot[]>(() => {
     const defaultSlots = generateMockSlots();
     // Mark initial vehicles as occupied
@@ -163,7 +221,17 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <ParkingContext.Provider value={{ slots, parkedVehicles, history, checkIn, checkOut }}>
+    <ParkingContext.Provider
+      value={{
+        slots,
+        parkedVehicles,
+        history,
+        checkIn,
+        checkOut,
+        createZone,
+        updateZone,
+      }}
+    >
       {children}
     </ParkingContext.Provider>
   );

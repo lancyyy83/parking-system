@@ -166,7 +166,7 @@ const CheckIn = () => {
                         setVehicleInfo({ ...vehicleInfo, vehicleType: type });
                         setSelectedSlot(''); // Reset slot on type change
                       }}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
+                      className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all cursor-pointer ${
                         vehicleInfo.vehicleType === type
                           ? 'border-gray-900 bg-gray-50'
                           : 'border-gray-200 hover:border-gray-300'
@@ -251,7 +251,7 @@ const CheckIn = () => {
                     <button
                       key={slot}
                       onClick={() => setSelectedSlot(slot)}
-                      className={`px-4 py-2 rounded-lg border-2 transition-all ${
+                      className={`px-4 py-2 rounded-lg border-2 transition-all cursor-pointer ${
                         selectedSlot === slot
                           ? 'border-gray-900 bg-gray-900 text-white'
                           : 'border-gray-200 hover:border-gray-300 text-gray-700'
@@ -318,7 +318,7 @@ const CheckIn = () => {
             {currentStep > 1 && (
               <button
                 onClick={handleBack}
-                className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2"
+                className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <ArrowLeft size={18} />
                 Back
@@ -328,7 +328,7 @@ const CheckIn = () => {
               <button
                 onClick={handleNext}
                 disabled={currentStep === 2 && availableSlots.length === 0}
-                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50"
+                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 Next
                 <ArrowRight size={18} />
@@ -336,7 +336,7 @@ const CheckIn = () => {
             ) : (
               <button
                 onClick={handleCheckIn}
-                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2"
+                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 cursor-pointer"
               >
                 Check In Vehicle
               </button>
@@ -364,7 +364,8 @@ const CheckIn = () => {
 
           <Button
             onClick={() => setShowErrorModal(false)}
-            variant="hoverBorder"
+            variant="modalButton"
+            size="xl"
           >
             OK
           </Button>
@@ -474,14 +475,14 @@ const CheckIn = () => {
           <div className="flex gap-4 no-print">
             <button
               onClick={() => setShowSummaryModal(false)}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
             >
               Cancel
             </button>
 
             <button
               onClick={handlePrintReceipt}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
             >
               <Printer size={18} />
 
@@ -489,7 +490,7 @@ const CheckIn = () => {
 
             <button
               onClick={confirmCheckIn}
-              className="flex-1 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+              className="flex-1 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
             >
               Confirm
             </button>
@@ -523,7 +524,7 @@ const CheckIn = () => {
               setShowSuccessModal(false);
               navigate('/dashboard');
             }}
-            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer"
           >
             Continue
           </button>
@@ -546,7 +547,7 @@ const CheckIn = () => {
 
           <button
             onClick={() => setShowPrintSuccess(false)}
-            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800"
+            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer"
           >
             OK
           </button>

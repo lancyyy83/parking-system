@@ -1,11 +1,16 @@
-import { DollarSign, Car, Bike, Truck, Clock } from 'lucide-react';
+import { DollarSign, Car, Truck, Clock, Bike } from 'lucide-react';
 import Layout from '../../components/Layout';  // assuming same Layout wrapper as Dashboard
+import PageWrapper from '@/components/PageWrapper';
+import { useState } from 'react';
+import { Button } from "@/components/ui/button"
 
-const rates = [
+
+const Rates = () => {
+  const rates = [
   {
     type: 'Motorcycle',
     icon: Bike,
-    firstHours: '₱15 for first 2 hrs',
+    firstHours: '₱15 for first 4 hrs',
     succeeding: '₱10 / hr',
     dailyMax: '₱150',
     overnight: '₱100 (8PM–6AM)',
@@ -14,7 +19,7 @@ const rates = [
   {
     type: 'Car / SUV (≤7 seats)',
     icon: Car,
-    firstHours: '₱35 for first 2 hrs',
+    firstHours: '₱35 for first 4 hrs',
     succeeding: '₱25 / hr',
     dailyMax: '₱350',
     overnight: '₱250',
@@ -23,7 +28,7 @@ const rates = [
   {
     type: 'Van / MPV (8+ seats)',
     icon: Car,
-    firstHours: '₱50 for first 2 hrs',
+    firstHours: '₱50 for first 4 hrs',
     succeeding: '₱35 / hr',
     dailyMax: '₱500',
     overnight: '₱400',
@@ -32,17 +37,20 @@ const rates = [
   {
     type: 'Truck / Delivery',
     icon: Truck,
-    firstHours: '₱80 for first 2 hrs',
+    firstHours: '₱80 for first 4 hrs',
     succeeding: '₱50 / hr',
     dailyMax: '₱800',
     overnight: 'Subject to approval',
     color: 'border-red-500',
   },
 ];
-
-const Rates = () => {
+  const [rateData, setRateData] = useState(rates);
+  const [editingType, setEditingType] = useState<string | null>(null);
+  
   return (
     <Layout>
+      <PageWrapper>
+        <div className="max-w-6xl mx-auto">
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center gap-3">
@@ -59,35 +67,102 @@ const Rates = () => {
       </div>
 
       {/* Rates Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {rates.map((rate) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
+        
+        {rateData.map((rate, index) => (
           <div
             key={rate.type}
-            className={`bg-white p-6 rounded-xl shadow-sm border-l-4 ${rate.color}`}
+            onClick={() => setEditingType(rate.type)}
+            className={`bg-white p-6 rounded-xl shadow-sm border-l-4 ${rate.color} cursor-pointer hover:shadow-md transition`}
           >
-            <div className="flex items-center gap-3 mb-4">
-              <rate.icon size={24} className="text-gray-700" />
-              <h3 className="text-lg font-semibold text-gray-900">{rate.type}</h3>
-            </div>
 
+          <div className="flex items-center gap-3 mb-4">
+            <rate.icon size={24} className="text-gray-700" />
+            <h3 className="text-lg font-semibold text-gray-900">
+              {rate.type}
+            </h3>
+          </div>
+          
+          {editingType === rate.type ? (
+            <div className="space-y-3">
+
+              {/* First 4 Hours */}
+              <input
+                className="w-full border p-2 rounded"
+                value={rate.firstHours}
+                onChange={(e) => {
+                  const updated = [...rateData];
+                  updated[index].firstHours = e.target.value;
+                  setRateData(updated);
+                }}
+              />
+
+              {/* Succeeding Hours */}
+              <input
+                className="w-full border p-2 rounded"
+                value={rate.succeeding}
+                onChange={(e) => {
+                  const updated = [...rateData];
+                  updated[index].succeeding = e.target.value;
+                  setRateData(updated);
+                }}
+              />
+
+              {/* Daily Maximum */}
+              <input
+                className="w-full border p-2 rounded"
+                value={rate.dailyMax}
+                onChange={(e) => {
+                  const updated = [...rateData];
+                  updated[index].dailyMax = e.target.value;
+                  setRateData(updated);
+                }}
+              />
+
+              {/* Overnight */}
+              <input
+                className="w-full border p-2 rounded"
+                value={rate.overnight}
+                onChange={(e) => {
+                  const updated = [...rateData];
+                  updated[index].overnight = e.target.value;
+                  setRateData(updated);
+                }}
+              />
+
+              {/* Save Button */}
+              <Button
+                variant="modalButton"
+                size="xl"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEditingType(null);
+                }}
+              >
+                Save
+              </Button>
+
+            </div>
+          ) : (
             <div className="space-y-3 text-gray-700">
               <div>
-                <span className="font-medium">First 2 hours:</span>
+                <span className="font-medium">First 4 hours:</span>
                 <p className="text-xl font-bold">{rate.firstHours}</p>
               </div>
               <div>
                 <span className="font-medium">Succeeding hours:</span>
-                <p className="text-lg">{rate.succeeding}</p>
+                <p>{rate.succeeding}</p>
               </div>
               <div>
                 <span className="font-medium">Daily maximum:</span>
-                <p className="text-lg font-semibold">{rate.dailyMax}</p>
+                <p className="font-semibold">{rate.dailyMax}</p>
               </div>
               <div>
                 <span className="font-medium">Overnight:</span>
-                <p className="text-lg">{rate.overnight}</p>
+                <p>{rate.overnight}</p>
               </div>
             </div>
+          )}
           </div>
         ))}
       </div>
@@ -110,6 +185,8 @@ const Rates = () => {
       <div className="mt-6 text-center text-sm text-gray-500">
         For monthly parking inquiries or special arrangements, please visit the Parking Office or contact administration.
       </div>
+        </div>
+      </PageWrapper>
     </Layout>
   );
 };
