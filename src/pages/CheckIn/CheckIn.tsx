@@ -4,6 +4,7 @@ import Layout from '../../components/Layout';
 import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
+import { Button } from "@/components/ui/button"
 import PageWrapper from '../../components/PageWrapper';
 
 // Defined locally to prevent Vite import errors
@@ -361,12 +362,12 @@ const CheckIn = () => {
             {errorMessage}
           </p>
 
-          <button
+          <Button
             onClick={() => setShowErrorModal(false)}
-            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+            variant="hoverBorder"
           >
             OK
-          </button>
+          </Button>
         </div>
       </Modal>
 
