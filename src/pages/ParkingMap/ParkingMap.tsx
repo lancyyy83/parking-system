@@ -25,9 +25,58 @@ const slotVariants = {
 };
 
 const ParkingMap = () => {
-  
+  const defaultReserveForm = {
+    name: '',
+    plateNumber: '',
+    vehicleType: 'Car',
+    brand: '',
+    model: '',
+    color: '',
+    schedule: '',
+  };
+  const [showReservationModal, setShowReservationModal] = useState(false);
+  const [selectedReservation, setSelectedReservation] = useState<any | null>(null);
+  const [showReserveModal, setShowReserveModal] = useState(false);
+  const [reserveSlot, setReserveSlot] = useState<any | null>(null);
+
+  const [reserveForm, setReserveForm] = useState({
+    name: '',
+    plateNumber: '',
+    vehicleType: 'Car',
+    brand: '',
+    model: '',
+    color: '',
+    schedule: '',
+  });
+
+
+  const handleReserve = () => {
+    if (!reserveSlot) return;
+
+    updateSlotStatus(reserveSlot.id, 'reserved');
+
+    addReservation({
+      id: Date.now().toString(),
+      ...reserveForm,
+      slotId: reserveSlot.id,
+    });
+
+    setShowReserveModal(false);
+    setReserveSlot(null);
+
+    setReserveForm(defaultReserveForm); // ✅ extra safety reset
+  };
+
+  const {
+    slots,
+    parkedVehicles,
+    createZone,
+    updateZone,
+    updateSlotStatus,
+    reservations,
+    addReservation
+  } = useParking();
   const [editingZone, setEditingZone] = useState<any | null>(null);
-  const { slots, parkedVehicles, createZone, updateZone } = useParking();
   const [currentLevel, setCurrentLevel] = useState(1);
   const [selectedSlotInfo, setSelectedSlotInfo] = useState<any | null>(null);
   const [showSlotModal, setShowSlotModal] = useState(false);
@@ -46,17 +95,34 @@ const ParkingMap = () => {
   };
 
   const handleSlotClick = (slot: any) => {
-    // Only open modal for occupied slots
-    if (slot.status !== 'occupied') return;
+    // 🟥 Occupied → show vehicle modal
+    if (slot.status === 'occupied') {
+      const vehicle = getVehicleBySlot(slot.id);
 
-    const vehicle = getVehicleBySlot(slot.id);
+      setSelectedSlotInfo({
+        ...slot,
+        vehicle: vehicle || { plateNumber: 'N/A', entryTime: null }
+      });
 
-    setSelectedSlotInfo({
-      ...slot,
-      vehicle: vehicle || { plateNumber: 'N/A', entryTime: null }
-    });
+      setShowSlotModal(true);
+      return;
+    }
 
-    setShowSlotModal(true);
+    // 🟠 Reserved → show reservation info
+    if (slot.status === 'reserved') {
+      const reservation = reservations.find(r => r.slotId === slot.id);
+
+      setSelectedReservation(reservation || null);
+      setShowReservationModal(true);
+      return;
+    }
+
+    // 🟢 Available → open reserve modal
+    if (slot.status === 'available') {
+      setReserveSlot(slot);
+      setReserveForm(defaultReserveForm); // ✅ reset form here
+      setShowReserveModal(true);
+    }
   };
 
   const getZoneSlots = (zone: string) => {
@@ -250,8 +316,12 @@ const ParkingMap = () => {
                     {zoneSlots.map((slot) => (
                       <motion.button
                         variants={slotVariants}
-                        whileHover={{ scale: slot.status === 'occupied' ? 1.2 : 1 }}
-                        whileTap={{ scale: slot.status === 'occupied' ? 0.9 : 1 }}
+                        whileHover={{
+                          scale: slot.status === 'occupied' || slot.status === 'reserved' ? 1.2 : 1
+                        }}
+                        whileTap={{
+                          scale: slot.status === 'occupied' || slot.status === 'reserved' ? 0.9 : 1
+                        }}
                         key={slot.id}
                         onClick={() => handleSlotClick(slot)}
                         className={`aspect-square rounded-lg text-white font-medium text-sm transition-colors flex items-center justify-center ${getSlotStatusColor(
@@ -405,6 +475,178 @@ const ParkingMap = () => {
               </button>
             </div>
           </div>
+        </Modal>
+
+        <Modal isOpen={showReserveModal} onClose={() => setShowReserveModal(false)}>
+          <div className="p-6">
+            <h2 className="text-xl font-bold mb-4">
+              Reserve Slot {reserveSlot?.id}
+            </h2>
+
+            <div className="space-y-3">
+
+              <input
+                type="text"
+                placeholder="Name"
+                value={reserveForm.name}
+                onChange={(e) =>
+                  setReserveForm({ ...reserveForm, name: e.target.value })
+                }
+                className="w-full px-3 py-2 border rounded-lg"
+              />
+
+              <input
+                type="text"
+                placeholder="Plate Number"
+                value={reserveForm.plateNumber}
+                onChange={(e) =>
+                  setReserveForm({ ...reserveForm, plateNumber: e.target.value })
+                }
+                className="w-full px-3 py-2 border rounded-lg"
+              />
+
+              <select
+                value={reserveForm.vehicleType}
+                onChange={(e) =>
+                  setReserveForm({ ...reserveForm, vehicleType: e.target.value })
+                }
+                className="w-full px-3 py-2 border rounded-lg"
+              >
+                <option value="Car">Car</option>
+                <option value="Motorcycle">Motorcycle</option>
+                <option value="Van">Van</option>
+                <option value="Truck">Truck</option>
+              </select>
+
+              <input
+                type="text"
+                placeholder="Brand"
+                value={reserveForm.brand}
+                onChange={(e) =>
+                  setReserveForm({ ...reserveForm, brand: e.target.value })
+                }
+                className="w-full px-3 py-2 border rounded-lg"
+              />
+
+              <input
+                type="text"
+                placeholder="Model"
+                value={reserveForm.model}
+                onChange={(e) =>
+                  setReserveForm({ ...reserveForm, model: e.target.value })
+                }
+                className="w-full px-3 py-2 border rounded-lg"
+              />
+
+              <input
+                type="text"
+                placeholder="Color"
+                value={reserveForm.color}
+                onChange={(e) =>
+                  setReserveForm({ ...reserveForm, color: e.target.value })
+                }
+                className="w-full px-3 py-2 border rounded-lg"
+              />
+
+              <input
+                type="text"
+                placeholder="Schedule / Notes"
+                value={reserveForm.schedule}
+                onChange={(e) =>
+                  setReserveForm({ ...reserveForm, schedule: e.target.value })
+                }
+                className="w-full px-3 py-2 border rounded-lg"
+              />
+
+            </div>
+
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setShowReserveModal(false)}
+                className="px-4 py-2 border rounded-lg"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={handleReserve}
+                className="px-4 py-2 bg-orange-500 text-white rounded-lg"
+              >
+                Reserve
+              </button>
+            </div>
+          </div>
+        </Modal>
+
+        {/* Reservation Info Modal */}
+        <Modal
+          isOpen={showReservationModal}
+          onClose={() => setShowReservationModal(false)}
+        >
+          {selectedReservation ? (
+            <div className="p-6">
+              <h2 className="text-xl font-bold text-orange-600 mb-4 text-center">
+                Reservation Details
+              </h2>
+
+              <div className="space-y-3 text-sm">
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Name</span>
+                  <span className="font-medium">{selectedReservation.name}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Plate Number</span>
+                  <span className="font-medium">{selectedReservation.plateNumber}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Vehicle Type</span>
+                  <span className="font-medium">{selectedReservation.vehicleType}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Brand</span>
+                  <span className="font-medium">{selectedReservation.brand}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Model</span>
+                  <span className="font-medium">{selectedReservation.model}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Color</span>
+                  <span className="font-medium">{selectedReservation.color}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Schedule</span>
+                  <span className="font-medium">{selectedReservation.schedule}</span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Slot</span>
+                  <span className="font-medium">{selectedReservation.slotId}</span>
+                </div>
+
+              </div>
+
+              <div className="mt-8">
+                <button
+                  onClick={() => setShowReservationModal(false)}
+                  className="w-full px-4 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors font-medium"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="p-6 text-center text-gray-500">
+              No reservation data found.
+            </div>
+          )}
         </Modal>
       </PageWrapper>
     </Layout>

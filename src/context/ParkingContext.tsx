@@ -3,6 +3,8 @@ import React, { createContext, useContext, useState, ReactNode } from 'react';
 // --- Types ---
 export type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
 
+
+
 export interface Slot {
   id: string;
   zone: string;
@@ -10,6 +12,18 @@ export interface Slot {
   number: string;
   status: 'available' | 'occupied' | 'reserved' | 'maintenance';
   vehicleType: VehicleType | string;
+}
+
+export interface Reservation {
+  id: string;
+  name: string;
+  plateNumber: string;
+  vehicleType: VehicleType;
+  brand: string;
+  model: string;
+  color: string;
+  schedule: string;
+  slotId: string;
 }
 
 export interface ParkedVehicle {
@@ -40,6 +54,8 @@ export interface HistoryEntry {
 }
 
 interface ParkingContextType {
+  reservations: Reservation[];
+  addReservation: (data: Reservation) => void;
   slots: Slot[];
   parkedVehicles: ParkedVehicle[];
   history: HistoryEntry[];
@@ -49,6 +65,7 @@ interface ParkingContextType {
   // ✅ ADD THESE
   createZone: (zone: string, vehicleType: VehicleType, rows: number, cols: number, level: number) => void;
   updateZone: (zone: string, vehicleType: VehicleType, rows: number, cols: number, level: number) => void;
+  updateSlotStatus: (slotId: string, status: Slot['status']) => void;
 }
 
 // --- Initial Mock Data ---
@@ -108,10 +125,16 @@ const initialHistory: HistoryEntry[] = [
   }
 ];
 
+
+
 // --- Context Provider ---
 const ParkingContext = createContext<ParkingContextType | undefined>(undefined);
 
 export const ParkingProvider = ({ children }: { children: ReactNode }) => {
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const addReservation = (data: Reservation) => {
+    setReservations(prev => [...prev, data]);
+  };
   const createZone = (
     zone: string,
     vehicleType: VehicleType,
@@ -135,6 +158,14 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     }
 
     setSlots(prev => [...prev, ...newSlots]);
+  };
+
+  const updateSlotStatus = (slotId: string, status: Slot['status']) => {
+    setSlots(prev =>
+      prev.map(s =>
+        s.id === slotId ? { ...s, status } : s
+      )
+    );
   };
 
   const updateZone = (
@@ -230,6 +261,9 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
         checkOut,
         createZone,
         updateZone,
+        updateSlotStatus,
+        reservations,
+        addReservation
       }}
     >
       {children}
