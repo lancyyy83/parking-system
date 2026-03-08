@@ -74,6 +74,74 @@ The backend is ready to deploy. For production, consider:
 - Implementing proper error handling and logging
 - Adding environment variables for configuration
 
+## Static Data Storage
+
+The system uses JSON files for data storage (no database required). Data persists across server restarts.
+
+### Data Files Location
+- `backend/data/vehicles.json` - Currently parked vehicles
+- `backend/data/history.json` - Completed parking sessions
+
+### Adding Static Data
+
+#### Method 1: Use the Sample Data Script
+```bash
+cd backend
+node scripts/add-sample-data.js
+```
+This will add sample vehicles and history entries. Then restart the server or call `POST /api/reload-data`.
+
+#### Method 2: Manually Edit JSON Files
+
+You can manually edit the JSON files in `backend/data/` to add vehicles or history:
+
+1. **Add a parked vehicle**: Edit `backend/data/vehicles.json`
+   ```json
+   {
+     "id": "v4",
+     "vehicleType": "Car",
+     "plateNumber": "NEW 1234",
+     "brand": "Honda",
+     "model": "Civic",
+     "color": "Black",
+     "slot": "B1-02",
+     "entryTime": "2026-03-05T10:00:00.000Z",
+     "remarks": null
+   }
+   ```
+
+2. **Add history entry**: Edit `backend/data/history.json`
+   ```json
+   {
+     "id": "h4",
+     "dateTime": "2026-03-05T12:00:00.000Z",
+     "plateNumber": "OLD 5678",
+     "vehicleType": "Motorcycle",
+     "slot": "A1-10",
+     "duration": "1 hr 30 mins",
+     "fee": 50.0,
+     "paymentMethod": "Cash",
+     "status": "Completed"
+   }
+   ```
+
+3. **Reload data**: After editing files, call `POST /api/reload-data` or restart the server
+4. **Validate data**: Check `GET /api/validate-data` to ensure your data is valid
+
+### Data Format
+
+See `backend/data/DATA_FORMAT.md` for complete format specifications including:
+- Required and optional fields
+- Slot format rules
+- Vehicle type options
+- Common issues and solutions
+- Validation rules
+
+#### Method 3: Use the API
+- Check in vehicles via `POST /api/vehicles/check-in`
+- Check out vehicles via `POST /api/vehicles/:id/check-out`
+- All changes are automatically saved to JSON files
+
 ## API Endpoints
 
 ### Dashboard
@@ -93,6 +161,11 @@ The backend is ready to deploy. For production, consider:
 
 ### Reports
 - `GET /api/reports` - Get analytics and reports data
+
+### Utilities
+- `GET /api/status` - Get server status and data file info
+- `POST /api/reload-data` - Reload data from JSON files (after manual edits)
+- `GET /api/validate-data` - Validate all data and check for errors/warnings
 
 ## Project Structure
 

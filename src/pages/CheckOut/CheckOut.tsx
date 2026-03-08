@@ -1,109 +1,78 @@
 import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Car, Bike, Clock, CreditCard } from 'lucide-react';
-import axios from 'axios';
-
-interface ParkedVehicle {
-  id: string;
-  plateNumber: string;
-  vehicleType: string;
-  brand: string;
-  model: string;
-  color: string;
-  slot: string;
-  entryTime: string;
-  duration: string;
-  fee: number;
-}
+import { Search, Car, Motorbike, Clock, CreditCard } from 'lucide-react';
+import { useParking } from '../../context/ParkingContext';
+import Modal from '../../components/Modal';
+import PageWrapper from '../../components/PageWrapper';
 
 const CheckOut = () => {
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const { parkedVehicles, checkOut } = useParking(); // Connecting to global state
   const [searchQuery, setSearchQuery] = useState('');
-  const [vehicles, setVehicles] = useState<ParkedVehicle[]>([]);
-  const [selectedVehicle, setSelectedVehicle] = useState<ParkedVehicle | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('Cash');
 
   useEffect(() => {
-    fetchVehicles();
-  }, []);
+    // If we have vehicles, default to selecting the first one
+    if (parkedVehicles.length > 0 && (!selectedVehicle || !parkedVehicles.find(v => v.id === selectedVehicle.id))) {
+      setSelectedVehicle(parkedVehicles[0]);
+    } else if (parkedVehicles.length === 0) {
+      setSelectedVehicle(null);
+    }
+  }, [parkedVehicles]);
 
   useEffect(() => {
-    if (vehicles.length > 0 && !selectedVehicle) {
-      setSelectedVehicle(vehicles[0]);
-    }
-  }, [vehicles]);
+  const interval = setInterval(() => {
+    setCurrentTime(new Date());
+  }, 1000); // update every second
 
-  const fetchVehicles = async () => {
-    try {
-      const response = await axios.get('http://localhost:5000/api/vehicles/parked');
-      setVehicles(response.data);
-      if (response.data.length > 0) {
-        setSelectedVehicle(response.data[0]);
-      }
-    } catch (error) {
-      console.error('Error fetching vehicles:', error);
-      // Mock data
-      setVehicles([
-        {
-          id: '1',
-          plateNumber: 'XYZ 5678',
-          vehicleType: 'Motorcycle',
-          brand: 'Honda',
-          model: 'Wave',
-          color: 'Red',
-          slot: 'A1-05',
-          entryTime: new Date(Date.now() - 49 * 60000).toISOString(),
-          duration: '49 mins',
-          fee: 20.0,
-        },
-        {
-          id: '2',
-          plateNumber: 'DEF 9012',
-          vehicleType: 'Car',
-          brand: 'Nissan',
-          model: 'Urvan',
-          color: 'White',
-          slot: 'D1-05',
-          entryTime: new Date(Date.now() - 5 * 60 * 60000).toISOString(),
-          duration: '5 hrs 4 mins',
-          fee: 175.0,
-        },
-      ]);
-      setSelectedVehicle({
-        id: '1',
-        plateNumber: 'XYZ 5678',
-        vehicleType: 'Motorcycle',
-        brand: 'Honda',
-        model: 'Wave',
-        color: 'Red',
-        slot: 'A1-05',
-        entryTime: new Date(Date.now() - 49 * 60000).toISOString(),
-        duration: '49 mins',
-        fee: 20.0,
-      });
-    }
-  };
+  return () => clearInterval(interval);
+}, []);
 
-  const filteredVehicles = vehicles.filter(
+const calculateDuration = (entryTime: string) => {
+  const start = new Date(entryTime);
+  const diff = currentTime.getTime() - start.getTime();
+
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${remainingMinutes}m`;
+  }
+
+  if (minutes > 0) {
+    return `${minutes}m`;
+  }
+
+  return 'Just now';
+};
+
+  const filteredVehicles = parkedVehicles.filter(
     (v) =>
       v.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.slot.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
-  const handleCheckOut = async () => {
+  
+  const handleCheckOut = () => {
     if (!selectedVehicle) return;
 
-    try {
-      await axios.post(`http://localhost:5000/api/vehicles/${selectedVehicle.id}/check-out`, {
-        paymentMethod,
-      });
-      alert('Vehicle checked out successfully!');
-      fetchVehicles();
-      setSelectedVehicle(null);
-    } catch (error) {
-      console.error('Error checking out vehicle:', error);
-      alert('Failed to check out vehicle. Please try again.');
-    }
+    setShowConfirmModal(true);
   };
+
+  const confirmCheckOut = () => {
+    if (!selectedVehicle) return;
+
+    checkOut(selectedVehicle.id, paymentMethod);
+
+    setShowReceiptModal(false);
+    setShowSuccessModal(true);
+  };
+
+
 
   const formatDateTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -119,11 +88,12 @@ const CheckOut = () => {
   };
 
   const getVehicleIcon = (type: string) => {
-    return type === 'Motorcycle' ? <Bike size={24} /> : <Car size={24} />;
+    return type === 'Motorcycle' ? <Motorbike size={24} /> : <Car size={24} />;
   };
 
   return (
     <Layout>
+      <PageWrapper>
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
@@ -150,38 +120,42 @@ const CheckOut = () => {
 
             {/* Vehicle List */}
             <div className="space-y-3">
-              {filteredVehicles.map((vehicle) => (
-                <button
-                  key={vehicle.id}
-                  onClick={() => setSelectedVehicle(vehicle)}
-                  className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
-                    selectedVehicle?.id === vehicle.id
-                      ? 'border-gray-900 bg-gray-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="text-gray-600">{getVehicleIcon(vehicle.vehicleType)}</div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-gray-900">{vehicle.plateNumber}</p>
-                      <p className="text-sm text-gray-600">
-                        {vehicle.brand} {vehicle.model}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2">
-                        <span className="text-sm text-gray-600">Slot {vehicle.slot}</span>
-                        <div className="flex items-center gap-1 text-sm text-gray-600">
-                          <Clock size={14} />
-                          {vehicle.duration}
+              {filteredVehicles.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">No vehicles found.</p>
+              ) : (
+                filteredVehicles.map((vehicle) => (
+                  <button
+                    key={vehicle.id}
+                    onClick={() => setSelectedVehicle(vehicle)}
+                    className={`w-full p-4 rounded-lg border-2 transition-all text-left ${
+                      selectedVehicle?.id === vehicle.id
+                        ? 'border-gray-900 bg-gray-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="text-gray-600">{getVehicleIcon(vehicle.vehicleType)}</div>
+                      <div className="flex-1">
+                        <p className="font-semibold text-gray-900">{vehicle.plateNumber}</p>
+                        <p className="text-sm text-gray-600">
+                          {vehicle.brand} {vehicle.model}
+                        </p>
+                        <div className="flex items-center gap-4 mt-2">
+                          <span className="text-sm text-gray-600">Slot {vehicle.slot}</span>
+                          <div className="flex items-center gap-1 text-sm text-gray-600">
+                            <Clock size={14} />
+                            {vehicle.duration}
+                          </div>
                         </div>
                       </div>
+                      <div className="text-right">
+                        <p className="font-bold text-gray-900">₱{(vehicle.fee || 50).toFixed(2)}</p>
+                        <p className="text-xs text-gray-500">Parking Fee</p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold text-gray-900">₱{vehicle.fee.toFixed(2)}</p>
-                      <p className="text-xs text-gray-500">Parking Fee</p>
-                    </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                ))
+              )}
             </div>
           </div>
 
@@ -221,7 +195,7 @@ const CheckOut = () => {
                       <Clock size={16} />
                       Duration:
                     </span>
-                    <span className="font-medium text-gray-900">{selectedVehicle.duration}</span>
+                    <span className="font-medium text-gray-900">{calculateDuration(selectedVehicle.entryTime)}</span>
                   </div>
                 </div>
               </div>
@@ -231,7 +205,7 @@ const CheckOut = () => {
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Payment</h2>
                 <div className="mb-6">
                   <p className="text-2xl font-bold text-gray-900 mb-1">
-                    Total Amount: ₱{selectedVehicle.fee.toFixed(2)}
+                    Total Amount: ₱{(selectedVehicle.fee || 50).toFixed(2)}
                   </p>
                 </div>
                 <div className="mb-6">
@@ -261,7 +235,194 @@ const CheckOut = () => {
           )}
         </div>
       </div>
+
+    <Modal
+      isOpen={showConfirmModal}
+      onClose={() => setShowConfirmModal(false)}
+    >
+      <div className="text-center">
+        <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-yellow-100 rounded-full">
+          <CreditCard size={32} className="text-yellow-600" />
+        </div>
+
+        <h2 className="text-xl font-bold text-gray-900 mb-2">
+          Confirm Payment
+        </h2>
+
+        <p className="text-gray-600 mb-6">
+          Are you sure you want to process payment and check out this vehicle?
+        </p>
+
+        <div className="flex gap-3 justify-center">
+          <button
+            onClick={() => setShowConfirmModal(false)}
+            className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={() => {
+              setShowConfirmModal(false);
+              setShowReceiptModal(true);
+            }}
+            className="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+          >
+            Proceed
+          </button>
+        </div>
+      </div>
+    </Modal>
+
+    <Modal
+  isOpen={showReceiptModal}
+  onClose={() => setShowReceiptModal(false)}
+>
+  <div className="text-left font-mono">
+
+    {/* Receipt Header */}
+    <div className="text-center mb-6">
+      <h2 className="text-lg font-bold text-gray-900">
+        PARKING RECEIPT
+      </h2>
+      <p className="text-sm text-gray-500">
+        Transaction Summary
+      </p>
+    </div>
+
+    {/* Transaction Info */}
+    <div className="text-sm text-gray-600 mb-4 space-y-1">
+      <p>
+        <span className="font-medium">Transaction ID:</span>{" "}
+        {`TXN-${Date.now()}`}
+      </p>
+      <p>
+        <span className="font-medium">Date:</span>{" "}
+        {new Date().toLocaleString()}
+      </p>
+    </div>
+
+    {/* Divider */}
+    <div className="border-t border-dashed border-gray-300 my-4" />
+
+    {/* Vehicle Details */}
+    <div className="space-y-2 text-sm">
+
+      <div className="flex justify-between">
+        <span>Vehicle Type</span>
+        <span className="font-medium">
+          {selectedVehicle?.vehicleType}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Plate Number</span>
+        <span className="font-medium">
+          {selectedVehicle?.plateNumber}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Slot</span>
+        <span className="font-medium">
+          {selectedVehicle?.slot}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Duration</span>
+        <span className="font-medium">
+          {selectedVehicle && calculateDuration(selectedVehicle.entryTime)}
+        </span>
+      </div>
+
+      <div className="flex justify-between">
+        <span>Payment Method</span>
+        <span className="font-medium">
+          {paymentMethod}
+        </span>
+      </div>
+
+    </div>
+
+    {/* Fee Section */}
+    <div className="space-y-2 text-sm mt-4">
+
+      <div className="flex justify-between font-bold">
+        <span>Total Fee</span>
+        <span>
+          ₱{(selectedVehicle?.fee || 50).toFixed(2)}
+        </span>
+      </div>
+
+    </div>
+
+    {/* Divider */}
+    <div className="border-t border-dashed border-gray-300 my-4" />
+
+    {/* Footer */}
+    <div className="text-xs text-gray-500 text-center mb-6">
+      Please confirm to finalize check-out.
+    </div>
+
+    {/* Buttons */}
+    <div className="flex gap-4">
+      <button
+        onClick={() => setShowReceiptModal(false)}
+        className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+      >
+        Cancel
+      </button>
+
+      <button
+        onClick={confirmCheckOut}
+        className="flex-1 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+      >
+        Confirm
+      </button>
+    </div>
+
+  </div>
+</Modal>
+
+      <Modal
+        isOpen={showSuccessModal}
+        onClose={() => {
+          setShowSuccessModal(false);
+          navigate('/dashboard');
+        }}
+      >
+        <div className="text-center">
+          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-blue-100 rounded-full">
+            <CreditCard size={32} className="text-blue-600" />
+          </div>
+
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Check-Out Successful
+          </h2>
+
+          <p className="text-gray-600 mb-4">
+            Payment has been processed successfully.
+          </p>
+
+          <p className="text-sm text-gray-500 mb-6">
+            Payment Method: <span className="font-medium">{paymentMethod}</span>
+          </p>
+
+          <button
+            onClick={() => {
+              setShowSuccessModal(false);
+              navigate('/dashboard');
+            }}
+            className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors"
+          >
+            Continue
+          </button>
+        </div>
+      </Modal>
+      </PageWrapper>
     </Layout>
+    
   );
 };
 
