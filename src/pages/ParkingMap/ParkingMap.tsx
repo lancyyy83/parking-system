@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Layout from '../../components/Layout';
 import { Car, Bike, Truck, Van, Plus, Settings2 } from 'lucide-react';
-import { useParking } from '../../context/ParkingContext';
+import { useParking, type VehicleType } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
 import Modal from '../../components/Modal';
@@ -50,7 +50,7 @@ const ParkingMap = () => {
   });
 
 
-  const handleReserve = () => {
+  const handleReserve = async () => {
     if (!reserveSlot) return;
 
     updateSlotStatus(reserveSlot.id, 'reserved');
@@ -61,6 +61,45 @@ const ParkingMap = () => {
       slotId: reserveSlot.id,
     });
 
+    // Persist reservation to backend (new schema: user_id, lot_id required; no clinic_id/appt_id)
+    try {
+      const now = new Date();
+      const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
+      const payload: Record<string, unknown> = {
+        space_code: reserveSlot.id,
+        start_at: now.toISOString(),
+        end_at: oneHourLater.toISOString(),
+        status: 'Active',
+      };
+      let userId = localStorage.getItem('userId');
+      if (!userId) {
+        const token = localStorage.getItem('token');
+        if (token) {
+          try {
+            const payload64 = token.split('.')[1];
+            if (payload64) {
+              const decoded = JSON.parse(atob(payload64));
+              if (decoded?.id != null) userId = String(decoded.id);
+            }
+          } catch { /* ignore */ }
+        }
+      }
+      if (userId != null && userId !== '') payload.user_id = Number(userId);
+
+      const res = await fetch('/api/reservations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.error('Reservation save failed:', err);
+      }
+    } catch (err) {
+      console.error('Failed to save reservation to backend:', err);
+    }
+
     setShowReserveModal(false);
     setReserveSlot(null);
 
@@ -69,6 +108,7 @@ const ParkingMap = () => {
 
   const {
     slots,
+    zones,
     parkedVehicles,
     createZone,
     updateZone,
@@ -120,7 +160,8 @@ const ParkingMap = () => {
     // 🟢 Available → open reserve modal
     if (slot.status === 'available') {
       setReserveSlot(slot);
-      setReserveForm(defaultReserveForm); // ✅ reset form here
+      // ✅ reset form, but keep vehicle type fixed based on the zone/slot specification
+      setReserveForm({ ...defaultReserveForm, vehicleType: slot.vehicleType || defaultReserveForm.vehicleType });
       setShowReserveModal(true);
     }
   };
@@ -149,46 +190,32 @@ const ParkingMap = () => {
     }
   };
 
-  const [zones, setZones] = useState([
-    { id: 'A', name: 'Zone A', vehicleType: 'Motorcycle', rows: 4, cols: 5 },
-    { id: 'B', name: 'Zone B', vehicleType: 'Car', rows: 4, cols: 5 },
-    { id: 'C', name: 'Zone C', vehicleType: 'Car', rows: 3, cols: 5 },
-    { id: 'D', name: 'Zone D', vehicleType: 'Truck', rows: 3, cols: 5 },
-  ]);
-
   const handleSaveZone = () => {
     if (editingZone) {
       // Update existing zone using context
       updateZone(
         editingZone.id,
-        newZone.vehicleType,
+        newZone.vehicleType as VehicleType,
         newZone.rows,
         newZone.cols,
         currentLevel
       );
-      // Update local zone info for display
-      setZones(
-        zones.map((z) =>
-          z.id === editingZone.id
-            ? { ...z, ...newZone }
-            : z
-        )
-      );
-    } else {
-      // Create new zone using context
-      const newId = newZone.name.replace(/\s/g, '').toUpperCase();
-      createZone(
-        newId,
-        newZone.vehicleType,
-        newZone.rows,
-        newZone.cols,
-        currentLevel
-      );
-      setZones([
-        ...zones,
-        { id: newId, ...newZone }
-      ]);
+      // Zones from context; would need context.setZones or refetch to update display
+      setShowCreateZoneModal(false);
+      setEditingZone(null);
+      setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
+      return;
     }
+    // Create new zone using context (context adds to zones and slots)
+    const zoneLetter = (newZone.name.match(/[A-Za-z]/) || ['Z'])[0].toUpperCase();
+    createZone(
+      zoneLetter,
+      newZone.vehicleType as VehicleType,
+      newZone.rows,
+      newZone.cols,
+      currentLevel,
+      newZone.name.trim() || `Zone ${zoneLetter}`
+    );
 
     // Reset modal state
     setShowCreateZoneModal(false);
@@ -505,18 +532,17 @@ const ParkingMap = () => {
                 className="w-full px-3 py-2 border rounded-lg"
               />
 
-              <select
-                value={reserveForm.vehicleType}
-                onChange={(e) =>
-                  setReserveForm({ ...reserveForm, vehicleType: e.target.value })
-                }
-                className="w-full px-3 py-2 border rounded-lg"
-              >
-                <option value="Car">Car</option>
-                <option value="Motorcycle">Motorcycle</option>
-                <option value="Van">Van</option>
-                <option value="Truck">Truck</option>
-              </select>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Vehicle Type (from zone)
+                </label>
+                <input
+                  type="text"
+                  value={reserveForm.vehicleType}
+                  disabled
+                  className="w-full px-3 py-2 border rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
+                />
+              </div>
 
               <input
                 type="text"

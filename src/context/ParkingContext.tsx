@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
 // --- Types ---
 export type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
@@ -12,6 +12,14 @@ export interface Slot {
   number: string;
   status: 'available' | 'occupied' | 'reserved' | 'maintenance';
   vehicleType: VehicleType | string;
+}
+
+export interface Zone {
+  id: string;
+  name: string;
+  vehicleType: VehicleType | string;
+  rows: number;
+  cols: number;
 }
 
 export interface Reservation {
@@ -57,13 +65,13 @@ interface ParkingContextType {
   reservations: Reservation[];
   addReservation: (data: Reservation) => void;
   slots: Slot[];
+  zones: Zone[];
   parkedVehicles: ParkedVehicle[];
   history: HistoryEntry[];
   checkIn: (vehicleInfo: any, selectedSlot: string, remarks: string) => void;
   checkOut: (vehicleId: string, paymentMethod: string) => void;
 
-  // ✅ ADD THESE
-  createZone: (zone: string, vehicleType: VehicleType, rows: number, cols: number, level: number) => void;
+  createZone: (zone: string, vehicleType: VehicleType, rows: number, cols: number, level: number, zoneName?: string) => void;
   updateZone: (zone: string, vehicleType: VehicleType, rows: number, cols: number, level: number) => void;
   updateSlotStatus: (slotId: string, status: Slot['status']) => void;
 }
@@ -140,14 +148,17 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     vehicleType: VehicleType,
     rows: number,
     cols: number,
-    level: number
+    level: number,
+    zoneName?: string
   ) => {
     const newSlots: Slot[] = [];
 
     for (let r = 1; r <= rows; r++) {
       for (let c = 1; c <= cols; c++) {
+        const index = (r - 1) * cols + c;
+        const codeNumber = String(index).padStart(2, '0');
         newSlots.push({
-          id: `${zone}-${r}-${c}`,
+          id: `${zone}${level}-${codeNumber}`,
           zone,
           level,
           number: `${r}-${c}`,
@@ -158,6 +169,30 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     }
 
     setSlots(prev => [...prev, ...newSlots]);
+    setZones(prev => [...prev, { id: zone, name: zoneName || `Zone ${zone}`, vehicleType, rows, cols }]);
+
+    // Persist zone to DB: parkinglot (zone) + parkingspace (slots)
+    fetch('/api/parking-spaces/zone', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        zone,
+        zoneName: zoneName || `Zone ${zone}`,
+        rows,
+        cols,
+        level,
+        clinic_id: null, // set to your clinic_id if required
+        space_type: 'General',
+      }),
+    })
+      .then((res) => {
+        if (!res.ok) return res.json().then((e) => { throw new Error(e.details || e.error || 'Failed'); });
+      })
+      .catch((err) => {
+        console.error('Failed to persist zone to backend:', err);
+      });
   };
 
   const updateSlotStatus = (slotId: string, status: Slot['status']) => {
@@ -197,16 +232,79 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     setSlots(prev => [...prev, ...updatedSlots]);
   };
 
-  const [slots, setSlots] = useState<Slot[]>(() => {
-    const defaultSlots = generateMockSlots();
-    // Mark initial vehicles as occupied
-    initialVehicles.forEach(v => {
-      const slot = defaultSlots.find(s => s.id === v.slot);
-      if (slot) slot.status = 'occupied';
-    });
-    return defaultSlots;
-  });
-  
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
+
+  // Load parking lots and spaces from DB on mount so map persists after reload
+  useEffect(() => {
+    let cancelled = false;
+
+    const mapDbStatus = (s: string): Slot['status'] => {
+      const v = (s || '').toLowerCase();
+      if (v === 'available') return 'available';
+      if (v === 'occupied') return 'occupied';
+      if (v === 'reserved') return 'reserved';
+      if (v === 'maintenance') return 'maintenance';
+      return 'available';
+    };
+
+    const parseSpaceCode = (code: string): { zone: string; level: number; number: string } => {
+      const match = code && code.match(/^([A-Za-z]+)(\d+)-(.+)$/);
+      if (match) return { zone: match[1].toUpperCase(), level: parseInt(match[2], 10), number: match[3] };
+      return { zone: 'A', level: 1, number: code || '01' };
+    };
+
+    Promise.all([
+      fetch('/api/parking-spaces/lots').then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/parking-spaces').then((r) => (r.ok ? r.json() : [])),
+    ])
+      .then(([lots, spaces]: [any[], any[]]) => {
+        if (cancelled || !Array.isArray(lots) || !Array.isArray(spaces)) return;
+
+        const slotList: Slot[] = spaces.map((s: any) => {
+          const { zone, level, number } = parseSpaceCode(s.space_code || '');
+          return {
+            id: s.space_code,
+            zone,
+            level,
+            number,
+            status: mapDbStatus(s.status),
+            vehicleType: (s.space_type === 'Motorcycle' || s.space_type === 'Van' || s.space_type === 'Truck') ? s.space_type : 'Car',
+          };
+        });
+
+        const spacesByLot = spaces.reduce((acc: Record<number, any[]>, s: any) => {
+          const lid = s.lot_id;
+          if (!acc[lid]) acc[lid] = [];
+          acc[lid].push(s);
+          return acc;
+        }, {});
+
+        const zoneList: Zone[] = lots.map((lot: any) => {
+          const lotSpaces = spacesByLot[lot.lot_id] || [];
+          const firstCode = lotSpaces[0]?.space_code || '';
+          const { zone: zoneLetter } = parseSpaceCode(firstCode);
+          const fromName = lot.name && lot.name.replace(/^Zone\s+/i, '').trim();
+          const capacity = lot.capacity || lotSpaces.length || 1;
+          const cols = 5;
+          const rows = Math.max(1, Math.ceil(capacity / cols));
+          return {
+            id: fromName || zoneLetter || String(lot.lot_id),
+            name: lot.name || `Zone ${fromName || zoneLetter || lot.lot_id}`,
+            vehicleType: 'Car',
+            rows,
+            cols,
+          };
+        });
+
+        setSlots(slotList);
+        setZones(zoneList);
+      })
+      .catch((err) => console.error('Failed to load parking data:', err));
+
+    return () => { cancelled = true; };
+  }, []);
+
   const [parkedVehicles, setParkedVehicles] = useState<ParkedVehicle[]>(initialVehicles);
   const [history, setHistory] = useState<HistoryEntry[]>(initialHistory);
 
@@ -255,6 +353,7 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     <ParkingContext.Provider
       value={{
         slots,
+        zones,
         parkedVehicles,
         history,
         checkIn,

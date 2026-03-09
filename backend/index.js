@@ -11,6 +11,8 @@ dotenv.config();
 // Custom files MUST have the .js extension!
 import pool from "./db.js";
 import authRoutes from "./Routes/auth.js"; 
+import reservationRoutes from "./Routes/reservation.js";
+import parkingSpaceRoutes from "./Routes/parkingSpace.js";
 
 const app = express();
 
@@ -20,6 +22,8 @@ app.use(express.json());
 
 // Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/reservations", reservationRoutes);
+app.use("/api/parking-spaces", parkingSpaceRoutes);
 
 // Start the server
 const PORT = process.env.PORT || 5000;

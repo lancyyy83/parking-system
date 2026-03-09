@@ -38,6 +38,7 @@ export default function LoginPage() {
       localStorage.setItem("token", token)
       localStorage.setItem("userRole", user.role)
       localStorage.setItem("userName", user.name)
+      if (user.id != null) localStorage.setItem("userId", String(user.id))
 
       if (user.role === "Admin") navigate("/admin/dashboard")
       else if (user.role === "Cashier") navigate("/cashier/terminal")
