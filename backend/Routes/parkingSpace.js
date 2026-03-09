@@ -11,7 +11,6 @@ router.post('/zone', async (req, res) => {
     rows,
     cols,
     level,
-    clinic_id = null,
     address = null,
     space_type = 'General',
   } = req.body || {}
@@ -31,12 +30,12 @@ router.post('/zone', async (req, res) => {
   try {
     await client.query('BEGIN')
 
-    // 1. Insert into parkinglot (the zone)
+    // 1. Insert into parkinglot (the zone) - schema: name, address, capacity (no clinic_id)
     const lotResult = await client.query(
-      `INSERT INTO public.parkinglot (clinic_id, name, address, capacity)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO public.parkinglot (name, address, capacity)
+       VALUES ($1, $2, $3)
        RETURNING lot_id, name, capacity`,
-      [clinic_id, name, address, capacity]
+      [name, address, capacity]
     )
     const lot = lotResult.rows[0]
     const lot_id = lot.lot_id
@@ -79,7 +78,7 @@ router.post('/zone', async (req, res) => {
 router.get('/lots', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT lot_id, clinic_id, name, address, capacity
+      `SELECT lot_id, name, address, capacity
        FROM public.parkinglot
        ORDER BY lot_id`
     )

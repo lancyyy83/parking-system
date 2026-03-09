@@ -1,5 +1,6 @@
-const express = require('express');
-const db = require('../db');
+import express from 'express';
+import pool from '../db.js';
+
 const router = express.Router();
 
 // Get all vehicles or filter by plate
@@ -7,10 +8,10 @@ router.get('/vehicles', async (req, res) => {
   const { plate } = req.query;
   try {
     if (plate) {
-      const result = await db.query('SELECT * FROM vehicle WHERE plate_number = $1', [plate]);
+      const result = await pool.query('SELECT * FROM vehicle WHERE plate_number = $1', [plate]);
       return res.json(result.rows);
     }
-    const result = await db.query('SELECT * FROM vehicle ORDER BY plate_number');
+    const result = await pool.query('SELECT * FROM vehicle ORDER BY plate_number');
     res.json(result.rows);
   } catch (err) {
     console.error(err);
@@ -21,8 +22,8 @@ router.get('/vehicles', async (req, res) => {
 // Get parking lots and their available spaces
 router.get('/parkinglots', async (req, res) => {
   try {
-    const lots = await db.query('SELECT * FROM parkinglot ORDER BY lot_id');
-    const spaces = await db.query('SELECT * FROM parkingspace ORDER BY space_id');
+    const lots = await pool.query('SELECT * FROM parkinglot ORDER BY lot_id');
+    const spaces = await pool.query('SELECT * FROM parkingspace ORDER BY space_id');
 
     // attach spaces to lots
     const lotsWithSpaces = lots.rows.map((lot) => ({
@@ -55,7 +56,7 @@ router.get('/parkingspaces', async (req, res) => {
     if (clauses.length) sql += ' WHERE ' + clauses.join(' AND ');
     sql += ' ORDER BY space_id';
 
-    const result = await db.query(sql, params);
+    const result = await pool.query(sql, params);
     res.json(result.rows);
   } catch (err) {
     console.error(err);
@@ -70,7 +71,7 @@ router.post('/checkinevent', async (req, res) => {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
-  const client = await db.connect();
+  const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
@@ -113,7 +114,7 @@ router.patch('/parkingspace/:id', async (req, res) => {
   const { status } = req.body;
   if (!status) return res.status(400).json({ error: 'Missing status' });
   try {
-    const result = await db.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2 RETURNING *', [status, id]);
+    const result = await pool.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2 RETURNING *', [status, id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Space not found' });
     res.json(result.rows[0]);
   } catch (err) {
@@ -124,4 +125,4 @@ router.patch('/parkingspace/:id', async (req, res) => {
 
 router.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-module.exports = router;
+export default router;

@@ -183,7 +183,6 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
         rows,
         cols,
         level,
-        clinic_id: null, // set to your clinic_id if required
         space_type: 'General',
       }),
     })
@@ -273,24 +272,16 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
           };
         });
 
-        const spacesByLot = spaces.reduce((acc: Record<number, any[]>, s: any) => {
-          const lid = s.lot_id;
-          if (!acc[lid]) acc[lid] = [];
-          acc[lid].push(s);
-          return acc;
-        }, {});
-
-        const zoneList: Zone[] = lots.map((lot: any) => {
-          const lotSpaces = spacesByLot[lot.lot_id] || [];
-          const firstCode = lotSpaces[0]?.space_code || '';
-          const { zone: zoneLetter } = parseSpaceCode(firstCode);
-          const fromName = lot.name && lot.name.replace(/^Zone\s+/i, '').trim();
-          const capacity = lot.capacity || lotSpaces.length || 1;
+        // Build zones from unique zone letters in slots so zone.id matches slot.zone
+        const zoneIds = [...new Set(slotList.map((s) => s.zone))].filter(Boolean);
+        const zoneList: Zone[] = zoneIds.map((zoneId) => {
+          const zoneSlots = slotList.filter((s) => s.zone === zoneId && s.level === 1);
+          const count = zoneSlots.length;
           const cols = 5;
-          const rows = Math.max(1, Math.ceil(capacity / cols));
+          const rows = Math.max(1, Math.ceil(count / cols));
           return {
-            id: fromName || zoneLetter || String(lot.lot_id),
-            name: lot.name || `Zone ${fromName || zoneLetter || lot.lot_id}`,
+            id: zoneId,
+            name: `Zone ${zoneId}`,
             vehicleType: 'Car',
             rows,
             cols,
