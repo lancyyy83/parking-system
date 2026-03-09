@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
@@ -38,6 +38,10 @@ const CheckIn = () => {
     color: '',
   });
   const [selectedSlot, setSelectedSlot] = useState<string>('');
+  const [parkingLots, setParkingLots] = useState<any[]>([]);
+  const [spaces, setSpaces] = useState<any[]>([]);
+  const [selectedSpaceId, setSelectedSpaceId] = useState<number | null>(null);
+  const [selectedSlotCode, setSelectedSlotCode] = useState<string>('');
   const [remarks, setRemarks] = useState('');
 
   const vehicleTypes: { type: VehicleType; icon: typeof Car; label: string }[] = [
@@ -58,16 +62,26 @@ const CheckIn = () => {
     setShowPrintSuccess(true);
   };
 
-  // Dynamically filter available slots from the global state based on vehicle type
-  const availableSlots = useMemo(() => {
-    // Basic mapping for simplicity (e.g., Vans use Car slots)
-    let mappedType = vehicleInfo.vehicleType;
-    if (mappedType === 'Van') mappedType = 'Car'; 
+  // Fetch all parking spaces from backend so we can visually inspect DB rows
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const url = `http://localhost:3000/api/parkingspaces`;
+        const res = await fetch(url);
+        const data = await res.json();
+        setParkingLots([]);
+        setSpaces(data || []);
+      } catch (err) {
+        console.error('Failed to load parking spaces', err);
+      }
+    };
+    load();
+  }, [vehicleInfo.vehicleType]);
 
-    return slots
-      .filter(s => s.status === 'available' && s.vehicleType === mappedType)
-      .map(s => s.id);
-  }, [slots, vehicleInfo.vehicleType]);
+  // Derive slots with status; we still only allow reservation of 'Available' slots
+  const availableSlots = useMemo(() => {
+    return spaces.map(s => ({ id: s.space_id, code: s.space_code, type: s.space_type, status: s.status, raw: s }));
+  }, [spaces]);
 
   const handleNext = () => {
     if (currentStep === 1) {
@@ -78,7 +92,7 @@ const CheckIn = () => {
       }
       setCurrentStep(2);
     } else if (currentStep === 2) {
-      if (!selectedSlot) {
+      if (!selectedSpaceId) {
         setErrorMessage('Please select a parking slot');
         setShowErrorModal(true);
         return;
@@ -89,7 +103,41 @@ const CheckIn = () => {
 
   const handleBack = () => {
     if (currentStep > 1) {
+      // if moving back from slot selection, release reserved space
+      if (currentStep === 2 && selectedSpaceId) {
+        (async () => {
+          try {
+            await fetch(`http://localhost:3000/api/parkingspace/${selectedSpaceId}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'Available' }),
+            });
+          } catch (err) {
+            console.error('Failed to release space', err);
+          }
+        })();
+        setSelectedSpaceId(null);
+        setSelectedSlot('');
+        setSelectedSlotCode('');
+      }
+
       setCurrentStep((prev) => (prev - 1) as Step);
+    }
+  };
+
+  const updateSpaceStatus = async (spaceId: number | null, status: string) => {
+    if (!spaceId) return false;
+    try {
+      const res = await fetch(`http://localhost:3000/api/parkingspace/${spaceId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error('Failed to update space');
+      return true;
+    } catch (err) {
+      console.error(err);
+      return false;
     }
   };
 
@@ -98,10 +146,46 @@ const CheckIn = () => {
   };
 
   const confirmCheckIn = () => {
-  checkIn(vehicleInfo, selectedSlot, remarks);
+  // Optimistically update local state
+  checkIn(vehicleInfo, selectedSlotCode || '', remarks);
 
-  setShowSummaryModal(false);
-  setShowSuccessModal(true);
+  // send to backend
+  (async () => {
+    try {
+      const payload = {
+        vehicle: {
+          plate_number: vehicleInfo.plateNumber,
+          brand: vehicleInfo.brand,
+          model: vehicleInfo.model,
+          color: vehicleInfo.color,
+        },
+        space_id: selectedSpaceId,
+        event_type: 'Entry',
+        occurred_at: new Date().toISOString(),
+      };
+
+      const res = await fetch('http://localhost:3000/api/checkinevent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to save checkin');
+      }
+
+      setShowSummaryModal(false);
+      setSelectedSpaceId(null);
+      setSelectedSlot('');
+      setSelectedSlotCode('');
+      setShowSuccessModal(true);
+    } catch (err: any) {
+      console.error(err);
+      setErrorMessage(err.message || 'Failed to save check-in');
+      setShowErrorModal(true);
+    }
+  })();
 };
 
   return (
@@ -193,6 +277,21 @@ const CheckIn = () => {
                       plateNumber: e.target.value.toUpperCase(),
                     })
                   }
+                  onBlur={async () => {
+                    // try to prefill from DB
+                    const plate = vehicleInfo.plateNumber;
+                    if (!plate) return;
+                    try {
+                      const r = await fetch(`http://localhost:3000/api/vehicles?plate=${encodeURIComponent(plate)}`);
+                      const rows = await r.json();
+                      if (rows && rows.length > 0) {
+                        const v = rows[0];
+                        setVehicleInfo((prev) => ({ ...prev, brand: v.brand || '', model: v.model || '', color: v.color || '' }));
+                      }
+                    } catch (err) {
+                      console.error('failed to lookup plate', err);
+                    }
+                  }}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
                   placeholder="ABC 1234"
                 />
@@ -240,24 +339,54 @@ const CheckIn = () => {
             <div>
               <h2 className="text-xl font-bold text-gray-900 mb-2">Select Parking Slot</h2>
               <p className="text-gray-600 mb-6">
-                Available slots for {vehicleInfo.vehicleType.toLowerCase()} ({availableSlots.length} available)
+                Available slots ({availableSlots.filter(s => (s.status || '').toLowerCase() === 'available').length} available)
               </p>
               
               {availableSlots.length === 0 ? (
-                <p className="text-red-500 bg-red-50 p-4 rounded-lg">No available slots for this vehicle type.</p>
+                <p className="text-red-500 bg-red-50 p-4 rounded-lg">No slots found.</p>
               ) : (
                 <div className="grid grid-cols-8 gap-3">
                   {availableSlots.map((slot) => (
                     <button
-                      key={slot}
-                      onClick={() => setSelectedSlot(slot)}
-                      className={`px-4 py-2 rounded-lg border-2 transition-all cursor-pointer ${
-                        selectedSlot === slot
-                          ? 'border-gray-900 bg-gray-900 text-white'
-                          : 'border-gray-200 hover:border-gray-300 text-gray-700'
+                      key={slot.id}
+                      onClick={async () => {
+                        if ((slot.status || '').toLowerCase() !== 'available') {
+                          // don't attempt reserve if not available
+                          setErrorMessage('Slot is not available');
+                          setShowErrorModal(true);
+                          return;
+                        }
+
+                        // if previously selected another space, release it first
+                        if (selectedSpaceId && selectedSpaceId !== slot.id) {
+                          await updateSpaceStatus(selectedSpaceId, 'Available');
+                        }
+
+                        // attempt to reserve this space
+                        const ok = await updateSpaceStatus(slot.id, 'Occupied');
+                        if (!ok) {
+                          setErrorMessage('Failed to reserve selected slot');
+                          setShowErrorModal(true);
+                          return;
+                        }
+
+                        setSelectedSpaceId(slot.id);
+                        setSelectedSlotCode(slot.code);
+                        setSelectedSlot(slot.code);
+                      }}
+                      disabled={(slot.status || '').toLowerCase() !== 'available'}
+                      className={`px-4 py-2 rounded-lg border-2 transition-all ${
+                        (slot.status || '').toLowerCase() === 'available'
+                          ? selectedSpaceId === slot.id
+                            ? 'border-gray-900 bg-gray-900 text-white cursor-pointer'
+                            : 'border-gray-200 hover:border-gray-300 text-gray-700 cursor-pointer'
+                          : 'opacity-40 cursor-not-allowed bg-gray-100 text-gray-500'
                       }`}
                     >
-                      {slot}
+                      <div className="flex flex-col items-center">
+                        <span className="font-medium">{slot.code}</span>
+                        <small className="text-xs text-gray-500">{slot.status}</small>
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -474,7 +603,24 @@ const CheckIn = () => {
           {/* Buttons */}
           <div className="flex gap-4 no-print">
             <button
-              onClick={() => setShowSummaryModal(false)}
+              onClick={async () => {
+                // release reserved space when cancelling
+                if (selectedSpaceId) {
+                  try {
+                    await fetch(`http://localhost:3000/api/parkingspace/${selectedSpaceId}`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ status: 'Available' }),
+                    });
+                  } catch (err) {
+                    console.error('Failed to release space on cancel', err);
+                  }
+                }
+                setSelectedSpaceId(null);
+                setSelectedSlot('');
+                setSelectedSlotCode('');
+                setShowSummaryModal(false);
+              }}
               className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
             >
               Cancel
