@@ -31,13 +31,21 @@ const item = {
   }
 };
 
-const PageWrapper = ({ children }: { children: React.ReactNode }) => {
+// 1. We added 'className' to the expected properties
+interface PageWrapperProps {
+  children: React.ReactNode;
+  className?: string; 
+}
+
+// 2. We extract 'className' and give it a default empty value
+const PageWrapper = ({ children, className = "" }: PageWrapperProps) => {
   return (
     <motion.div
       variants={container}
       initial="hidden"
       animate="show"
-      className="w-full"
+      // 3. We merge the custom classes with the default "w-full"
+      className={`w-full ${className}`} 
     >
       {children}
     </motion.div>

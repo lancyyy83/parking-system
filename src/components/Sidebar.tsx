@@ -1,14 +1,14 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3, DollarSign, LogOut } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3, DollarSign, LogOut } from 'lucide-react';
 
 interface SidebarProps {
-  isOpen: boolean
-  onClose: () => void
+  isCollapsed: boolean;
+  setIsCollapsed: (val: boolean) => void;
 }
 
-const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
-  const location = useLocation()
-  const navigate = useNavigate()
+const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: Car },
@@ -18,85 +18,70 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     { path: '/rates', label: 'Rates', icon: DollarSign },
     { path: '/history', label: 'History', icon: Clock },
     { path: '/reports', label: 'Reports', icon: BarChart3 },
-  ]
-const handleLogout = () => {
-    // 1. Remove the token and user info from storage
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    localStorage.removeItem('userRole')
-    
-    // 2. Close the sidebar (for mobile)
-    onClose()
-    
-    // 3. Redirect to login page
-    navigate('/login')
-  }
+  ];
 
-  const isActive = (path: string) => location.pathname === path
+  const isActive = (path: string) => location.pathname === path;
 
   return (
-    <>
-      {/* Overlay */}
-      {isOpen && (
-        <div
-          onClick={onClose}
-          className="fixed inset-0 bg-black/40 z-40"
-        />
-      )}
-
-      {/* Sidebar */}
-      <div
-        className={`fixed top-0 left-0 h-full w-64 bg-white shadow-lg z-50 transform transition-transform duration-300
-        ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
+    <aside 
+      className={`relative flex flex-col bg-white border-r border-gray-200 transition-all duration-300 ease-in-out z-40 ${
+        isCollapsed ? 'w-20' : 'w-64'
+      }`}
+    >
+      {/* LOGO TOGGLE SECTION */}
+      <div 
+        onClick={() => setIsCollapsed(!isCollapsed)}
+        className="h-16 flex items-center px-5 border-b border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors"
+        title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
       >
-        <div className="p-6 border-b flex items-center gap-3">
-          <div className="w-10 h-10 bg-gray-800 rounded flex items-center justify-center">
-            <Car className="text-white" size={20} />
-          </div>
-
-          <div>
-            <h1 className="font-bold text-gray-900">NKTIpark</h1>
-            <p className="text-xs text-gray-500">Parking System</p>
-          </div>
+        <div className="min-w-[40px] h-10 bg-gray-900 rounded-xl flex items-center justify-center shadow-lg shadow-gray-200">
+          <Car className="text-white" size={22} />
         </div>
-
-        {/* Navigation - flex-1 pushes the logout button to the bottom */}
-        <nav className="p-4 space-y-2 flex-1 overflow-y-auto">
-          {navItems.map((item) => {
-            const Icon = item.icon
-
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={onClose}
-                className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
-                ${
-                  isActive(item.path)
-                    ? 'bg-gray-900 text-white'
-                    : 'text-gray-700 hover:bg-gray-100'
-                }`}
-              >
-                <Icon size={18} />
-                <span className="font-medium">{item.label}</span>
-              </Link>
-            )
-          })}
-        </nav>
-
-        {/* Logout Section */}
-        <div className="p-4 border-t">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium"
-          >
-            <LogOut size={18} />
-            <span>Logout</span>
-          </button>
-        </div>
+        {!isCollapsed && (
+          <div className="ml-3 animate-in fade-in slide-in-from-left-2 duration-300">
+            <h1 className="font-bold text-gray-900 leading-none tracking-tight">NKTIpark</h1>
+            <p className="text-[10px] text-blue-600 uppercase tracking-[0.2em] mt-1 font-bold">Admin Portal</p>
+          </div>
+        )}
       </div>
-    </>
-  )
-}
 
-export default Sidebar
+      {/* NAVIGATION - Using more vertical space (py-6) */}
+      <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item.path);
+          return (
+            <Link
+              key={item.path}
+              to={item.path}
+              // Note: We do NOT call setIsCollapsed here
+              className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all group ${
+                active
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+              }`}
+            >
+              <Icon size={22} className={`min-w-[22px] ${active ? 'text-blue-700' : 'group-hover:text-gray-900'}`} />
+              {!isCollapsed && (
+                <span className="font-semibold text-[14px] truncate">{item.label}</span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* FOOTER SECTION */}
+      <div className="p-4 border-t border-gray-100">
+        <button
+          onClick={() => navigate('/login')}
+          className="w-full flex items-center gap-4 px-3 py-3 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
+        >
+          <LogOut size={22} className="min-w-[22px]" />
+          {!isCollapsed && <span className="text-sm font-bold">Sign Out</span>}
+        </button>
+      </div>
+    </aside>
+  );
+};
+
+export default Sidebar;

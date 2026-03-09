@@ -14,13 +14,13 @@ const pool = new Pool({
   port: process.env.DB_PORT || 5432,
 });
 
-// Test the connection immediately (optional but helpful)
+// Test the connection immediately
 pool.query('SELECT NOW()', (err, res) => {
   if (err) {
     console.error('❌ Database connection error:', err.stack);
   } else {
     console.log('✅ Database connected at:', res.rows[0].now);
   }
-});
+}); 
 
 export default pool;

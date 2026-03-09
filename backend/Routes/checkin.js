@@ -1,9 +1,15 @@
 import express from 'express';
 import pool from '../db.js';
 
+import express from 'express';
+import pool from '../db.js';
+
 const router = express.Router();
 
-// Get all vehicles or filter by plate
+/**
+ * 1. VEHICLES
+ * Get all vehicles or filter by plate number
+ */
 router.get('/vehicles', async (req, res) => {
   const { plate } = req.query;
   try {
@@ -14,37 +20,45 @@ router.get('/vehicles', async (req, res) => {
     const result = await pool.query('SELECT * FROM vehicle ORDER BY plate_number');
     res.json(result.rows);
   } catch (err) {
-    console.error(err);
+    console.error('Error fetching vehicles:', err);
     res.status(500).json({ error: 'Failed to fetch vehicles' });
   }
 });
 
-// Get parking lots and their available spaces
+/**
+ * 2. PARKING LOTS
+ * Get all lots with their associated spaces nested inside
+ */
 router.get('/parkinglots', async (req, res) => {
   try {
     const lots = await pool.query('SELECT * FROM parkinglot ORDER BY lot_id');
     const spaces = await pool.query('SELECT * FROM parkingspace ORDER BY space_id');
+    const lots = await pool.query('SELECT * FROM parkinglot ORDER BY lot_id');
+    const spaces = await pool.query('SELECT * FROM parkingspace ORDER BY space_id');
 
-    // attach spaces to lots
     const lotsWithSpaces = lots.rows.map((lot) => ({
       ...lot,
-      spaces: spaces.rows.filter(s => s.lot_id === lot.lot_id),
+      spaces: spaces.rows.filter(s => String(s.lot_id) === String(lot.lot_id)),
     }));
 
     res.json(lotsWithSpaces);
   } catch (err) {
-    console.error(err);
+    console.error('Error fetching lots:', err);
     res.status(500).json({ error: 'Failed to fetch parking lots' });
   }
 });
 
-// Get parkingspaces with optional filters: ?available=true&space_type=General
+/**
+ * 3. PARKING SPACES
+ * Get list of spaces with optional status filters
+ */
 router.get('/parkingspaces', async (req, res) => {
   const { available, space_type } = req.query;
   try {
     let sql = 'SELECT * FROM parkingspace';
     const clauses = [];
     const params = [];
+
     if (available === 'true') {
       clauses.push(`status = $${params.length + 1}`);
       params.push('Available');
@@ -53,31 +67,69 @@ router.get('/parkingspaces', async (req, res) => {
       clauses.push(`space_type = $${params.length + 1}`);
       params.push(space_type);
     }
+    
     if (clauses.length) sql += ' WHERE ' + clauses.join(' AND ');
     sql += ' ORDER BY space_id';
 
     const result = await pool.query(sql, params);
+    const result = await pool.query(sql, params);
     res.json(result.rows);
   } catch (err) {
-    console.error(err);
+    console.error('Error fetching spaces:', err);
     res.status(500).json({ error: 'Failed to fetch parkingspaces' });
   }
 });
 
-// Create a checkin event (and vehicle if not exists)
+/**
+ * 4. UPDATE SPACE STATUS (The Missing Fix)
+ * This handles the "reserve" and "release" logic from your frontend
+ */
+router.patch('/parkingspace/:id', async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  if (!status) {
+    return res.status(400).json({ error: 'Status is required' });
+  }
+
+  try {
+    // Note: space_id is the primary key in your DB
+    const result = await pool.query(
+      'UPDATE parkingspace SET status = $1 WHERE space_id = $2 RETURNING *',
+      [status, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Space not found' });
+    }
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('PATCH error:', err);
+    res.status(500).json({ error: 'Database update failed' });
+  }
+});
+
+/**
+ * 5. CHECK-IN EVENT (Transaction)
+ * Finalizes the check-in by logging the event and ensuring space is Occupied
+ */
 router.post('/checkinevent', async (req, res) => {
   const { vehicle, space_id, event_type, occurred_at } = req.body;
-  if (!vehicle || !vehicle.plate_number || !space_id || !event_type) {
+  
+  if (!vehicle?.plate_number || !space_id || !event_type) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
   const client = await pool.connect();
+  const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    // find or create vehicle
+    // 5a. Find or create vehicle
     const vehicleRes = await client.query('SELECT vehicle_id FROM vehicle WHERE plate_number = $1', [vehicle.plate_number]);
     let vehicle_id;
+    
     if (vehicleRes.rows.length > 0) {
       vehicle_id = vehicleRes.rows[0].vehicle_id;
     } else {
@@ -88,21 +140,21 @@ router.post('/checkinevent', async (req, res) => {
       vehicle_id = insertV.rows[0].vehicle_id;
     }
 
-    // insert checkin event
+    // 5b. Insert the Check-In Event
     const insertEvent = await client.query(
-      'INSERT INTO checkinevent (reservation_id, vehicle_id, event_type, occurred_at) VALUES ($1,$2,$3,$4) RETURNING *',
-      [null, vehicle_id, event_type, occurred_at || new Date()]
+      'INSERT INTO checkinevent (reservation_id, vehicle_id, event_type, occurred_at, space_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+      [null, vehicle_id, event_type, occurred_at || new Date(), space_id]
     );
 
-    // mark space occupied
+    // 5c. Force space to Occupied
     await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Occupied', space_id]);
 
     await client.query('COMMIT');
     res.status(201).json({ checkin: insertEvent.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error(err);
-    res.status(500).json({ error: 'Failed to create checkin event' });
+    console.error('Transaction Error:', err);
+    res.status(500).json({ error: 'Check-in transaction failed' });
   } finally {
     client.release();
   }
