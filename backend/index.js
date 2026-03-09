@@ -1,7 +1,7 @@
 
-const express = require('express');
-const cors = require('cors');
-const apiRouter = require('./Routes/checkin');
+import express from 'express';
+import cors from 'cors';
+import apiRouter from './Routes/checkin.js';
 
 const app = express();
 

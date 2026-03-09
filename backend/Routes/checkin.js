@@ -1,5 +1,5 @@
-const express = require('express');
-const db = require('../db');
+import express from 'express';
+import db from '../db.js';
 const router = express.Router();
 
 // Get all vehicles or filter by plate
@@ -124,4 +124,4 @@ router.patch('/parkingspace/:id', async (req, res) => {
 
 router.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-module.exports = router;
+export default router;
