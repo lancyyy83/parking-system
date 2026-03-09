@@ -3,19 +3,28 @@ import Layout from '../../components/Layout';
 import { Car, TrendingUp, DollarSign, Motorbike, Clock, AlertCircle } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import PageWrapper from '../../components/PageWrapper';
-import { motion } from "framer-motion";
+// Fixed: Imported Variants using type-only syntax
+import { motion, type Variants } from "framer-motion";
 
-const containerVariants = {
+const containerVariants: Variants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.15 } }
+  visible: {
+    transition: {
+      staggerChildren: 0.15
+    }
+  }
 };
 
-const itemVariants = {
+const itemVariants: Variants = {
   hidden: { opacity: 0, y: 25 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { type: "spring", stiffness: 120, damping: 14 }
+    transition: {
+      type: "spring",
+      stiffness: 120,
+      damping: 14
+    }
   }
 };
 
@@ -37,7 +46,7 @@ const Dashboard = () => {
       revenueToday,
       revenueMonth: revenueToday, 
       activeVehicles: parkedVehicles.length,
-      avgStay: '1 hr 15 mins',
+      avgStay: '1 hr 15 mins', 
     };
   }, [slots, parkedVehicles, history]);
 
@@ -65,12 +74,7 @@ const Dashboard = () => {
 
   return (
     <Layout>
-      {/* UTILIZING SPACE: 
-        Removed "max-w-7xl mx-auto" to allow the dashboard to stretch 
-        to the padding defined in Layout.tsx 
-      */}
       <div className="w-full">
-
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Parking Dashboard</h1>
@@ -114,8 +118,8 @@ const Dashboard = () => {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-gray-600 mb-1">Revenue Today</p>
-                <p className="text-3xl font-bold text-gray-900">₱{stats.revenueToday.toFixed(2)}</p>
-                <p className="text-xs text-gray-500 mt-1">This month: ₱{stats.revenueMonth.toFixed(2)}</p>
+                <p className="text-3xl font-bold text-gray-900">₱{stats.revenueToday.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                <p className="text-xs text-gray-500 mt-1">This month: ₱{stats.revenueMonth.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
               </div>
               <div className="bg-gray-100 p-3 rounded-lg text-gray-600">
                 <DollarSign size={24} />
@@ -137,13 +141,15 @@ const Dashboard = () => {
           </motion.div>
         </motion.div>
 
-        {/* Currently Parked Vehicles */}
+        {/* Currently Parked Vehicles Section */}
         <PageWrapper>
           <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-8">
             <h2 className="text-xl font-bold text-gray-900 mb-6">Currently Parked Vehicles</h2>
             
             {parkedVehicles.length === 0 ? (
-              <p className="text-gray-500">No vehicles currently parked.</p>
+              <div className="py-12 text-center">
+                <p className="text-gray-500">No vehicles currently parked.</p>
+              </div>
             ) : (
               <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
                 {parkedVehicles.map((vehicle) => (
@@ -162,20 +168,19 @@ const Dashboard = () => {
                           </p>
                         </div>
                         
-                        {/* UTILIZING SPACE: 
-                          ml-auto and gap-12 ensures the data spreads out 
-                          horizontally across the wide container 
-                        */}
                         <div className="ml-auto flex items-center gap-12 pr-4">
-                          <div className="min-w-[80px]">
+                          {/* Fixed: Used canonical min-w-20 instead of min-w-[80px] */}
+                          <div className="min-w-20">
                             <p className="text-xs text-gray-500">Slot</p>
                             <p className="font-medium text-gray-900 text-sm">Slot {vehicle.slot}</p>
                           </div>
-                          <div className="min-w-[80px]">
+                          {/* Fixed: Used canonical min-w-20 instead of min-w-[80px] */}
+                          <div className="min-w-20">
                             <p className="text-xs text-gray-500">Zone</p>
                             <p className="font-medium text-gray-900 text-sm">Zone {vehicle.zone}</p>
                           </div>
-                          <div className="flex items-center gap-2 min-w-[100px]">
+                          {/* Fixed: Used canonical min-w-25 instead of min-w-[100px] */}
+                          <div className="flex items-center gap-2 min-w-25">
                             <Clock size={16} className="text-gray-400" />
                             <span className="text-sm text-gray-600">{vehicle.duration}</span>
                           </div>
@@ -195,7 +200,7 @@ const Dashboard = () => {
           </div>
         </PageWrapper>
 
-        {/* Zone Overview */}
+        {/* Zone Overview Section */}
         <PageWrapper>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {zones.map((zone) => {
@@ -211,7 +216,7 @@ const Dashboard = () => {
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div
-                        className="bg-green-500 h-2 rounded-full transition-all duration-500"
+                        className="bg-blue-600 h-2 rounded-full transition-all duration-700"
                         style={{ width: `${occupancyPercent}%` }}
                       />
                     </div>
