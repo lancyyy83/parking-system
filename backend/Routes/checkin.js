@@ -87,10 +87,10 @@ router.post('/checkinevent', async (req, res) => {
       vehicle_id = insertV.rows[0].vehicle_id;
     }
 
-    // insert checkin event
+    // insert checkin event including space_id
     const insertEvent = await client.query(
-      'INSERT INTO checkinevent (reservation_id, vehicle_id, event_type, occurred_at) VALUES ($1,$2,$3,$4) RETURNING *',
-      [null, vehicle_id, event_type, occurred_at || new Date()]
+      'INSERT INTO checkinevent (reservation_id, vehicle_id, event_type, occurred_at, space_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+      [null, vehicle_id, event_type, occurred_at || new Date(), space_id]
     );
 
     // mark space occupied
