@@ -45,6 +45,8 @@ function App() {
 
           {/* Accessible ONLY by Admin */}
           <Route element={<ProtectedRoute allowedRoles={['Admin']} />}>
+            <Route path="/check-in" element={<CheckIn />} />
+            <Route path="/check-out" element={<CheckOut />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/rates" element={<Rates />} />
           </Route>

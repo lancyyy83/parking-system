@@ -12,7 +12,7 @@ const accessPolicy = {
     roles: {
         Admin: {
             label: 'Admin',
-            routes: ['/dashboard'],
+            routes: ['/dashboard','check-in', '/check-out', '/reports', '/history'],
             actions: {
                 users: {
                     canCreate: true,
