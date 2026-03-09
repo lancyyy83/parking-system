@@ -1,7 +1,12 @@
-const { Pool } = require('pg'); 
-require('dotenv').config();      
+import pg from 'pg';
+import dotenv from 'dotenv';
 
-const db = new Pool({            
+dotenv.config();
+
+// Destructure Pool from the pg module
+const { Pool } = pg;
+
+const pool = new Pool({            
   user: process.env.DB_USER,
   host: process.env.DB_HOST,
   database: process.env.DB_NAME,
@@ -10,7 +15,7 @@ const db = new Pool({
 });
 
 // Test the connection immediately (optional but helpful)
-db.query('SELECT NOW()', (err, res) => {
+pool.query('SELECT NOW()', (err, res) => {
   if (err) {
     console.error('❌ Database connection error:', err.stack);
   } else {
@@ -18,4 +23,4 @@ db.query('SELECT NOW()', (err, res) => {
   }
 });
 
-module.exports = db;
+export default pool;

@@ -1,5 +1,5 @@
-import { Link, useLocation } from 'react-router-dom'
-import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3, DollarSign } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3, DollarSign, LogOut } from 'lucide-react'
 
 interface SidebarProps {
   isOpen: boolean
@@ -8,6 +8,7 @@ interface SidebarProps {
 
 const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   const location = useLocation()
+  const navigate = useNavigate()
 
   const navItems = [
     { path: '/dashboard', label: 'Dashboard', icon: Car },
@@ -18,6 +19,18 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
     { path: '/history', label: 'History', icon: Clock },
     { path: '/reports', label: 'Reports', icon: BarChart3 },
   ]
+const handleLogout = () => {
+    // 1. Remove the token and user info from storage
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    localStorage.removeItem('userRole')
+    
+    // 2. Close the sidebar (for mobile)
+    onClose()
+    
+    // 3. Redirect to login page
+    navigate('/login')
+  }
 
   const isActive = (path: string) => location.pathname === path
 
@@ -47,7 +60,8 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
           </div>
         </div>
 
-        <nav className="p-4 space-y-2">
+        {/* Navigation - flex-1 pushes the logout button to the bottom */}
+        <nav className="p-4 space-y-2 flex-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon
 
@@ -69,6 +83,17 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
             )
           })}
         </nav>
+
+        {/* Logout Section */}
+        <div className="p-4 border-t">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium"
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </button>
+        </div>
       </div>
     </>
   )
