@@ -83,21 +83,21 @@ router.get('/:id', async (req, res) => {
 router.post('/login', async (req, res) => {
         try {
                 const { email, password } = req.body;
-                console.log("1. Attempting login for email:", email); // <-- ADD THIS
+                //console.log("1. Attempting login for email:", email); //debugging log to trace the flow of login attempts
 
                 const userResult = await pool.query('SELECT * FROM public."User" WHERE email = $1', [email]);
                 
                 if (userResult.rows.length === 0) {
-                    console.log("2. Failed: Email not found in database."); // <-- ADD THIS
+                    //console.log("2. Failed: Email not found in database."); //debugging log to trace the flow of login attempts
                     return res.status(401).json({ message: "Invalid email or password" });
                 }
 
                 const user = userResult.rows[0];
-                console.log("3. User found! Now checking password..."); // <-- ADD THIS
+                //console.log("3. User found! Now checking password..."); //debugging log to trace the flow of login attempts
 
                 const validPassword = await bcrypt.compare(password, user.password_hash);
                 if (!validPassword) {
-                    console.log("4. Failed: Password did not match the hash."); // <-- ADD THIS
+                    //console.log("4. Failed: Password did not match the hash."); //debugging log to trace the flow of login attempts
                     return res.status(401).json({ message: "Invalid email or password" });
                 }
 

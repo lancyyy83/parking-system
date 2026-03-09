@@ -43,8 +43,12 @@ export default function LoginPage() {
       else if (user.role === "Cashier") navigate("/cashier/terminal")
       else setError("Authorized, but no role assigned.")
       
-    } catch (err: any) {
-      setError(err.response?.data.message || "Invalid credentials")
+    } catch (err: unknown) {
+        if (axios.isAxiosError(err)) {
+            setError(err.response?.data?.message || "Invalid credentials");
+        } else {
+            setError("An unexpected error occurred");
+        }
     } finally {
       setIsLoading(false)
     }
@@ -100,7 +104,7 @@ export default function LoginPage() {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between ml-1">
-                <Label htmlFor="password" name="password" className="text-sm font-bold text-gray-700">
+                <Label htmlFor="password" className="text-sm font-bold text-gray-700">
                   Password
                 </Label>
                 <button type="button" className="text-xs font-semibold text-gray-500 hover:text-gray-900">

@@ -30,25 +30,15 @@ function App() {
           {/* PROTECTED ROUTES                           */}
           {/* ========================================== */}
           
-          {/* Accessible by BOTH Admin and Cashier */}
-          <Route element={<ProtectedRoute allowedRoles={['Admin', 'Cashier']} />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/parking-map" element={<ParkingMap />} />
-            <Route path="/history" element={<History />} />
-          </Route>
-
-          {/* Accessible ONLY by Cashier */}
-          <Route element={<ProtectedRoute allowedRoles={['Cashier']} />}>
-            <Route path="/check-in" element={<CheckIn />} />
-            <Route path="/check-out" element={<CheckOut />} />
-          </Route>
-
-          {/* Accessible ONLY by Admin */}
+          {/* Accessible by Admin */}
           <Route element={<ProtectedRoute allowedRoles={['Admin']} />}>
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/check-in" element={<CheckIn />} />
             <Route path="/check-out" element={<CheckOut />} />
+            <Route path="/parking-map" element={<ParkingMap />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/rates" element={<Rates />} />
+            <Route path="/history" element={<History />} />
           </Route>
 
           {/* Catch-all route for unknown URLs */}
