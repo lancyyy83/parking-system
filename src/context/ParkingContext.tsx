@@ -321,7 +321,7 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
       id: Date.now().toString(),
       slot: selectedSlot,
       zone: slotData?.zone || 'A',
-      entryTime: new Date().toISOString(),
+      entryTime: new Date().toLocaleString(),
       duration: 'Just now',
       fee: 0,
       isExtended: false,

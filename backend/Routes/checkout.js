@@ -1,82 +1,115 @@
 import express from 'express';
-import pool from '../db.js'; 
+import pool from '../db.js';
 import { randomUUID } from 'crypto';
 
 const router = express.Router();
 
 /**
- * GET /api/checkout/parked-vehicles
- * Purpose: Returns all vehicles currently occupying a slot.
+ * GET: All vehicles currently in the lot + their specific rates
+ * This allows the frontend to calculate a "Live Fee" based on real DB values.
  */
 router.get('/parked-vehicles', async (req, res) => {
   try {
     const query = `
-      SELECT DISTINCT ON (v.vehicle_id)
-        v.vehicle_id AS id,
+      SELECT 
+        v.vehicle_id AS "vehicleId",
         v.plate_number AS "plateNumber",
         v.brand,
         v.model,
-        ps.space_code AS slot,
+        v.vehicle_type AS "vehicleType",
         ps.space_id AS "spaceId",
-        ce.occurred_at AS "entryTime"
+        ps.space_code AS slot,
+        ce.session_id AS "sessionId",
+        ce.occurred_at AS "entryTime",
+        r.base_rate AS "baseRate",
+        r.hourly_rate AS "hourlyRate"
       FROM checkinevent ce
       JOIN vehicle v ON ce.vehicle_id = v.vehicle_id
-      -- THE FIX: Precisely link the event to the exact space using space_id
       JOIN parkingspace ps ON ce.space_id = ps.space_id 
-      WHERE ce.event_type = 'Entry'
+      JOIN vehicle_types vt ON v.vehicle_type = vt.type_name
+      JOIN rates r ON vt.type_id = r.type_id
+      WHERE ce.event_type = 'Entry' 
       AND ps.status = 'Occupied'
+      -- Ensure vehicle hasn't already checked out
       AND NOT EXISTS (
-          SELECT 1 FROM checkinevent ce2 
-          WHERE ce2.vehicle_id = v.vehicle_id 
-          AND ce2.event_type = 'Exit' 
-          AND ce2.occurred_at > ce.occurred_at
+          SELECT 1 FROM checkinevent x 
+          WHERE x.session_id = ce.session_id 
+          AND x.event_type = 'Exit'
       )
-      ORDER BY v.vehicle_id, ce.occurred_at DESC;
+      ORDER BY ce.occurred_at DESC;
     `;
     const result = await pool.query(query);
     res.json(result.rows);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Database query failed" });
+    console.error("Fetch Error:", err);
+    res.status(500).json({ error: "Could not retrieve parked vehicles." });
   }
 });
 
 /**
- * POST /api/checkout/process
- * Purpose: Logs exit and frees the parking slot.
+ * POST: Finalize Checkout
+ * 1. Creates Exit Record
+ * 2. Captures Fee/Duration from Trigger
+ * 3. Records Payment
+ * 4. Frees Parking Slot
  */
 router.post('/process', async (req, res) => {
-  const { vehicleId, spaceId } = req.body;
+  const { vehicleId, spaceId, sessionId, paymentMethod, cashierId } = req.body;
+
+  // Basic Validation
+  if (!vehicleId || !spaceId || !sessionId) {
+    return res.status(400).json({ error: "Incomplete checkout data provided." });
+  }
 
   const client = await pool.connect();
+
   try {
+    // Start Transaction: All steps must succeed or none will.
     await client.query('BEGIN');
 
-    // 1. Insert Exit Event (use the same session_id as its Entry if available)
-    const resSession = await client.query(
-      `SELECT session_id FROM checkinevent WHERE vehicle_id = $1 AND space_id = $2 AND event_type = 'Entry' ORDER BY occurred_at DESC LIMIT 1`,
-      [vehicleId, spaceId]
+    // 1. Insert Exit Event
+    // The trigger 'trg_calculate_fee' in your DB fills total_fee and duration_minutes automatically
+    const exitRes = await client.query(
+      `INSERT INTO checkinevent (vehicle_id, space_id, session_id, event_type, occurred_at) 
+       VALUES ($1, $2, $3, 'Exit', NOW()) 
+       RETURNING checkin_id, total_fee, duration_minutes`,
+      [vehicleId, spaceId, sessionId]
     );
-    const sessionId = (resSession.rows[0] && resSession.rows[0].session_id) ? resSession.rows[0].session_id : randomUUID();
 
+    const { checkin_id, total_fee, duration_minutes } = exitRes.rows[0];
+
+    // 2. Insert Payment Record
+    // Links the money to the specific checkin session
     await client.query(
-      'INSERT INTO checkinevent (vehicle_id, space_id, event_type, occurred_at, session_id) VALUES ($1, $2, $3, NOW(), $4)',
-      [vehicleId, spaceId, 'Exit', sessionId]
+      `INSERT INTO payments (checkin_id, amount_paid, payment_method, cashier_id) 
+       VALUES ($1, $2, $3, $4)`,
+      [checkin_id, total_fee, paymentMethod || 'Cash', cashierId || null]
     );
 
-    // 2. Set Space to Available
+    // 3. Update Parking Space Status
     await client.query(
       'UPDATE parkingspace SET status = $1 WHERE space_id = $2',
       ['Available', spaceId]
     );
 
+    // Commit all changes
     await client.query('COMMIT');
-    res.status(200).json({ success: true });
+
+    // Send the final official calculation back to the React Receipt
+    res.json({ 
+      success: true, 
+      fee: parseFloat(total_fee), 
+      duration: duration_minutes,
+      message: "Checkout successful!"
+    });
+
   } catch (err) {
+    // If anything fails, undo all changes to prevent data corruption
     await client.query('ROLLBACK');
-    console.error("Transaction Error:", err);
-    res.status(500).json({ error: "Checkout transaction failed" });
+    console.error("Checkout Transaction Error:", err);
+    res.status(500).json({ error: "Checkout failed: " + err.message });
   } finally {
+    // Always release the client back to the pool
     client.release();
   }
 });

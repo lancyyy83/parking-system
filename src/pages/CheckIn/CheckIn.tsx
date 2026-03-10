@@ -21,7 +21,6 @@ interface VehicleInfo {
 }
 
 const CheckIn = () => {
-  const calculatedFee = 50; // Static demo fee
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [showPrintSuccess, setShowPrintSuccess] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
@@ -498,7 +497,6 @@ const CheckIn = () => {
           <div className="space-y-2 text-sm">
             <div className="flex justify-between"><span>Plate</span><span className="font-medium">{vehicleInfo.plateNumber}</span></div>
             <div className="flex justify-between"><span>Slot</span><span className="font-medium">{selectedSlot}</span></div>
-            <div className="flex justify-between"><span>Fee</span><span className="font-medium">₱{calculatedFee.toFixed(2)}</span></div>
           </div>
           <div className="border-t border-dashed border-gray-300 my-4 no-print" />
           <div className="flex gap-4 no-print">

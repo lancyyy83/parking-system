@@ -142,13 +142,15 @@ router.patch('/parkingspace/:id', async (req, res) => {
  * 5. CHECK-IN EVENT (Transaction)
  * Finalizes the check-in by logging the event and ensuring space is Occupied
  */
+/**
+ * 5. CHECK-IN EVENT (Transaction)
+ */
 router.post('/checkinevent', async (req, res) => {
-  const { vehicle, space_id, event_type, occurred_at } = req.body;
+  const { vehicle, space_id, event_type } = req.body; // Removed occurred_at from body
   
   if (!vehicle?.plate_number || !space_id || !event_type) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
-
 
   const client = await pool.connect();
   try {
@@ -163,23 +165,32 @@ router.post('/checkinevent', async (req, res) => {
     } else {
       const insertV = await client.query(
         'INSERT INTO vehicle (plate_number, brand, model, color, vehicle_type) VALUES ($1,$2,$3,$4,$5) RETURNING vehicle_id',
-        [vehicle.plate_number, vehicle.brand || '', vehicle.model || '', vehicle.color || null, vehicle.vehicle_type || null]
+        [vehicle.plate_number, vehicle.brand || '', vehicle.model || '', vehicle.color || null, vehicle.vehicle_type || 'Car']
       );
       vehicle_id = insertV.rows[0].vehicle_id;
     }
 
-    // 5b. Insert the Check-In Event (assign a session_id so it's never NULL)
+    // 5b. Insert the Check-In Event
     const sessionId = randomUUID();
     const insertEvent = await client.query(
-      'INSERT INTO checkinevent (reservation_id, vehicle_id, event_type, occurred_at, space_id, session_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-      [null, vehicle_id, event_type, occurred_at || new Date(), space_id, sessionId]
+      `INSERT INTO checkinevent 
+       (reservation_id, vehicle_id, event_type, occurred_at, space_id, session_id) 
+       VALUES ($1, $2, $3, NOW(), $4, $5) 
+       RETURNING *`,
+      [null, vehicle_id, event_type, space_id, sessionId]
     );
 
-    // 5c. Force space to Occupied
+    // 5c. Update Space status
     await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Occupied', space_id]);
 
     await client.query('COMMIT');
-    res.status(201).json({ checkin: insertEvent.rows[0] });
+    
+    // Return the session_id so React can track it
+    res.status(201).json({ 
+      success: true, 
+      checkin: insertEvent.rows[0],
+      session_id: sessionId 
+    });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Transaction Error:', err);
