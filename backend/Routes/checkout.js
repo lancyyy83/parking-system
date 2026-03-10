@@ -1,5 +1,6 @@
 import express from 'express';
 import pool from '../db.js'; 
+import { randomUUID } from 'crypto';
 
 const router = express.Router();
 
@@ -51,10 +52,16 @@ router.post('/process', async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // 1. Insert Exit Event (FIXED: Now recording the space_id for the exit history)
+    // 1. Insert Exit Event (use the same session_id as its Entry if available)
+    const resSession = await client.query(
+      `SELECT session_id FROM checkinevent WHERE vehicle_id = $1 AND space_id = $2 AND event_type = 'Entry' ORDER BY occurred_at DESC LIMIT 1`,
+      [vehicleId, spaceId]
+    );
+    const sessionId = (resSession.rows[0] && resSession.rows[0].session_id) ? resSession.rows[0].session_id : randomUUID();
+
     await client.query(
-      'INSERT INTO checkinevent (vehicle_id, space_id, event_type, occurred_at) VALUES ($1, $2, $3, NOW())',
-      [vehicleId, spaceId, 'Exit']
+      'INSERT INTO checkinevent (vehicle_id, space_id, event_type, occurred_at, session_id) VALUES ($1, $2, $3, NOW(), $4)',
+      [vehicleId, spaceId, 'Exit', sessionId]
     );
 
     // 2. Set Space to Available
