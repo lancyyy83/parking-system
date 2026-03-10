@@ -6,7 +6,6 @@ import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
 import Modal from '../../components/Modal';
 
-
 const containerVariants = {
   hidden: {},
   show: {
@@ -34,21 +33,13 @@ const ParkingMap = () => {
     color: '',
     schedule: '',
   };
+
   const [showReservationModal, setShowReservationModal] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<any | null>(null);
   const [showReserveModal, setShowReserveModal] = useState(false);
   const [reserveSlot, setReserveSlot] = useState<any | null>(null);
 
-  const [reserveForm, setReserveForm] = useState({
-    name: '',
-    plateNumber: '',
-    vehicleType: 'Car',
-    brand: '',
-    model: '',
-    color: '',
-    schedule: '',
-  });
-
+  const [reserveForm, setReserveForm] = useState(defaultReserveForm);
 
   const handleReserve = async () => {
     if (!reserveSlot) return;
@@ -61,7 +52,7 @@ const ParkingMap = () => {
       slotId: reserveSlot.id,
     });
 
-    // Persist reservation to backend (new schema: user_id, lot_id required; no clinic_id/appt_id)
+    // Securely persist reservation to backend (JWT logic included)
     try {
       const now = new Date();
       const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
@@ -71,6 +62,7 @@ const ParkingMap = () => {
         end_at: oneHourLater.toISOString(),
         status: 'Active',
       };
+      
       let userId = localStorage.getItem('userId');
       if (!userId) {
         const token = localStorage.getItem('token');
@@ -102,8 +94,7 @@ const ParkingMap = () => {
 
     setShowReserveModal(false);
     setReserveSlot(null);
-
-    setReserveForm(defaultReserveForm); // ✅ extra safety reset
+    setReserveForm(defaultReserveForm); // Extra safety reset
   };
 
   const {
@@ -116,6 +107,7 @@ const ParkingMap = () => {
     reservations,
     addReservation
   } = useParking();
+
   const [editingZone, setEditingZone] = useState<any | null>(null);
   const [filterVehicle, setFilterVehicle] = useState("All");
   const [filterStatus, setFilterStatus] = useState("All");
@@ -137,23 +129,37 @@ const ParkingMap = () => {
   };
 
   const handleSlotClick = (slot: any) => {
-    // 🟥 Occupied → show vehicle modal
+    // 🟥 Occupied → show vehicle modal (with fallback API fetch)
     if (slot.status === 'occupied') {
       const vehicle = getVehicleBySlot(slot.id);
 
-      setSelectedSlotInfo({
-        ...slot,
-        vehicle: vehicle || { plateNumber: 'N/A', entryTime: null }
-      });
+      const setInfo = (v: any) => {
+        setSelectedSlotInfo({
+          ...slot,
+          vehicle: v || { plateNumber: 'N/A', entryTime: null },
+        });
+        setShowSlotModal(true);
+      };
 
-      setShowSlotModal(true);
+      if (vehicle) {
+        setInfo(vehicle);
+        return;
+      }
+
+      // No vehicle in memory context – fallback fetch from backend
+      fetch('/api/checkout/parked-vehicles')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list: any[]) => {
+          const v = list.find((x: any) => x.slot === slot.id);
+          setInfo(v ? { plateNumber: v.plateNumber, entryTime: v.entryTime, brand: v.brand, model: v.model, color: v.color } : null);
+        })
+        .catch(() => setInfo(null));
       return;
     }
 
     // 🟠 Reserved → show reservation info
     if (slot.status === 'reserved') {
       const reservation = reservations.find(r => r.slotId === slot.id);
-
       setSelectedReservation(reservation || null);
       setShowReservationModal(true);
       return;
@@ -162,7 +168,7 @@ const ParkingMap = () => {
     // 🟢 Available → open reserve modal
     if (slot.status === 'available') {
       setReserveSlot(slot);
-      // ✅ reset form, but keep vehicle type fixed based on the zone/slot specification
+      // Keep vehicle type fixed based on the zone/slot specification
       setReserveForm({ ...defaultReserveForm, vehicleType: slot.vehicleType || defaultReserveForm.vehicleType });
       setShowReserveModal(true);
     }
@@ -171,13 +177,9 @@ const ParkingMap = () => {
   const getZoneSlots = (zone: string) => {
     return slots.filter((slot) => {
       const zoneMatch = slot.zone === zone;
-
-      const vehicleMatch =
-        filterVehicle === "All" || slot.vehicleType === filterVehicle;
-
-      const statusMatch =
-        filterStatus === "All" || slot.status === filterStatus;
-
+      const vehicleMatch = filterVehicle === "All" || slot.vehicleType === filterVehicle;
+      const statusMatch = filterStatus === "All" || slot.status === filterStatus;
+      
       return zoneMatch && vehicleMatch && statusMatch;
     });
   };
@@ -204,29 +206,47 @@ const ParkingMap = () => {
 
   const handleSaveZone = () => {
     if (editingZone) {
-      // Update existing zone using context
+      // Safely update existing zone
       updateZone(
         editingZone.id,
         newZone.vehicleType as VehicleType,
         newZone.rows,
         newZone.cols,
-        currentLevel
+        newZone.name.trim() || `Zone ${editingZone.id}`
       );
-      // Zones from context; would need context.setZones or refetch to update display
+      
       setShowCreateZoneModal(false);
       setEditingZone(null);
       setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
       return;
     }
-    // Create new zone using context (context adds to zones and slots)
-    const zoneLetter = (newZone.name.match(/[A-Za-z]/) || ['Z'])[0].toUpperCase();
+
+    // SAFE ID GENERATOR: Prevents duplicate zone IDs based on Vehicle Type
+    const typeLetterMap: Record<VehicleType, string> = {
+      Motorcycle: 'M',
+      Car: 'C',
+      Van: 'V',
+      Truck: 'T',
+    };
+    const typeLetter = typeLetterMap[newZone.vehicleType as VehicleType] || 'Z';
+    
+    // Find the highest existing number for this vehicle letter
+    const existingNums = zones
+      .map((z) => String(z.id))
+      .map((id) => id.match(new RegExp(`^${typeLetter}(\\d+)$`, 'i'))?.[1])
+      .filter(Boolean)
+      .map((n) => Number(n));
+      
+    const nextNum = (existingNums.length ? Math.max(...existingNums) : 0) + 1;
+    const safeZoneId = `${typeLetter}${nextNum}`.toUpperCase();
+
+    // Create new zone using context
     createZone(
-      zoneLetter,
+      safeZoneId,
       newZone.vehicleType as VehicleType,
       newZone.rows,
       newZone.cols,
-      currentLevel,
-      newZone.name.trim() || `Zone ${zoneLetter}`
+      newZone.name.trim() || `Zone ${safeZoneId}`
     );
 
     // Reset modal state
@@ -234,9 +254,6 @@ const ParkingMap = () => {
     setEditingZone(null);
     setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
   };
-
-
-
 
   return (
     <Layout>
@@ -272,7 +289,7 @@ const ParkingMap = () => {
             </div>
 
             <motion.button
-              whileHover={{ scale: 1.15 }}
+              whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setShowCreateZoneModal(true)}
               className="ml-6 flex items-center gap-2 px-5 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors shadow-sm font-medium"
@@ -288,7 +305,7 @@ const ParkingMap = () => {
               {[1].map((level) => (
                 <motion.button
                   variants={slotVariants}
-                  whileHover={{ scale: 1.15 }}
+                  whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   key={level}
                   onClick={() => setCurrentLevel(level)}
@@ -304,15 +321,12 @@ const ParkingMap = () => {
             </div>
           </div>
 
-          {/* Zones Grid */}
-
           {/* Filter Bar */}
           <div className="mb-6 flex gap-4">
-
             <select
               value={filterVehicle}
               onChange={(e) => setFilterVehicle(e.target.value)}
-              className="px-4 py-2 border rounded-lg bg-white"
+              className="px-4 py-2 border border-gray-300 rounded-lg bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
             >
               <option value="All">All Vehicles</option>
               <option value="Motorcycle">Motorcycle</option>
@@ -324,7 +338,7 @@ const ParkingMap = () => {
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-4 py-2 border rounded-lg bg-white"
+              className="px-4 py-2 border border-gray-300 rounded-lg bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-gray-900"
             >
               <option value="All">All Status</option>
               <option value="available">Available</option>
@@ -332,15 +346,16 @@ const ParkingMap = () => {
               <option value="reserved">Reserved</option>
               <option value="maintenance">Maintenance</option>
             </select>
-
           </div>
 
+          {/* Zones Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {zones.map((zone) => {
               const zoneSlots = getZoneSlots(zone.id);
               const occupied = zoneSlots.filter((s) => s.status === 'occupied').length;
               const total = zoneSlots.length;
 
+              // Hide zone if the filter excludes all of its slots
               if (zoneSlots.length === 0) return null;
               
               return (
@@ -358,15 +373,20 @@ const ParkingMap = () => {
                       onClick={(e) => {
                         e.stopPropagation();
                         setEditingZone(zone);
-                        setNewZone(zone);
+                        setNewZone({
+                          name: zone.name || '',
+                          vehicleType: zone.vehicleType || 'Car',
+                          rows: zone.rows || 4,
+                          cols: zone.cols || 5,
+                        });
                         setShowCreateZoneModal(true);
                       }}
-                      className="text-sm px-3 py-1 cursor-pointer"
+                      className="text-sm px-3 py-1 cursor-pointer text-gray-500 hover:text-gray-900 transition-colors"
                     >
                      <Settings2 size={18} />
                     </motion.button>
 
-                    <div>
+                    <div className="text-center">
                       <h3 className="text-xl font-bold text-gray-900">{zone.name}</h3>
                       <p className="text-sm text-gray-600">{zone.vehicleType}s</p>
                     </div>
@@ -388,14 +408,14 @@ const ParkingMap = () => {
                       <motion.button
                         variants={slotVariants}
                         whileHover={{
-                          scale: slot.status === 'occupied' || slot.status === 'reserved' ? 1.2 : 1
+                          scale: slot.status === 'occupied' || slot.status === 'reserved' ? 1.1 : 1.05
                         }}
                         whileTap={{
-                          scale: slot.status === 'occupied' || slot.status === 'reserved' ? 0.9 : 1
+                          scale: slot.status === 'occupied' || slot.status === 'reserved' ? 0.95 : 0.95
                         }}
                         key={slot.id}
                         onClick={() => handleSlotClick(slot)}
-                        className={`aspect-square rounded-lg text-white font-medium text-sm transition-colors flex items-center justify-center ${getSlotStatusColor(
+                        className={`aspect-square rounded-lg text-white font-medium text-sm transition-colors flex items-center justify-center shadow-sm ${getSlotStatusColor(
                           slot.status
                         )}`}
                         title={`${slot.id} - ${slot.status}`}
@@ -445,6 +465,21 @@ const ParkingMap = () => {
                   </span>
                 </div>
 
+                {selectedSlotInfo.vehicle?.entryTime && (
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Duration</span>
+                    <span className="font-medium">
+                      {(() => {
+                        const start = new Date(selectedSlotInfo.vehicle.entryTime);
+                        const diff = Math.floor((Date.now() - start.getTime()) / 60000);
+                        const h = Math.floor(diff / 60);
+                        const m = diff % 60;
+                        return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m` : 'Just now';
+                      })()}
+                    </span>
+                  </div>
+                )}
+
                 {selectedSlotInfo.vehicle?.additionalInfo && (
                   <div className="flex justify-between">
                     <span className="text-gray-600">Additional Info</span>
@@ -465,7 +500,7 @@ const ParkingMap = () => {
           )}
         </Modal>
 
-        {/* Create Zone Modal */}
+        {/* Create / Edit Zone Modal */}
         <Modal isOpen={showCreateZoneModal} onClose={() => setShowCreateZoneModal(false)}>
           <div className="p-6">
             <h2 className="text-xl font-bold text-gray-900 mb-6 text-center">
@@ -481,7 +516,7 @@ const ParkingMap = () => {
                   type="text"
                   value={newZone.name}
                   onChange={(e) => setNewZone({ ...newZone, name: e.target.value })}
-                  placeholder="e.g. Zone E"
+                  placeholder="e.g. South Wing"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
                 />
               </div>
@@ -493,7 +528,10 @@ const ParkingMap = () => {
                 <select
                   value={newZone.vehicleType}
                   onChange={(e) => setNewZone({ ...newZone, vehicleType: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
+                  disabled={!!editingZone}
+                  className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 ${
+                    editingZone ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+                  }`}
                 >
                   <option value="Motorcycle">Motorcycle</option>
                   <option value="Car">Car</option>
@@ -533,37 +571,37 @@ const ParkingMap = () => {
             <div className="mt-8 flex justify-end gap-3">
               <button
                 onClick={() => setShowCreateZoneModal(false)}
-                className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-100"
+                className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-100 font-medium"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSaveZone}
                 disabled={!newZone.name.trim()}
-                className="px-5 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
+                className="px-5 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50 font-medium transition-colors"
               >
-                Create Zone
+                {editingZone ? 'Update Zone' : 'Create Zone'}
               </button>
             </div>
           </div>
         </Modal>
 
+        {/* Reserve Slot Modal */}
         <Modal isOpen={showReserveModal} onClose={() => setShowReserveModal(false)}>
           <div className="p-6">
-            <h2 className="text-xl font-bold mb-4">
+            <h2 className="text-xl font-bold mb-6 text-center text-gray-900">
               Reserve Slot {reserveSlot?.id}
             </h2>
 
-            <div className="space-y-3">
-
+            <div className="space-y-4">
               <input
                 type="text"
-                placeholder="Name"
+                placeholder="Driver Name"
                 value={reserveForm.name}
                 onChange={(e) =>
                   setReserveForm({ ...reserveForm, name: e.target.value })
                 }
-                className="w-full px-3 py-2 border rounded-lg"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
 
               <input
@@ -573,40 +611,41 @@ const ParkingMap = () => {
                 onChange={(e) =>
                   setReserveForm({ ...reserveForm, plateNumber: e.target.value })
                 }
-                className="w-full px-3 py-2 border rounded-lg"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Vehicle Type (from zone)
+                  Vehicle Type (Assigned by Zone)
                 </label>
                 <input
                   type="text"
                   value={reserveForm.vehicleType}
                   disabled
-                  className="w-full px-3 py-2 border rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed"
                 />
               </div>
 
-              <input
-                type="text"
-                placeholder="Brand"
-                value={reserveForm.brand}
-                onChange={(e) =>
-                  setReserveForm({ ...reserveForm, brand: e.target.value })
-                }
-                className="w-full px-3 py-2 border rounded-lg"
-              />
-
-              <input
-                type="text"
-                placeholder="Model"
-                value={reserveForm.model}
-                onChange={(e) =>
-                  setReserveForm({ ...reserveForm, model: e.target.value })
-                }
-                className="w-full px-3 py-2 border rounded-lg"
-              />
+              <div className="grid grid-cols-2 gap-4">
+                <input
+                  type="text"
+                  placeholder="Brand"
+                  value={reserveForm.brand}
+                  onChange={(e) =>
+                    setReserveForm({ ...reserveForm, brand: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Model"
+                  value={reserveForm.model}
+                  onChange={(e) =>
+                    setReserveForm({ ...reserveForm, model: e.target.value })
+                  }
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+                />
+              </div>
 
               <input
                 type="text"
@@ -615,34 +654,33 @@ const ParkingMap = () => {
                 onChange={(e) =>
                   setReserveForm({ ...reserveForm, color: e.target.value })
                 }
-                className="w-full px-3 py-2 border rounded-lg"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
 
               <input
                 type="text"
-                placeholder="Schedule / Notes"
+                placeholder="Schedule / Notes (e.g. 2:00 PM - 4:00 PM)"
                 value={reserveForm.schedule}
                 onChange={(e) =>
                   setReserveForm({ ...reserveForm, schedule: e.target.value })
                 }
-                className="w-full px-3 py-2 border rounded-lg"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
-
             </div>
 
-            <div className="flex justify-end gap-3 mt-6">
+            <div className="flex justify-end gap-3 mt-8">
               <button
                 onClick={() => setShowReserveModal(false)}
-                className="px-4 py-2 border rounded-lg"
+                className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-100 font-medium"
               >
                 Cancel
               </button>
 
               <button
                 onClick={handleReserve}
-                className="px-4 py-2 bg-orange-500 text-white rounded-lg"
+                className="px-5 py-2.5 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors font-medium shadow-sm"
               >
-                Reserve
+                Confirm Reservation
               </button>
             </div>
           </div>
@@ -655,66 +693,54 @@ const ParkingMap = () => {
         >
           {selectedReservation ? (
             <div className="p-6">
-              <h2 className="text-xl font-bold text-orange-600 mb-4 text-center">
+              <h2 className="text-xl font-bold text-orange-600 mb-6 text-center">
                 Reservation Details
               </h2>
 
-              <div className="space-y-3 text-sm">
-
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Name</span>
-                  <span className="font-medium">{selectedReservation.name}</span>
+              <div className="space-y-4 text-sm bg-orange-50 p-4 rounded-xl border border-orange-100">
+                <div className="flex justify-between border-b border-orange-200 pb-2">
+                  <span className="text-gray-600 font-medium">Name</span>
+                  <span className="font-bold text-gray-900">{selectedReservation.name}</span>
                 </div>
 
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Plate Number</span>
-                  <span className="font-medium">{selectedReservation.plateNumber}</span>
+                <div className="flex justify-between border-b border-orange-200 pb-2">
+                  <span className="text-gray-600 font-medium">Plate Number</span>
+                  <span className="font-bold text-gray-900 uppercase">{selectedReservation.plateNumber}</span>
                 </div>
 
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Vehicle Type</span>
-                  <span className="font-medium">{selectedReservation.vehicleType}</span>
+                <div className="flex justify-between border-b border-orange-200 pb-2">
+                  <span className="text-gray-600 font-medium">Vehicle Type</span>
+                  <span className="font-bold text-gray-900">{selectedReservation.vehicleType}</span>
                 </div>
 
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Brand</span>
-                  <span className="font-medium">{selectedReservation.brand}</span>
+                <div className="flex justify-between border-b border-orange-200 pb-2">
+                  <span className="text-gray-600 font-medium">Vehicle Specs</span>
+                  <span className="font-bold text-gray-900">{selectedReservation.brand} {selectedReservation.model} ({selectedReservation.color})</span>
                 </div>
 
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Model</span>
-                  <span className="font-medium">{selectedReservation.model}</span>
+                <div className="flex justify-between border-b border-orange-200 pb-2">
+                  <span className="text-gray-600 font-medium">Schedule</span>
+                  <span className="font-bold text-gray-900">{selectedReservation.schedule}</span>
                 </div>
 
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Color</span>
-                  <span className="font-medium">{selectedReservation.color}</span>
+                <div className="flex justify-between pt-1">
+                  <span className="text-gray-600 font-medium">Assigned Slot</span>
+                  <span className="font-black text-orange-600 text-base">{selectedReservation.slotId}</span>
                 </div>
-
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Schedule</span>
-                  <span className="font-medium">{selectedReservation.schedule}</span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Slot</span>
-                  <span className="font-medium">{selectedReservation.slotId}</span>
-                </div>
-
               </div>
 
               <div className="mt-8">
                 <button
                   onClick={() => setShowReservationModal(false)}
-                  className="w-full px-4 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors font-medium"
+                  className="w-full px-4 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors font-medium shadow-sm"
                 >
-                  Close
+                  Close Window
                 </button>
               </div>
             </div>
           ) : (
-            <div className="p-6 text-center text-gray-500">
-              No reservation data found.
+            <div className="p-8 text-center text-gray-500 font-medium">
+              No reservation data found in memory.
             </div>
           )}
         </Modal>
