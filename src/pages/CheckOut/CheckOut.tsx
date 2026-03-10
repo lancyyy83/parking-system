@@ -78,7 +78,7 @@ const CheckOut = () => {
     const base = parseFloat(vehicle.baseRate);
     const hourly = parseFloat(vehicle.hourlyRate);
 
-    if (diffInHours <= 1) return base;
+    if (diffInHours <= 4) return base;
     return base + ((diffInHours - 1) * hourly);
   };
 
