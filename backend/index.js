@@ -16,6 +16,7 @@ dotenv.config();
 import pool from "./db.js";
 import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
+import ratesRoutes from "./Routes/rates.js";
 
 
 const app = express();
@@ -36,6 +37,7 @@ app.use('/api/parking-history', parkingHistoryRoutes);
 
 
 // Health Check Endpoint
+app.use("/api/rates", ratesRoutes);
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 // Start the server
