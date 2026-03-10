@@ -1,21 +1,18 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import pool from "./db.js";
 
 // Route Imports
+import dashboardRoutes from "./Routes/dashboard.js";
 import apiRouter from './Routes/checkin.js';
 import authRoutes from "./Routes/auth.js"; 
 import checkoutRoutes from './Routes/checkout.js';
-
-// Initialize dotenv
-dotenv.config();
-
-
-// Custom files MUST have the .js extension!
-import pool from "./db.js";
 import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
 import ratesRoutes from "./Routes/rates.js";
+
+dotenv.config();
 
 
 const app = express();
@@ -27,6 +24,7 @@ app.use(express.json());
 
 // Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reservations", reservationRoutes);
 app.use("/api/parking-spaces", parkingSpaceRoutes);
 app.use("/api", apiRouter);
