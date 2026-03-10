@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Download, Car, Motorbike, AlertCircle } from 'lucide-react';
+import { Search, Download, Car, Motorbike, AlertCircle, Loader2 } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
 
-// Shadcn pagination components
+// Shadcn pagination
 import {
   Pagination,
   PaginationContent,
@@ -47,25 +47,19 @@ const History = () => {
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
   const [monthFilter, setMonthFilter] = useState('All Time');
 
-  // Month options (most recent first)
+  // Month options (newest first)
   const monthOptions = useMemo(() => {
-  const options = [{ label: 'All Time', value: 'All Time' }];
-  const today = new Date();
+    const options = [{ label: 'All Time', value: 'All Time' }];
+    const today = new Date();
 
-  // Generate last 12 months, newest first
-  for (let i = 0; i < 12; i++) {
-    const monthDate = new Date(today);
-    monthDate.setMonth(today.getMonth() - i); // subtract months correctly
-    monthDate.setDate(1); // first day for clean label
-
-    const label = monthDate.toLocaleString('default', { month: 'long', year: 'numeric' });
-    const value = monthDate.toISOString().slice(0, 7); // YYYY-MM
-
-    options.push({ label, value });
-  }
-
-  return options;
-}, []);
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const label = d.toLocaleString('default', { month: 'long', year: 'numeric' });
+      const value = d.toISOString().slice(0, 7);
+      options.push({ label, value });
+    }
+    return options;
+  }, []);
 
   // Fetch data
   useEffect(() => {
@@ -79,22 +73,11 @@ const History = () => {
           limit: pagination.limit.toString(),
         });
 
-        if (searchQuery.trim()) {
-          params.set('plate', searchQuery.trim());
-        }
-
-        if (vehicleTypeFilter !== 'All Types') {
-          params.set('vehicle_type', vehicleTypeFilter);
-        }
-
-        // Send monthFilter directly (YYYY-MM)
-        if (monthFilter !== 'All Time') {
-          params.set('monthFilter', monthFilter);
-        }
+        if (searchQuery.trim()) params.set('plate', searchQuery.trim());
+        if (vehicleTypeFilter !== 'All Types') params.set('vehicle_type', vehicleTypeFilter);
+        if (monthFilter !== 'All Time') params.set('monthFilter', monthFilter);
 
         const url = `http://localhost:5000/api/parking-history?${params.toString()}`;
-        console.log('Fetching URL:', url); // debug
-
         const response = await fetch(url, {
           headers: { 'Accept': 'application/json' },
         });
@@ -105,7 +88,6 @@ const History = () => {
         }
 
         const json = await response.json();
-        console.log('Backend response:', json); // debug
 
         setHistory(json.data || []);
 
@@ -251,10 +233,10 @@ const History = () => {
   return (
     <Layout>
       <PageWrapper>
-        <div className="max-w-7xl mx-auto">
+        <div className="w-full pb-10">
           {/* Header */}
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Parking History</h1>
+            <h1 className="text-3xl font-bold text-gray-900 mb-1">Parking History</h1>
             <p className="text-gray-600">View all completed parking sessions</p>
           </div>
 
@@ -265,7 +247,7 @@ const History = () => {
               <select
                 value={monthFilter}
                 onChange={(e) => setMonthFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm"
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm min-w-[160px]"
               >
                 {monthOptions.map(opt => (
                   <option key={opt.value} value={opt.value}>
@@ -279,17 +261,17 @@ const History = () => {
           {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1">Total Sessions</p>
+              <p className="text-sm text-gray-600 mb-1 font-medium uppercase tracking-tight">Total Sessions</p>
               <p className="text-3xl font-bold text-gray-900">{pagination.total}</p>
             </div>
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1">Total Revenue</p>
+              <p className="text-sm text-gray-600 mb-1 font-medium uppercase tracking-tight">Total Revenue</p>
               <p className="text-3xl font-bold text-gray-900">
                 ₱{fullStats.totalRevenue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             </div>
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1">Average Fee</p>
+              <p className="text-sm text-gray-600 mb-1 font-medium uppercase tracking-tight">Average Fee</p>
               <p className="text-3xl font-bold text-gray-900">
                 ₱{fullStats.averageFee.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
@@ -297,8 +279,8 @@ const History = () => {
           </div>
 
           {/* Filters + Export */}
-          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-6">
-            <div className="flex flex-col md:flex-row gap-4">
+          <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-200 mb-6">
+            <div className="flex flex-col md:flex-row gap-4 items-end">
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                 <input
@@ -306,13 +288,13 @@ const History = () => {
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search plate number or slot..."
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm"
                 />
               </div>
               <select
                 value={vehicleTypeFilter}
                 onChange={e => setVehicleTypeFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 min-w-[160px]"
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm min-w-[160px]"
               >
                 <option>All Types</option>
                 <option>Car</option>
@@ -331,16 +313,19 @@ const History = () => {
             </div>
           </div>
 
-          {/* Table / Loading / Error */}
+          {/* Table Section */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="p-6 border-b border-gray-200">
+            <div className="p-5 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">Session History</h2>
             </div>
 
             {loading ? (
-              <div className="p-12 text-center text-gray-500 animate-pulse">Loading parking history...</div>
+              <div className="p-16 text-center text-gray-500 animate-pulse flex flex-col items-center gap-3">
+                <Loader2 size={32} className="animate-spin" />
+                Loading parking history...
+              </div>
             ) : error ? (
-              <div className="p-12 text-center text-red-600 flex flex-col items-center gap-4">
+              <div className="p-16 text-center text-red-600 flex flex-col items-center gap-4">
                 <AlertCircle size={48} />
                 <p className="text-lg font-medium">{error}</p>
                 <button
@@ -364,10 +349,10 @@ const History = () => {
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="divide-y divide-gray-200">
                       {history.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="px-6 py-10 text-center text-gray-500">
+                          <td colSpan={6} className="px-12 py-16 text-center text-gray-500">
                             No parking sessions found for the selected filters
                           </td>
                         </tr>
@@ -379,9 +364,7 @@ const History = () => {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="flex items-center gap-3">
-                                <div className="text-gray-600">
-                                  {getVehicleIcon(entry.vehicle_type)}
-                                </div>
+                                <div className="text-gray-600">{getVehicleIcon(entry.vehicle_type)}</div>
                                 <div>
                                   <div className="font-medium text-gray-900">{entry.plate_number}</div>
                                   <div className="text-xs text-gray-500">{entry.vehicle_type}</div>
@@ -413,7 +396,7 @@ const History = () => {
 
                 {/* Pagination */}
                 {pagination.totalPages > 1 && (
-                  <div className="py-6 flex justify-center border-t border-gray-200">
+                  <div className="py-5 flex justify-center border-t border-gray-200">
                     <Pagination>
                       <PaginationContent>
                         <PaginationItem>
