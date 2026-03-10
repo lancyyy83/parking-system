@@ -10,7 +10,7 @@ import CheckOut from './pages/CheckOut/CheckOut';
 import ParkingMap from './pages/ParkingMap/ParkingMap';
 import History from './pages/History/History';
 import Reports from './pages/Reports/Reports';
-import Rates from './pages/Rates/Rates';
+import Rates from './pages/Rates/Rates'; // <-- Import the Rates page component
 
 function App() {
   return (
