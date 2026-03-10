@@ -8,6 +8,7 @@ import dashboardRoutes from "./Routes/dashboard.js";
 import apiRouter from './Routes/checkin.js';
 import authRoutes from "./Routes/auth.js"; 
 import checkoutRoutes from './Routes/checkout.js';
+import parkingHistoryRoutes from "./Routes/parkingHistory.js";
 import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
 import ratesRoutes from "./Routes/rates.js";
@@ -29,8 +30,13 @@ app.use("/api/reservations", reservationRoutes);
 app.use("/api/parking-spaces", parkingSpaceRoutes);
 app.use("/api", apiRouter);
 app.use('/api/checkout', checkoutRoutes); 
+app.use('/api/parking-history', parkingHistoryRoutes);
+
+
+
+// Health Check Endpoint
 app.use("/api/rates", ratesRoutes);
-app.get('/', (req, res) => res.redirect('/api/health'));
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 // Start the server
 

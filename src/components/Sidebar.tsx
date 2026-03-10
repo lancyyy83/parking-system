@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3, DollarSign, LogOut } from 'lucide-react';
+import { Car, ArrowRight, ArrowLeft, MapPin, Clock, BarChart3, DollarSign, LogOut, Settings } from 'lucide-react';
 
 interface SidebarProps {
   isCollapsed: boolean;
@@ -18,6 +18,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
     { path: '/rates', label: 'Rates', icon: DollarSign },
     { path: '/history', label: 'History', icon: Clock },
     { path: '/reports', label: 'Reports', icon: BarChart3 },
+    { path: '/settings', label: 'Settings', icon: Settings },
   ];
 
   const isActive = (path: string) => location.pathname === path;

@@ -1,112 +1,251 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Download, Car, Motorbike } from 'lucide-react';
-import { useParking } from '../../context/ParkingContext';
+import { Search, Download, Car, Motorbike, AlertCircle } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
 
+// Shadcn pagination components
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+
+interface ParkingHistoryEntry {
+  session_id: string;
+  plate_number: string;
+  vehicle_type: string;
+  entry_time: string;
+  exit_time?: string;
+  duration_minutes: number | null;
+  total_fee: number | string;
+  status: string;
+  slot?: string;
+  payment_method?: string;
+}
+
 const History = () => {
-  const { history } = useParking();
+  const [history, setHistory] = useState<ParkingHistoryEntry[]>([]);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 1,
+  });
+  const [fullStats, setFullStats] = useState({
+    totalRevenue: 0,
+    averageFee: 0,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
-  const [monthFilter, setMonthFilter] = useState('All Time'); // new state
+  const [monthFilter, setMonthFilter] = useState('All Time');
 
-  // ────────────────────────────────────────────────
-  // Generate month options (last 12 months + All Time)
-  // ────────────────────────────────────────────────
+  // Month options (most recent first)
   const monthOptions = useMemo(() => {
-    const options = [{ label: 'All Time', value: 'All Time' }];
-    const today = new Date();
+  const options = [{ label: 'All Time', value: 'All Time' }];
+  const today = new Date();
 
-    for (let i = 0; i < 12; i++) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const label = d.toLocaleString('default', { month: 'long', year: 'numeric' });
-      const value = d.toISOString().slice(0, 7); // YYYY-MM
-      options.push({ label, value });
-    }
+  // Generate last 12 months, newest first
+  for (let i = 0; i < 12; i++) {
+    const monthDate = new Date(today);
+    monthDate.setMonth(today.getMonth() - i); // subtract months correctly
+    monthDate.setDate(1); // first day for clean label
 
-    return options;
-  }, []);
+    const label = monthDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+    const value = monthDate.toISOString().slice(0, 7); // YYYY-MM
 
-  // ────────────────────────────────────────────────
-  // Filtered history (search + vehicle type + month)
-  // ────────────────────────────────────────────────
-  const filteredHistory = useMemo(() => {
-    return history.filter((entry) => {
-      const matchesSearch =
-        entry.plateNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        entry.slot?.toLowerCase().includes(searchQuery.toLowerCase());
+    options.push({ label, value });
+  }
 
-      const matchesType =
-        vehicleTypeFilter === 'All Types' || entry.vehicleType === vehicleTypeFilter;
+  return options;
+}, []);
 
-      // Month filter
-      let matchesMonth = true;
-      if (monthFilter !== 'All Time') {
-        const entryMonth = entry.dateTime?.slice(0, 7); // YYYY-MM
-        matchesMonth = entryMonth === monthFilter;
+  // Fetch data
+  useEffect(() => {
+    const fetchHistory = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const params = new URLSearchParams({
+          page: pagination.page.toString(),
+          limit: pagination.limit.toString(),
+        });
+
+        if (searchQuery.trim()) {
+          params.set('plate', searchQuery.trim());
+        }
+
+        if (vehicleTypeFilter !== 'All Types') {
+          params.set('vehicle_type', vehicleTypeFilter);
+        }
+
+        // Send monthFilter directly (YYYY-MM)
+        if (monthFilter !== 'All Time') {
+          params.set('monthFilter', monthFilter);
+        }
+
+        const url = `http://localhost:5000/api/parking-history?${params.toString()}`;
+        console.log('Fetching URL:', url); // debug
+
+        const response = await fetch(url, {
+          headers: { 'Accept': 'application/json' },
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`Server error ${response.status}: ${errText}`);
+        }
+
+        const json = await response.json();
+        console.log('Backend response:', json); // debug
+
+        setHistory(json.data || []);
+
+        setPagination(prev => ({
+          ...prev,
+          total: json.pagination?.total || 0,
+          page: json.pagination?.page || 1,
+          limit: json.pagination?.limit || prev.limit,
+          totalPages: json.pagination?.totalPages || 1,
+        }));
+
+        setFullStats({
+          totalRevenue: json.stats?.totalRevenue || 0,
+          averageFee: json.stats?.averageFee || 0,
+        });
+      } catch (err: any) {
+        console.error('Fetch failed:', err);
+        setError(err.message || 'Failed to load parking history');
+      } finally {
+        setLoading(false);
       }
-
-      return matchesSearch && matchesType && matchesMonth;
-    });
-  }, [history, searchQuery, vehicleTypeFilter, monthFilter]);
-
-  // ────────────────────────────────────────────────
-  // Stats based on filtered history
-  // ────────────────────────────────────────────────
-  const stats = useMemo(() => {
-    const totalSessions = filteredHistory.length;
-    const totalRevenue = filteredHistory.reduce((sum, entry) => sum + (entry.fee || 0), 0);
-    const averageFee = totalSessions > 0 ? totalRevenue / totalSessions : 0;
-
-    return {
-      totalSessions,
-      totalRevenue,
-      averageFee,
     };
-  }, [filteredHistory]);
 
-  const formatDateTime = (dateString: string) => {
-    const date = new Date(dateString);
+    fetchHistory();
+  }, [pagination.page, searchQuery, vehicleTypeFilter, monthFilter]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPagination(prev => ({ ...prev, page: 1 }));
+  }, [searchQuery, vehicleTypeFilter, monthFilter]);
+
+  const formatDateTime = (isoString?: string) => {
+    if (!isoString) return '—';
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return 'Invalid date';
+
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const month = months[date.getMonth()];
     const day = date.getDate();
     const year = date.getFullYear();
     const hours = date.getHours();
-    const minutes = date.getMinutes();
+    const minutes = date.getMinutes().toString().padStart(2, '0');
     const ampm = hours >= 12 ? 'PM' : 'AM';
     const displayHours = hours % 12 || 12;
-    const displayMinutes = minutes.toString().padStart(2, '0');
 
-    return `${month} ${day}, ${year}, ${displayHours}:${displayMinutes} ${ampm}`;
+    return `${month} ${day}, ${year} ${displayHours}:${minutes} ${ampm}`;
   };
 
-  const getVehicleIcon = (type: string) => {
-    return type === 'Motorcycle' ? <Motorbike size={18} /> : <Car size={18} />;
+  const formatDuration = (minutes: number | null) => {
+    if (minutes == null || minutes <= 0) return '—';
+    const hrs = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+  };
+
+  const getVehicleIcon = (type?: string) => {
+    switch (type?.toLowerCase()) {
+      case 'motorcycle': return <Motorbike size={18} />;
+      case 'car':
+      default: return <Car size={18} />;
+    }
   };
 
   const handleExport = () => {
-    const csv = [
-      ['Date & Time', 'Vehicle', 'Slot', 'Duration', 'Fee', 'Payment', 'Status'],
-      ...filteredHistory.map((entry) => [
-        formatDateTime(entry.dateTime),
-        entry.plateNumber,
-        entry.slot,
-        entry.duration,
-        `₱${entry.fee.toFixed(2)}`,
-        entry.paymentMethod,
-        entry.status,
-      ]),
-    ]
-      .map((row) => row.join(','))
-      .join('\n');
+    if (history.length === 0) return;
 
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'parking-history.csv';
-    a.click();
-    window.URL.revokeObjectURL(url);
+    const csvRows = [
+      ['Date & Time', 'Plate Number', 'Vehicle Type', 'Slot', 'Duration', 'Fee', 'Status'],
+      ...history.map((entry) => [
+        formatDateTime(entry.entry_time),
+        entry.plate_number || '',
+        entry.vehicle_type || '',
+        entry.slot || '—',
+        formatDuration(entry.duration_minutes),
+        `₱${Number(entry.total_fee || 0).toFixed(2)}`,
+        entry.status || 'Completed',
+      ]),
+    ];
+
+    const csvContent = csvRows.map(row => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `parking-history-page-${pagination.page}-${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const renderPageNumbers = () => {
+    const pages: React.ReactNode[] = [];
+    const current = pagination.page;
+    const total = pagination.totalPages;
+
+    pages.push(
+      <PaginationItem key={1}>
+        <PaginationLink
+          isActive={current === 1}
+          onClick={() => setPagination(prev => ({ ...prev, page: 1 }))}
+        >
+          1
+        </PaginationLink>
+      </PaginationItem>
+    );
+
+    if (current > 3) {
+      pages.push(<PaginationItem key="left-ellipsis"><PaginationEllipsis /></PaginationItem>);
+    }
+
+    for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+      pages.push(
+        <PaginationItem key={i}>
+          <PaginationLink
+            isActive={current === i}
+            onClick={() => setPagination(prev => ({ ...prev, page: i }))}
+          >
+            {i}
+          </PaginationLink>
+        </PaginationItem>
+      );
+    }
+
+    if (current < total - 2) {
+      pages.push(<PaginationItem key="right-ellipsis"><PaginationEllipsis /></PaginationItem>);
+    }
+
+    if (total > 1) {
+      pages.push(
+        <PaginationItem key={total}>
+          <PaginationLink
+            isActive={current === total}
+            onClick={() => setPagination(prev => ({ ...prev, page: total }))}
+          >
+            {total}
+          </PaginationLink>
+        </PaginationItem>
+      );
+    }
+
+    return pages;
   };
 
   return (
@@ -119,7 +258,7 @@ const History = () => {
             <p className="text-gray-600">View all completed parking sessions</p>
           </div>
 
-          {/* Month Filter – placed above stats cards */}
+          {/* Month Filter */}
           <div className="mb-6 flex justify-end">
             <div className="flex items-center gap-3">
               <label className="text-sm font-medium text-gray-700">Month:</label>
@@ -128,7 +267,7 @@ const History = () => {
                 onChange={(e) => setMonthFilter(e.target.value)}
                 className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm"
               >
-                {monthOptions.map((opt) => (
+                {monthOptions.map(opt => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
@@ -137,23 +276,27 @@ const History = () => {
             </div>
           </div>
 
-          {/* Stats Cards */}
+          {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
               <p className="text-sm text-gray-600 mb-1">Total Sessions</p>
-              <p className="text-3xl font-bold text-gray-900">{stats.totalSessions}</p>
+              <p className="text-3xl font-bold text-gray-900">{pagination.total}</p>
             </div>
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
               <p className="text-sm text-gray-600 mb-1">Total Revenue</p>
-              <p className="text-3xl font-bold text-gray-900">₱{stats.totalRevenue.toFixed(2)}</p>
+              <p className="text-3xl font-bold text-gray-900">
+                ₱{fullStats.totalRevenue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
             </div>
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
               <p className="text-sm text-gray-600 mb-1">Average Fee</p>
-              <p className="text-3xl font-bold text-gray-900">₱{stats.averageFee.toFixed(2)}</p>
+              <p className="text-3xl font-bold text-gray-900">
+                ₱{fullStats.averageFee.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
             </div>
           </div>
 
-          {/* Filters */}
+          {/* Filters + Export */}
           <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-6">
             <div className="flex flex-col md:flex-row gap-4">
               <div className="flex-1 relative">
@@ -161,15 +304,15 @@ const History = () => {
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by plate number or slot..."
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Search plate number or slot..."
                   className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
                 />
               </div>
               <select
                 value={vehicleTypeFilter}
-                onChange={(e) => setVehicleTypeFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
+                onChange={e => setVehicleTypeFilter(e.target.value)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 min-w-[160px]"
               >
                 <option>All Types</option>
                 <option>Car</option>
@@ -179,91 +322,121 @@ const History = () => {
               </select>
               <button
                 onClick={handleExport}
-                className="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2"
+                disabled={history.length === 0}
+                className="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download size={18} />
-                Export
+                Export CSV
               </button>
             </div>
           </div>
 
-          {/* History Table */}
+          {/* Table / Loading / Error */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <div className="p-6 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">Session History</h2>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date & Time
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Vehicle
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Slot
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Duration
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Fee
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Payment
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {filteredHistory.map((entry) => (
-                    <tr key={entry.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {formatDateTime(entry.dateTime)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <span className="text-gray-600">{getVehicleIcon(entry.vehicleType)}</span>
-                          <div>
-                            <p className="text-sm font-medium text-gray-900">{entry.plateNumber}</p>
-                            <p className="text-xs text-gray-500">{entry.vehicleType}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {entry.slot}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {entry.duration}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        ₱{entry.fee.toFixed(2)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {entry.paymentMethod}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="px-3 py-1 text-xs font-medium bg-gray-900 text-white rounded-full">
-                          {entry.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
 
-                  {filteredHistory.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
-                        No history records found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            {loading ? (
+              <div className="p-12 text-center text-gray-500 animate-pulse">Loading parking history...</div>
+            ) : error ? (
+              <div className="p-12 text-center text-red-600 flex flex-col items-center gap-4">
+                <AlertCircle size={48} />
+                <p className="text-lg font-medium">{error}</p>
+                <button
+                  onClick={() => { setLoading(true); setError(null); }}
+                  className="px-6 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-700"
+                >
+                  Try Again
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-max">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vehicle</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Slot</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fee</th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {history.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-6 py-10 text-center text-gray-500">
+                            No parking sessions found for the selected filters
+                          </td>
+                        </tr>
+                      ) : (
+                        history.map((entry) => (
+                          <tr key={entry.session_id} className="hover:bg-gray-50">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {formatDateTime(entry.entry_time)}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <div className="flex items-center gap-3">
+                                <div className="text-gray-600">
+                                  {getVehicleIcon(entry.vehicle_type)}
+                                </div>
+                                <div>
+                                  <div className="font-medium text-gray-900">{entry.plate_number}</div>
+                                  <div className="text-xs text-gray-500">{entry.vehicle_type}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {entry.slot || '—'}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                              {formatDuration(entry.duration_minutes)}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                              ₱{Number(entry.total_fee || 0).toFixed(2)}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                              <span className={`px-3 py-1 text-xs font-medium rounded-full ${
+                                entry.status?.toLowerCase() === 'completed' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                              }`}>
+                                {entry.status || 'Completed'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination */}
+                {pagination.totalPages > 1 && (
+                  <div className="py-6 flex justify-center border-t border-gray-200">
+                    <Pagination>
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            onClick={() => setPagination(prev => ({ ...prev, page: Math.max(prev.page - 1, 1) }))}
+                            className={pagination.page === 1 ? "pointer-events-none opacity-50" : ""}
+                          />
+                        </PaginationItem>
+
+                        {renderPageNumbers()}
+
+                        <PaginationItem>
+                          <PaginationNext
+                            onClick={() => setPagination(prev => ({ ...prev, page: Math.min(prev.page + 1, prev.totalPages) }))}
+                            className={pagination.page === pagination.totalPages ? "pointer-events-none opacity-50" : ""}
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </PageWrapper>
