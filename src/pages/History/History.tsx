@@ -2,6 +2,14 @@ import { useState, useEffect, useMemo } from 'react';
 import Layout from '../../components/Layout';
 import { Search, Download, Car, Motorbike, AlertCircle, Loader2 } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 // Shadcn pagination
 import {
@@ -28,6 +36,7 @@ interface ParkingHistoryEntry {
 }
 
 const History = () => {
+  const [currentTime, setCurrentTime] = useState(new Date());
   const [history, setHistory] = useState<ParkingHistoryEntry[]>([]);
   const [pagination, setPagination] = useState({
     total: 0,
@@ -60,6 +69,22 @@ const History = () => {
     }
     return options;
   }, []);
+
+  const calculateDuration = (entryTime: string) => {
+    const start = new Date(entryTime);
+    if (isNaN(start.getTime())) return '—';
+
+    const diffMs = currentTime.getTime() - start.getTime();
+    if (diffMs < 0) return '—';
+
+    const minutes = Math.floor(diffMs / 60000);
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+
+    if (hours > 0) return `${hours}h ${remainingMinutes}m`;
+    if (minutes > 0) return `${minutes}m`;
+    return 'Just now';
+  };
 
   // Fetch data
   useEffect(() => {
@@ -140,7 +165,8 @@ const History = () => {
     if (minutes == null || minutes <= 0) return '—';
     const hrs = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+    if (hrs > 0) return `${hrs}h ${mins}m`;
+    return `${mins}m`;
   };
 
   const getVehicleIcon = (type?: string) => {
@@ -232,7 +258,28 @@ const History = () => {
 
   return (
     <Layout>
+      <Breadcrumb className="mb-4">
+          <BreadcrumbList className="text-sm">
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/dashboard"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Dashboard
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-medium text-blue-600">
+                Parking History
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       <PageWrapper>
+        
         <div className="w-full pb-10">
           {/* Header */}
           <div className="mb-8">
@@ -375,7 +422,9 @@ const History = () => {
                               {entry.slot || '—'}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                              {formatDuration(entry.duration_minutes)}
+                              {entry.status?.toLowerCase() === 'completed' || entry.exit_time
+                                ? formatDuration(entry.duration_minutes)
+                                : calculateDuration(entry.entry_time)}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                               ₱{Number(entry.total_fee || 0).toFixed(2)}

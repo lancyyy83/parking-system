@@ -7,6 +7,14 @@ import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
 import { Button } from "@/components/ui/button"
 import PageWrapper from '../../components/PageWrapper';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 // Defined locally to prevent Vite import errors
 type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
@@ -281,6 +289,26 @@ const CheckIn = () => {
 
   return (
     <Layout>
+      <Breadcrumb className="mb-4">
+        <BreadcrumbList className="text-sm">
+          <BreadcrumbItem>
+            <BreadcrumbLink 
+              href="/dashboard"
+              className="text-blue-500/80 hover:text-blue-600 transition-colors"
+            >
+              Dashboard
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+
+          <BreadcrumbSeparator className="text-blue-600" />
+
+          <BreadcrumbItem>
+            <BreadcrumbPage className="font-medium text-blue-600">
+              Check-In
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
       <PageWrapper>
       <div className="max-w-4xl mx-auto">
         <div className="mb-8">

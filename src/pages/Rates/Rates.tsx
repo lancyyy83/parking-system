@@ -5,6 +5,14 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button"
 import axios from "axios";
 import Modal from "@/components/Modal";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 const iconMap: any = {
   Motorcycle: Bike,
@@ -84,6 +92,26 @@ const Rates = () => {
 
   return (
     <Layout>
+        <Breadcrumb className="mb-4">
+          <BreadcrumbList className="text-sm">
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/dashboard"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Dashboard
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-medium text-blue-600">
+                Parking Rates
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       <PageWrapper>
         <div className="w-full-6xl mx-auto">
 

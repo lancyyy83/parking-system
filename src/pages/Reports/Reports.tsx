@@ -16,6 +16,17 @@ import {
 } from 'chart.js';
 import { Line, Pie } from 'react-chartjs-2';
 
+//breadcrumbs
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
+import PageWrapper from '@/components/PageWrapper';
+
 // Register Chart.js components
 ChartJS.register(
   CategoryScale, 
@@ -261,7 +272,27 @@ const paymentPieOptions = {
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto">
+      <div className="w-full mx-auto">
+        <Breadcrumb className="mb-4">
+          <BreadcrumbList className="text-sm">
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/dashboard"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Dashboard
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-medium text-blue-600">
+                Reports
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
         {/* Header */}
         <div
           className={`mb-8 transition-all duration-700 ${

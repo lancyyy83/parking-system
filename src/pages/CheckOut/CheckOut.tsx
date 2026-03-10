@@ -14,6 +14,14 @@ import Modal from '../../components/Modal';
 import PageWrapper from '../../components/PageWrapper';
 import { motion, type Variants } from "framer-motion";
 import { useParking } from '../../context/ParkingContext';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 // 1. Define the Interface to fix "Unexpected any" errors
 interface ParkedVehicleData {
@@ -99,7 +107,7 @@ const CheckOut = () => {
     const hourly = parseFloat(vehicle.hourlyRate);
 
     // Logic: 1st hour is base rate, additional hours are hourly rate
-    return totalHours <= 1 ? base : base + ((totalHours - 1) * hourly);
+    return totalHours <= 4 ? base : base + ((totalHours - 4) * hourly); 
   };
 
   const calculateDuration = (entryTime: string) => {
@@ -161,6 +169,26 @@ const CheckOut = () => {
 
   return (
     <Layout>
+      <Breadcrumb className="mb-4">
+          <BreadcrumbList className="text-sm">
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/dashboard"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Dashboard
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-medium text-blue-600">
+                Check-Out
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       <PageWrapper>
         <div className="w-full pb-8">
           

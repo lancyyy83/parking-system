@@ -5,6 +5,14 @@ import { useParking, type VehicleType } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
 import Modal from '../../components/Modal';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 const containerVariants = {
   hidden: {},
@@ -257,8 +265,28 @@ const ParkingMap = () => {
 
   return (
     <Layout>
+      <Breadcrumb className="mb-4">
+          <BreadcrumbList className="text-sm">
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/dashboard"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Dashboard
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-medium text-blue-600">
+                Parking Map
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       <PageWrapper>
-        <div className="max-w-7xl mx-auto">
+        <div className="w-full-7xl mx-auto">
           {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Parking Map</h1>

@@ -15,6 +15,14 @@ import {
   FileText,
   AlertCircle
 } from 'lucide-react';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 const AuditTrails = () => {
   const navigate = useNavigate();
@@ -142,29 +150,40 @@ const AuditTrails = () => {
 
   return (
     <Layout>
-      <PageWrapper>
-      <div className="min-h-screen bg-gray-50">
-        {/* Breadcrumb with navigation */}
-        <div className="mb-6">
-          <nav className="flex items-center text-sm text-gray-500">
-            <button 
-              onClick={() => navigate('/dashboard')}
-              className="hover:text-black transition-colors"
+      {/* Breadcrumb with navigation */}
+      <Breadcrumb className="mb-4">
+        <BreadcrumbList className="text-sm">
+          <BreadcrumbItem>
+            <BreadcrumbLink 
+              href="/dashboard"
+              className="text-blue-500/80 hover:text-blue-600 transition-colors"
             >
-              Home
-            </button>
-            <span className="mx-2">{'>'}</span>
-            <button 
-              onClick={() => navigate('/settings')}
-              className="hover:text-black transition-colors"
+              Dashboard
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+
+          <BreadcrumbSeparator className="text-blue-600" />
+
+          <BreadcrumbItem>
+            <BreadcrumbLink 
+              href="/settings"
+              className="text-blue-500/80 hover:text-blue-600 transition-colors"
             >
               Settings
-            </button>
-            <span className="mx-2">{'>'}</span>
-            <span className="text-gray-800 font-medium">Audit Trails</span>
-          </nav>
-        </div>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
 
+          <BreadcrumbSeparator className="text-blue-600" />
+
+          <BreadcrumbItem>
+            <BreadcrumbPage className="font-medium text-blue-600">
+              Audit Trails
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+      <PageWrapper>
+      <div className="min-h-screen bg-gray-50">
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <div className="flex items-center space-x-3">

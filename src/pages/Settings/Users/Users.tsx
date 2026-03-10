@@ -3,6 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
 import { Users, Plus, Search, Filter, MoreVertical, Edit2, Trash2, UserCheck, UserX, Shield, Mail, Phone, Calendar } from 'lucide-react';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 const UsersPage = () => {
   const navigate = useNavigate();
@@ -80,29 +88,39 @@ const UsersPage = () => {
 
   return (
     <Layout>
+      <Breadcrumb className="mb-4">
+          <BreadcrumbList className="text-sm">
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/dashboard"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Dashboard
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/settings"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Settings
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-medium text-blue-600">
+                Users
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       <PageWrapper>
       <div className="min-h-screen bg-gray-50">
-        {/* Breadcrumb with navigation */}
-        <div className="mb-6">
-          <nav className="flex items-center text-sm text-gray-500">
-            <button 
-              onClick={() => navigate('/dashboard')}
-              className="hover:text-black transition-colors"
-            >
-              Home
-            </button>
-            <span className="mx-2">{'>'}</span>
-            <button 
-              onClick={() => navigate('/settings')}
-              className="hover:text-black transition-colors"
-            >
-              Settings
-            </button>
-            <span className="mx-2">{'>'}</span>
-            <span className="text-gray-800 font-medium">Users</span>
-          </nav>
-        </div>
-
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <div className="flex items-center space-x-3">

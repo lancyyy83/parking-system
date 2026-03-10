@@ -3,29 +3,43 @@ import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout'
 import PageWrapper from '@/components/PageWrapper';
 import { History, Users, Settings as SettingsIcon, ArrowRight} from 'lucide-react';
+//breadcrumbs
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
 const Settings = () => {
   const navigate = useNavigate();
 
   return (
     <Layout>
+        <Breadcrumb className="mb-4">
+          <BreadcrumbList className="text-sm">
+            <BreadcrumbItem>
+              <BreadcrumbLink 
+                href="/dashboard"
+                className="text-blue-500/80 hover:text-blue-600 transition-colors"
+              >
+                Dashboard
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+
+            <BreadcrumbSeparator className="text-blue-600" />
+
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-medium text-blue-600">
+                Settings
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       <PageWrapper>
       <div className="min-h-screen bg-gray-50">
-        {/* Breadcrumb with navigation */}
-        <div className="mb-6">
-          <nav className="flex items-center text-sm text-gray-500">
-            <button 
-              onClick={() => navigate('/dashboard')}
-              className="hover:text-black transition-colors"
-            >
-              Home
-            </button>
-            <span className="mx-2">{'>'}</span>
-            <span className="text-gray-800 font-medium">Settings</span>
-          </nav>
-        </div>
-
-        
         {/* Settings Grid - Two Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
