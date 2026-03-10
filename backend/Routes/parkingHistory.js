@@ -4,22 +4,22 @@ import pool from '../db.js';
 
 const router = express.Router();
 
-
 router.get('/', async (req, res) => {
   try {
     let {
       page = '1',
+      limit = '10',
       plate,
       vehicle_type,
-      start_date,
-      end_date,
+      monthFilter,          // ← new: read this directly
       sort_by = 'entry_time',
       sort_order = 'desc',
     } = req.query;
-
-    // Hardcode limit to 10
-    const limitNum = 10;
+     
+    console.log('Received query params:', req.query);
+console.log('monthFilter received:', monthFilter);
     const pageNum = Math.max(1, parseInt(page, 10));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
     const offset = (pageNum - 1) * limitNum;
 
     // Whitelist for safe sorting
@@ -36,46 +36,63 @@ router.get('/', async (req, res) => {
     const sortColumn = allowedSortColumns.includes(sort_by) ? sort_by : 'entry_time';
     const sortDirection = sort_order.toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
-    // Build base query
-    let baseQuery = 'SELECT * FROM vw_parking_history WHERE 1=1';
+    // Build WHERE clause
+    let baseWhere = 'WHERE 1=1';
     const params = [];
     let paramIndex = 1;
 
+    // Plate filter
     if (plate && String(plate).trim()) {
       params.push(`%${String(plate).trim()}%`);
-      baseQuery += ` AND plate_number ILIKE $${paramIndex++}`;
+      baseWhere += ` AND plate_number ILIKE $${paramIndex++}`;
     }
 
+    // Vehicle type filter
     if (vehicle_type && vehicle_type !== 'All Types' && String(vehicle_type).trim()) {
       params.push(String(vehicle_type).trim());
-      baseQuery += ` AND vehicle_type = $${paramIndex++}`;
+      baseWhere += ` AND vehicle_type = $${paramIndex++}`;
     }
 
-    if (start_date && String(start_date).trim()) {
-      params.push(String(start_date).trim());
-      baseQuery += ` AND entry_time >= $${paramIndex++}::timestamp`;
+    // Month filter (e.g. "2026-03")
+    if (monthFilter && monthFilter !== 'All Time' && /^\d{4}-\d{2}$/.test(monthFilter)) {
+      const [year, month] = monthFilter.split('-').map(Number);
+      baseWhere += ` AND EXTRACT(YEAR FROM entry_time) = $${paramIndex++}`;
+      params.push(year);
+      baseWhere += ` AND EXTRACT(MONTH FROM entry_time) = $${paramIndex++}`;
+      params.push(month);
     }
 
-    if (end_date && String(end_date).trim()) {
-      params.push(String(end_date).trim());
-      baseQuery += ` AND entry_time <= $${paramIndex++}::timestamp`;
-    }
-
+    // ────────────────────────────────────────────────
     // Count total matching rows
-    const countQuery = baseQuery.replace('SELECT *', 'SELECT COUNT(*)');
+    // ────────────────────────────────────────────────
+    const countQuery = `SELECT COUNT(*) FROM vw_parking_history ${baseWhere}`;
     const countResult = await pool.query(countQuery, params);
     const total = parseInt(countResult.rows[0].count, 10);
 
-    // Main query with sorting + pagination (limit hardcoded to 10)
-    const finalQuery = `
-      ${baseQuery}
+    // ────────────────────────────────────────────────
+    // Paginated data
+    // ────────────────────────────────────────────────
+    const dataQuery = `
+      SELECT *
+      FROM vw_parking_history
+      ${baseWhere}
       ORDER BY ${sortColumn} ${sortDirection}
-      LIMIT 10 OFFSET $${paramIndex}
+      LIMIT $${paramIndex++} OFFSET $${paramIndex++}
     `;
+    const dataParams = [...params, limitNum, offset];
+    const result = await pool.query(dataQuery, dataParams);
 
-    params.push(offset);
-
-    const result = await pool.query(finalQuery, params);
+    // ────────────────────────────────────────────────
+    // Full aggregates (revenue + average across ALL filtered rows)
+    // ────────────────────────────────────────────────
+    const statsQuery = `
+      SELECT 
+        COALESCE(SUM(total_fee), 0) AS total_revenue,
+        CASE WHEN COUNT(*) > 0 THEN COALESCE(SUM(total_fee), 0)::numeric / COUNT(*) ELSE 0 END AS average_fee
+      FROM vw_parking_history
+      ${baseWhere}
+    `;
+    const statsResult = await pool.query(statsQuery, params);
 
     res.status(200).json({
       success: true,
@@ -83,10 +100,14 @@ router.get('/', async (req, res) => {
       pagination: {
         total,
         page: pageNum,
-        limit: limitNum,          // always 10
+        limit: limitNum,
         totalPages: Math.ceil(total / limitNum),
         hasNext: pageNum * limitNum < total,
         hasPrev: pageNum > 1,
+      },
+      stats: {
+        totalRevenue: parseFloat(statsResult.rows[0].total_revenue),
+        averageFee: parseFloat(statsResult.rows[0].average_fee),
       },
     });
   } catch (err) {

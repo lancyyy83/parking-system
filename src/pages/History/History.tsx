@@ -35,6 +35,10 @@ const History = () => {
     limit: 10,
     totalPages: 1,
   });
+  const [fullStats, setFullStats] = useState({
+    totalRevenue: 0,
+    averageFee: 0,
+  });
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,21 +47,27 @@ const History = () => {
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
   const [monthFilter, setMonthFilter] = useState('All Time');
 
-  // Month options
+  // Month options (most recent first)
   const monthOptions = useMemo(() => {
-    const options = [{ label: 'All Time', value: 'All Time' }];
-    const today = new Date();
+  const options = [{ label: 'All Time', value: 'All Time' }];
+  const today = new Date();
 
-    for (let i = 0; i < 12; i++) {
-      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const label = d.toLocaleString('default', { month: 'long', year: 'numeric' });
-      const value = d.toISOString().slice(0, 7);
-      options.push({ label, value });
-    }
-    return options;
-  }, []);
+  // Generate last 12 months, newest first
+  for (let i = 0; i < 12; i++) {
+    const monthDate = new Date(today);
+    monthDate.setMonth(today.getMonth() - i); // subtract months correctly
+    monthDate.setDate(1); // first day for clean label
 
-  // Fetch data from backend with pagination & filters
+    const label = monthDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+    const value = monthDate.toISOString().slice(0, 7); // YYYY-MM
+
+    options.push({ label, value });
+  }
+
+  return options;
+}, []);
+
+  // Fetch data
   useEffect(() => {
     const fetchHistory = async () => {
       setLoading(true);
@@ -77,32 +87,42 @@ const History = () => {
           params.set('vehicle_type', vehicleTypeFilter);
         }
 
+        // Send monthFilter directly (YYYY-MM)
         if (monthFilter !== 'All Time') {
-          const [year, month] = monthFilter.split('-');
-          params.set('start_date', `${year}-${month}-01`);
-          params.set('end_date', `${year}-${month}-31`);
+          params.set('monthFilter', monthFilter);
         }
 
         const url = `http://localhost:5000/api/parking-history?${params.toString()}`;
+        console.log('Fetching URL:', url); // debug
+
         const response = await fetch(url, {
           headers: { 'Accept': 'application/json' },
         });
 
         if (!response.ok) {
-          throw new Error(`Server responded with ${response.status}`);
+          const errText = await response.text();
+          throw new Error(`Server error ${response.status}: ${errText}`);
         }
 
         const json = await response.json();
+        console.log('Backend response:', json); // debug
 
         setHistory(json.data || []);
-        setPagination({
-          total: json.total || 0,
-          page: json.page || 1,
-          limit: json.limit || pagination.limit,
-          totalPages: json.totalPages || 1,
+
+        setPagination(prev => ({
+          ...prev,
+          total: json.pagination?.total || 0,
+          page: json.pagination?.page || 1,
+          limit: json.pagination?.limit || prev.limit,
+          totalPages: json.pagination?.totalPages || 1,
+        }));
+
+        setFullStats({
+          totalRevenue: json.stats?.totalRevenue || 0,
+          averageFee: json.stats?.averageFee || 0,
         });
       } catch (err: any) {
-        console.error('Failed to load parking history:', err);
+        console.error('Fetch failed:', err);
         setError(err.message || 'Failed to load parking history');
       } finally {
         setLoading(false);
@@ -112,20 +132,10 @@ const History = () => {
     fetchHistory();
   }, [pagination.page, searchQuery, vehicleTypeFilter, monthFilter]);
 
-  // Reset to page 1 when filters change
+  // Reset page when filters change
   useEffect(() => {
     setPagination(prev => ({ ...prev, page: 1 }));
   }, [searchQuery, vehicleTypeFilter, monthFilter]);
-
-  // Stats computed from current page only (revenue & average)
-  const pageStats = useMemo(() => {
-    const sum = history.reduce((acc, entry) => acc + Number(entry.total_fee || 0), 0);
-    const count = history.length;
-    return {
-      pageRevenue: sum,
-      pageAverage: count > 0 ? sum / count : 0,
-    };
-  }, [history]);
 
   const formatDateTime = (isoString?: string) => {
     if (!isoString) return '—';
@@ -266,22 +276,22 @@ const History = () => {
             </div>
           </div>
 
-          {/* Stats - Fixed version */}
+          {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
               <p className="text-sm text-gray-600 mb-1">Total Sessions</p>
               <p className="text-3xl font-bold text-gray-900">{pagination.total}</p>
             </div>
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1">Revenue (this page)</p>
+              <p className="text-sm text-gray-600 mb-1">Total Revenue</p>
               <p className="text-3xl font-bold text-gray-900">
-                ₱{pageStats.pageRevenue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                ₱{fullStats.totalRevenue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             </div>
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1">Avg Fee (this page)</p>
+              <p className="text-sm text-gray-600 mb-1">Average Fee</p>
               <p className="text-3xl font-bold text-gray-900">
-                ₱{pageStats.pageAverage.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                ₱{fullStats.averageFee.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             </div>
           </div>
@@ -328,14 +338,14 @@ const History = () => {
             </div>
 
             {loading ? (
-              <div className="p-12 text-center text-gray-500">Loading parking history...</div>
+              <div className="p-12 text-center text-gray-500 animate-pulse">Loading parking history...</div>
             ) : error ? (
-              <div className="p-12 text-center text-red-600 flex flex-col items-center gap-3">
-                <AlertCircle size={32} />
-                <div>{error}</div>
+              <div className="p-12 text-center text-red-600 flex flex-col items-center gap-4">
+                <AlertCircle size={48} />
+                <p className="text-lg font-medium">{error}</p>
                 <button
                   onClick={() => { setLoading(true); setError(null); }}
-                  className="mt-2 px-4 py-2 bg-gray-800 text-white rounded hover:bg-gray-700"
+                  className="px-6 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-700"
                 >
                   Try Again
                 </button>
@@ -358,7 +368,7 @@ const History = () => {
                       {history.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-6 py-10 text-center text-gray-500">
-                            No parking sessions found
+                            No parking sessions found for the selected filters
                           </td>
                         </tr>
                       ) : (
