@@ -1,33 +1,31 @@
 import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Car, Motorbike, Clock, CreditCard, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Search, Car, Motorbike, Clock, CreditCard, ArrowRight, CheckCircle2, ReceiptText } from 'lucide-react';
 import Modal from '../../components/Modal';
 import PageWrapper from '../../components/PageWrapper';
 import { motion, type Variants } from "framer-motion";
+import { useParking } from '../../context/ParkingContext';
 
 const containerVariants: Variants = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.15
+      staggerChildren: 0.1
     }
   }
 };
 
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 25 },
+  hidden: { opacity: 0, y: 15 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: {
-      type: "spring",
-      stiffness: 120,
-      damping: 14
-    }
+    transition: { type: "spring", stiffness: 120, damping: 14 }
   }
 };
 
 const CheckOut = () => {
+  const { refreshParkingData } = useParking();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -39,16 +37,17 @@ const CheckOut = () => {
   const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('Cash');
 
-  // 1. Fetch vehicles from Backend on mount
+  // 1. Fetch vehicles with associated Rates from Backend
   const fetchParkedVehicles = async () => {
     try {
       const response = await fetch('http://localhost:5000/api/checkout/parked-vehicles');
       const data = await response.json();
       setParkedVehicles(data);
       
-      // Auto-select first vehicle if none selected
-      if (data.length > 0 && !selectedVehicle) {
-        setSelectedVehicle(data[0]);
+      // Keep selection if it still exists in the list, otherwise clear it
+      if (selectedVehicle) {
+        const stillExists = data.find((v: any) => v.sessionId === selectedVehicle.sessionId);
+        if (!stillExists) setSelectedVehicle(null);
       }
     } catch (error) {
       console.error("Error fetching vehicles:", error);
@@ -61,13 +60,27 @@ const CheckOut = () => {
     fetchParkedVehicles();
   }, []);
 
-  // 2. Real-time clock for duration calculations
+  // 2. Real-time clock for UI updates
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1000);
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
+
+  // 3. Logic: Calculate Fee using Rates from DB
+  const calculateLiveFee = (vehicle: any) => {
+    if (!vehicle) return 0;
+    const start = new Date(vehicle.entryTime).getTime();
+    const now = currentTime.getTime();
+    
+    // Total hours (rounded up, e.g., 1hr 5mins = 2hrs)
+    const diffInHours = Math.ceil((now - start) / (1000 * 60 * 60));
+    
+    const base = parseFloat(vehicle.baseRate);
+    const hourly = parseFloat(vehicle.hourlyRate);
+
+    if (diffInHours <= 1) return base;
+    return base + ((diffInHours - 1) * hourly);
+  };
 
   const calculateDuration = (entryTime: string) => {
     const start = new Date(entryTime);
@@ -77,22 +90,10 @@ const CheckOut = () => {
     const remainingMinutes = minutes % 60;
 
     if (hours > 0) return `${hours}h ${remainingMinutes}m`;
-    if (minutes > 0) return `${minutes}m`;
-    return 'Just now';
+    return `${minutes}m`;
   };
 
-  const filteredVehicles = parkedVehicles.filter(
-    (v) =>
-      v.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      v.slot.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const handleCheckOut = () => {
-    if (!selectedVehicle) return;
-    setShowConfirmModal(true);
-  };
-
-  // 3. Finalize Checkout via API
+  // 4. API: Process the checkout
   const confirmCheckOut = async () => {
     if (!selectedVehicle) return;
 
@@ -101,33 +102,43 @@ const CheckOut = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          vehicleId: selectedVehicle.id,
-          spaceId: selectedVehicle.spaceId
+          vehicleId: selectedVehicle.vehicleId,
+          spaceId: selectedVehicle.spaceId,
+          sessionId: selectedVehicle.sessionId,
+          paymentMethod: paymentMethod,
+          cashierId: 1 // Link to your Auth state later
         }),
       });
+
+      const result = await response.json();
 
       if (response.ok) {
         setShowReceiptModal(false);
         setShowSuccessModal(true);
-        
-        // Reset selection so the screen clears for the next car
         setSelectedVehicle(null);
         
-        // Refresh the list so the departed car disappears
+        // Refresh local list and global dashboard
         fetchParkedVehicles();
+        refreshParkingData(); 
       } else {
-        alert("Failed to process checkout on server.");
+        alert(result.error || "Server error during checkout.");
       }
     } catch (error) {
       console.error("Checkout error:", error);
-      alert("Network error occurred.");
+      alert("Network error. Please check your connection.");
     }
   };
 
+  const filteredVehicles = parkedVehicles.filter(
+    (v) =>
+      v.plateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.slot.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const formatDateTime = (dateString: string) => {
-    const date = new Date(dateString);
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${months[date.getMonth()]} ${date.getDate()}, ${date.getHours() % 12 || 12}:${date.getMinutes().toString().padStart(2, '0')} ${date.getHours() >= 12 ? 'PM' : 'AM'}`;
+    return new Date(dateString).toLocaleString('en-US', {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
   };
 
   const getVehicleIcon = (type: string) => {
@@ -137,76 +148,72 @@ const CheckOut = () => {
   return (
     <Layout>
       <PageWrapper>
-        {/* FIX: Removed max-w-[1400px], mx-auto, and horizontal padding to let it stretch! */}
         <div className="w-full pb-8">
           
-          {/* Dashboard Style Header */}
+          {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 mb-2">Vehicle Check-Out</h1>
-              <p className="text-gray-600">Process vehicle exit and payment</p>
+              <p className="text-gray-600">Review parking duration and process payment</p>
             </div>
             <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-lg border border-gray-200 shadow-sm">
-              <Clock className="text-blue-500" size={18} />
-              <span className="font-medium text-gray-700">{currentTime.toLocaleTimeString()}</span>
+              <Clock className="text-blue-600" size={18} />
+              <span className="font-mono font-bold text-gray-800">{currentTime.toLocaleTimeString()}</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
             
-            {/* Left Column: Search & List (7 Units Wide) */}
-            <div className="xl:col-span-7 space-y-6">
-              <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 overflow-hidden">
-                <h2 className="text-xl font-bold text-gray-900 mb-6">Find Vehicle</h2>
-                <div className="mb-6">
+            {/* Left Column: List of Parked Vehicles */}
+            <div className="xl:col-span-7">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div className="p-6 border-b border-gray-100">
                   <div className="relative">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search plate number, model, or slot code..."
-                      className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+                      placeholder="Search plate number or slot..."
+                      className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="divide-y divide-gray-100">
+                <div className="max-h-[600px] overflow-y-auto p-4">
                   {loading ? (
-                    <div className="py-12 text-center text-gray-400">Loading sessions...</div>
+                    <div className="py-12 text-center text-gray-400">Loading parked vehicles...</div>
                   ) : filteredVehicles.length === 0 ? (
                     <div className="py-12 text-center text-gray-400">No active vehicles found</div>
                   ) : (
-                    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
+                    <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-3">
                       {filteredVehicles.map((vehicle) => (
                         <motion.div
-                          key={vehicle.id}
+                          key={vehicle.sessionId}
                           variants={itemVariants}
                           onClick={() => setSelectedVehicle(vehicle)}
-                          className={`flex items-center gap-4 p-4 border rounded-lg cursor-pointer transition-colors ${
-                            selectedVehicle?.id === vehicle.id ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:bg-gray-50'
+                          className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-all ${
+                            selectedVehicle?.sessionId === vehicle.sessionId 
+                            ? 'border-blue-600 bg-blue-50/50 ring-1 ring-blue-600 shadow-sm' 
+                            : 'border-gray-100 hover:border-gray-300 hover:bg-gray-50'
                           }`}
                         >
-                          <div className="text-gray-600">
-                            {getVehicleIcon(vehicle.brand)}
+                          <div className={`p-3 rounded-lg ${selectedVehicle?.sessionId === vehicle.sessionId ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                            {getVehicleIcon(vehicle.vehicleType)}
                           </div>
                           <div className="flex-1">
-                            <div className="flex items-center">
+                            <div className="flex justify-between items-start">
                               <div>
-                                <p className="font-semibold text-gray-900">{vehicle.plateNumber}</p>
-                                <p className="text-sm text-gray-600">
-                                  {vehicle.brand} {vehicle.model} {vehicle.color ? `• ${vehicle.color}` : ''}
-                                </p>
+                                <h3 className="font-bold text-gray-900 text-lg uppercase">{vehicle.plateNumber}</h3>
+                                <p className="text-sm text-gray-500 font-medium uppercase tracking-tight">{vehicle.vehicleType} • {vehicle.brand} {vehicle.model}</p>
                               </div>
-                              
-                              <div className="ml-auto flex items-center gap-12 pr-4">
-                                <div className="min-w-20">
-                                  <p className="text-xs text-gray-500">Slot</p>
-                                  <p className="font-medium text-gray-900 text-sm">Slot {vehicle.slot}</p>
-                                </div>
-                                <div className="flex items-center gap-2 min-w-25">
-                                  <Clock size={16} className="text-gray-400" />
-                                  <span className="text-sm text-gray-600">{calculateDuration(vehicle.entryTime)}</span>
+                              <div className="text-right">
+                                <span className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded uppercase tracking-wider">
+                                  Slot {vehicle.slot}
+                                </span>
+                                <div className="flex items-center gap-1 mt-2 text-gray-500">
+                                  <Clock size={14} />
+                                  <span className="text-sm font-semibold">{calculateDuration(vehicle.entryTime)}</span>
                                 </div>
                               </div>
                             </div>
@@ -219,62 +226,71 @@ const CheckOut = () => {
               </div>
             </div>
 
-            {/* Right Column: Details (5 Units Wide) - Sticky */}
+            {/* Right Column: Details & Payment */}
             <div className="xl:col-span-5 space-y-6 sticky top-8">
               {selectedVehicle ? (
-                <>
-                  <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                    <h2 className="text-xl font-bold text-gray-900 mb-6">Parking Details</h2>
+                <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
+                  {/* Summary Card */}
+                  <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-6">
+                    <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+                      <ReceiptText className="text-blue-600" /> Session Summary
+                    </h2>
                     <div className="space-y-4">
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm text-gray-600">Plate Number:</span>
-                        <span className="font-medium text-gray-900">{selectedVehicle.plateNumber}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm text-gray-600">Entry Time:</span>
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Entry Timestamp</span>
                         <span className="font-medium text-gray-900">{formatDateTime(selectedVehicle.entryTime)}</span>
                       </div>
-                      <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-                        <span className="text-sm text-gray-600 flex items-center gap-2">
-                          <Clock size={16} className="text-gray-400" /> Duration:
-                        </span>
-                        <span className="font-medium text-gray-900">{calculateDuration(selectedVehicle.entryTime)}</span>
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Current Duration</span>
+                        <span className="font-bold text-blue-600">{calculateDuration(selectedVehicle.entryTime)}</span>
+                      </div>
+                      <div className="pt-4 border-t border-dashed border-gray-200">
+                         <div className="bg-gray-900 rounded-xl p-6 text-white text-center shadow-lg">
+                            <p className="text-gray-400 text-xs uppercase font-bold tracking-[0.2em] mb-1">Estimated Total</p>
+                            <h3 className="text-4xl font-black">
+                              ₱{calculateLiveFee(selectedVehicle).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </h3>
+                         </div>
                       </div>
                     </div>
                   </div>
 
+                  {/* Payment Card */}
                   <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-                    <h2 className="text-xl font-bold text-gray-900 mb-6">Payment</h2>
-                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-100 mb-6 flex justify-between items-center">
-                      <span className="text-gray-600 font-medium">Total Amount</span>
-                      <span className="text-2xl font-bold text-gray-900">₱{(selectedVehicle.fee || 50).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                    </div>
                     <div className="mb-6">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Payment Method</label>
-                      <select
-                        value={paymentMethod}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
-                      >
-                        <option value="Cash">Cash</option>
-                        <option value="Gcash">Gcash</option>
-                        <option value="PayMaya">PayMaya</option>
-                      </select>
+                      <label className="block text-xs font-black text-gray-500 uppercase tracking-widest mb-3">Select Payment Method</label>
+                      <div className="grid grid-cols-3 gap-3">
+                        {['Cash', 'Gcash', 'PayMaya'].map((method) => (
+                          <button
+                            key={method}
+                            onClick={() => setPaymentMethod(method)}
+                            className={`py-3 rounded-lg border-2 font-bold transition-all text-sm ${
+                              paymentMethod === method 
+                              ? 'border-blue-600 bg-blue-50 text-blue-600' 
+                              : 'border-gray-100 text-gray-400 hover:border-gray-200'
+                            }`}
+                          >
+                            {method}
+                          </button>
+                        ))}
+                      </div>
                     </div>
+
                     <button
-                      onClick={handleCheckOut}
-                      className="w-full py-4 bg-gray-900 text-white rounded-xl font-bold text-lg hover:bg-gray-800 transition-colors flex items-center justify-center gap-3"
+                      onClick={() => setShowConfirmModal(true)}
+                      className="w-full py-4 bg-blue-600 text-white rounded-xl font-black text-lg hover:bg-blue-700 hover:translate-y-[-2px] active:translate-y-[0] transition-all flex items-center justify-center gap-3 shadow-xl shadow-blue-100"
                     >
                       <CreditCard size={20} /> Process Check Out <ArrowRight size={20} />
                     </button>
                   </div>
-                </>
+                </motion.div>
               ) : (
-                <div className="h-[400px] border-2 border-dashed border-gray-200 rounded-xl flex flex-col items-center justify-center p-8 text-center bg-gray-50">
-                  <div className="bg-white p-4 rounded-full shadow-sm border border-gray-100 mb-4">
-                    <Car className="text-gray-400" size={32} />
+                <div className="h-[400px] border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-gray-50/50">
+                  <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-gray-100 mb-6">
+                    <Car className="text-gray-300" size={40} />
                   </div>
-                  <p className="text-gray-500 font-medium">Select a vehicle from the list to view session details</p>
+                  <h3 className="font-bold text-gray-900 mb-2">No Vehicle Selected</h3>
+                  <p className="text-gray-500 text-sm max-w-[240px]">Select a vehicle from the list to process exit and payment.</p>
                 </div>
               )}
             </div>
@@ -283,48 +299,58 @@ const CheckOut = () => {
 
         {/* Modal: Confirm */}
         <Modal isOpen={showConfirmModal} onClose={() => setShowConfirmModal(false)}>
-          <div className="text-center">
-            <h2 className="text-xl font-bold mb-4">Confirm Payment</h2>
-            <p className="mb-6">Process checkout for <b>{selectedVehicle?.plateNumber}</b>?</p>
-            <div className="flex gap-3 justify-center">
-              <button onClick={() => setShowConfirmModal(false)} className="px-5 py-2 border rounded-lg text-gray-700 hover:bg-gray-50">Cancel</button>
-              <button onClick={() => { setShowConfirmModal(false); setShowReceiptModal(true); }} className="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800">Proceed</button>
+          <div className="text-center p-2">
+            <h2 className="text-2xl font-black text-gray-900 mb-4">Finalize Checkout?</h2>
+            <p className="text-gray-500 mb-8 leading-relaxed">
+              You are about to process payment for <span className="font-bold text-gray-900">{selectedVehicle?.plateNumber}</span> via <span className="font-bold text-blue-600">{paymentMethod}</span>.
+            </p>
+            <div className="flex gap-4">
+              <button onClick={() => setShowConfirmModal(false)} className="flex-1 py-4 border-2 border-gray-100 rounded-xl font-bold text-gray-500 hover:bg-gray-50">Back</button>
+              <button onClick={() => { setShowConfirmModal(false); setShowReceiptModal(true); }} className="flex-1 py-4 bg-gray-900 text-white rounded-xl font-bold hover:shadow-lg">Proceed</button>
             </div>
           </div>
         </Modal>
 
-        {/* Modal: Receipt */}
+        {/* Modal: Receipt Style Preview */}
         <Modal isOpen={showReceiptModal} onClose={() => setShowReceiptModal(false)}>
-           <div className="text-left font-mono">
-              <h2 className="text-center font-bold text-lg border-b pb-2 mb-4">PARKING RECEIPT</h2>
-              <div className="space-y-1 text-sm">
-                <p>Plate: {selectedVehicle?.plateNumber}</p>
-                <p>Slot: {selectedVehicle?.slot}</p>
-                <p>In: {selectedVehicle && formatDateTime(selectedVehicle.entryTime)}</p>
-                <p>Duration: {selectedVehicle && calculateDuration(selectedVehicle.entryTime)}</p>
-                <p>Method: {paymentMethod}</p>
-                <p className="font-bold pt-2 border-t mt-2">TOTAL: ₱{(selectedVehicle?.fee || 50).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+           <div className="text-left font-mono p-4 bg-gray-50 rounded-lg">
+              <div className="text-center border-b-2 border-dashed border-gray-300 pb-4 mb-6">
+                <h2 className="font-black text-xl text-gray-900">PARKING RECEIPT</h2>
+                <p className="text-[10px] text-gray-400 uppercase mt-1">Official Payment Record</p>
               </div>
-              <div className="flex gap-4 mt-6">
-                <button onClick={() => setShowReceiptModal(false)} className="flex-1 py-2 border rounded-lg text-gray-700 hover:bg-gray-50">Back</button>
-                <button onClick={confirmCheckOut} className="flex-1 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800">Confirm & Print</button>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between uppercase"><span>Plate Number</span> <span className="font-bold">{selectedVehicle?.plateNumber}</span></div>
+                <div className="flex justify-between uppercase"><span>Slot Code</span> <span className="font-bold">{selectedVehicle?.slot}</span></div>
+                <div className="flex justify-between border-t border-gray-200 pt-3"><span>Entry Time</span> <span>{selectedVehicle && formatDateTime(selectedVehicle.entryTime)}</span></div>
+                <div className="flex justify-between"><span>Duration</span> <span className="font-bold">{selectedVehicle && calculateDuration(selectedVehicle.entryTime)}</span></div>
+                <div className="flex justify-between"><span>Method</span> <span>{paymentMethod}</span></div>
+                <div className="flex justify-between font-black text-xl border-t-2 border-dashed border-gray-300 pt-6 mt-6">
+                  <span>TOTAL PAID</span> 
+                  <span>₱{calculateLiveFee(selectedVehicle).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                </div>
               </div>
+              <button onClick={confirmCheckOut} className="w-full mt-10 py-5 bg-green-600 text-white rounded-xl font-black text-lg hover:bg-green-700 shadow-xl shadow-green-100 flex items-center justify-center gap-3">
+                <CheckCircle2 size={24} /> Confirm & Complete
+              </button>
            </div>
         </Modal>
 
         {/* Modal: Success */}
         <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)}>
-          <div className="text-center py-4">
-            <div className="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
-              <CheckCircle2 size={48} />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Check-Out Complete</h2>
-            <p className="text-gray-500 mb-8">The vehicle has been cleared and the slot is now available.</p>
+          <div className="text-center py-8">
+            <motion.div 
+              initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", damping: 10 }}
+              className="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner"
+            >
+              <CheckCircle2 size={56} strokeWidth={3} />
+            </motion.div>
+            <h2 className="text-3xl font-black text-gray-900 mb-3">Payment Secured!</h2>
+            <p className="text-gray-500 mb-10 text-lg">Transaction complete. The parking slot is now open for new arrivals.</p>
             <button
               onClick={() => setShowSuccessModal(false)}
-              className="w-full py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 transition-colors"
+              className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold text-lg hover:bg-black transition-all"
             >
-              Process Next Vehicle
+              Continue 
             </button>
           </div>
         </Modal>

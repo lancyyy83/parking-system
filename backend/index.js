@@ -15,6 +15,7 @@ dotenv.config();
 import pool from "./db.js";
 import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
+import ratesRoutes from "./Routes/rates.js";
 
 
 const app = express();
@@ -30,6 +31,7 @@ app.use("/api/reservations", reservationRoutes);
 app.use("/api/parking-spaces", parkingSpaceRoutes);
 app.use("/api", apiRouter);
 app.use('/api/checkout', checkoutRoutes); 
+app.use("/api/rates", ratesRoutes);
 app.get('/', (req, res) => res.redirect('/api/health'));
 
 // Start the server
