@@ -98,8 +98,8 @@ const CheckOut = () => {
     const base = parseFloat(vehicle.baseRate);
     const hourly = parseFloat(vehicle.hourlyRate);
 
-    if (diffInHours <= 4) return base;
-    return base + ((diffInHours - 1) * hourly);
+    // Logic: 1st hour is base rate, additional hours are hourly rate
+    return totalHours <= 1 ? base : base + ((totalHours - 1) * hourly);
   };
 
   const calculateDuration = (entryTime: string) => {
