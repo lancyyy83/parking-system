@@ -18,6 +18,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
     { path: '/rates', label: 'Rates', icon: DollarSign },
     { path: '/history', label: 'History', icon: Clock },
     { path: '/reports', label: 'Reports', icon: BarChart3 },
+    { path: '/settings', label: 'Settings', icon: Car },
   ];
 
   const isActive = (path: string) => location.pathname === path;
