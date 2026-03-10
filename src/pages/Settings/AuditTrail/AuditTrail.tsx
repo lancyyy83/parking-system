@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../../components/Layout';
+import PageWrapper from '@/components/PageWrapper';
 import { 
   History, 
   Download, 
@@ -141,6 +142,7 @@ const AuditTrails = () => {
 
   return (
     <Layout>
+      <PageWrapper>
       <div className="min-h-screen bg-gray-50">
         {/* Breadcrumb with navigation */}
         <div className="mb-6">
@@ -392,6 +394,7 @@ const AuditTrails = () => {
           </div>
         </div>
       </div>
+      </PageWrapper>
     </Layout>
   );
 };
