@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Layout from '../../../components/Layout';
 import { 
   History, 
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 
 const AuditTrails = () => {
+  const navigate = useNavigate();
   const [dateRange, setDateRange] = useState('today');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -67,7 +69,7 @@ const AuditTrails = () => {
     { 
       id: 5, 
       user: 'John Doe', 
-      action: 'Reservation', 
+      action: 'Monthly Pass', 
       plateNumber: 'JKL-7890',
       vehicleType: 'Car',
       timestamp: '2024-03-10 02:30 PM', 
@@ -105,6 +107,7 @@ const AuditTrails = () => {
       case 'Check-Out': return <LogOut className="w-3 h-3 mr-1" />;
       case 'Payment': return <CreditCard className="w-3 h-3 mr-1" />;
       case 'Extension': return <Clock className="w-3 h-3 mr-1" />;
+      case 'Monthly Pass': return <FileText className="w-3 h-3 mr-1" />;
       case 'Lost Ticket': return <AlertCircle className="w-3 h-3 mr-1" />;
       case 'Reservation': return <Clock className="w-3 h-3 mr-1" />;
       default: return <Clock className="w-3 h-3 mr-1" />;
@@ -117,6 +120,7 @@ const AuditTrails = () => {
       case 'Check-Out': return 'text-blue-600 bg-blue-50';
       case 'Payment': return 'text-purple-600 bg-purple-50';
       case 'Extension': return 'text-yellow-600 bg-yellow-50';
+      case 'Monthly Pass': return 'text-indigo-600 bg-indigo-50';
       case 'Lost Ticket': return 'text-red-600 bg-red-50';
       case 'Reservation': return 'text-orange-600 bg-orange-50';
       default: return 'text-gray-600 bg-gray-50';
@@ -138,11 +142,25 @@ const AuditTrails = () => {
   return (
     <Layout>
       <div className="min-h-screen bg-gray-50">
-        {/* Breadcrumb */}
+        {/* Breadcrumb with navigation */}
         <div className="mb-6">
-          <p className="text-sm text-gray-500">
-            Home <span className="mx-2">{'>'}</span> Settings <span className="mx-2">{'>'}</span> Audit Trails
-          </p>
+          <nav className="flex items-center text-sm text-gray-500">
+            <button 
+              onClick={() => navigate('/dashboard')}
+              className="hover:text-black transition-colors"
+            >
+              Home
+            </button>
+            <span className="mx-2">{'>'}</span>
+            <button 
+              onClick={() => navigate('/settings')}
+              className="hover:text-black transition-colors"
+            >
+              Settings
+            </button>
+            <span className="mx-2">{'>'}</span>
+            <span className="text-gray-800 font-medium">Audit Trails</span>
+          </nav>
         </div>
 
         {/* Header */}
@@ -156,7 +174,14 @@ const AuditTrails = () => {
               <p className="text-sm text-gray-500">Track all parking transactions and account activities</p>
             </div>
           </div>
-          <button className="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium inline-flex items-center">
+          <button 
+            onClick={() => {
+              // Handle export functionality
+              console.log('Exporting report...');
+              // You can implement actual export logic here
+            }}
+            className="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium inline-flex items-center"
+          >
             <Download className="w-4 h-4 mr-2" />
             Export Report
           </button>
@@ -175,7 +200,7 @@ const AuditTrails = () => {
             <p className="text-xs text-green-600 mt-1">↑ 8% from yesterday</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4">
-            <p className="text-sm text-gray-500 active-vehicles">Active Vehicles</p>
+            <p className="text-sm text-gray-500">Active Vehicles</p>
             <p className="text-2xl font-semibold text-gray-800">42</p>
             <p className="text-xs text-blue-600 mt-1">Currently parked</p>
           </div>
@@ -227,6 +252,7 @@ const AuditTrails = () => {
                 <option value="checkout">Check-Out</option>
                 <option value="payment">Payment</option>
                 <option value="extension">Extension</option>
+                <option value="monthly">Monthly Pass</option>
                 <option value="reservation">Reservation</option>
                 <option value="lost">Lost Ticket</option>
               </select>
@@ -302,7 +328,16 @@ const AuditTrails = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <button className="text-gray-400 hover:text-black transition-colors" title="View Details">
+                      <button 
+                        onClick={() => {
+                          // Handle view details
+                          console.log('Viewing details for:', trail.id);
+                          // You can navigate to a details page or open a modal
+                          // navigate(`/settings/account-trails/${trail.id}`);
+                        }}
+                        className="text-gray-400 hover:text-black transition-colors" 
+                        title="View Details"
+                      >
                         <Eye className="w-4 h-4" />
                       </button>
                     </td>
@@ -316,12 +351,22 @@ const AuditTrails = () => {
           <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
             <p className="text-sm text-gray-500">Showing 1 to 7 of 156 entries</p>
             <div className="flex items-center space-x-2">
-              <button className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50">Previous</button>
+              <button 
+                onClick={() => console.log('Previous page')}
+                className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50"
+              >
+                Previous
+              </button>
               <button className="px-3 py-1 bg-black text-white rounded-md text-sm">1</button>
               <button className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50">2</button>
               <button className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50">3</button>
               <button className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50">4</button>
-              <button className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50">Next</button>
+              <button 
+                onClick={() => console.log('Next page')}
+                className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50"
+              >
+                Next
+              </button>
             </div>
           </div>
         </div>
@@ -338,7 +383,10 @@ const AuditTrails = () => {
                 3 vehicles have exceeded their parking time. Please check the parking map.
               </p>
             </div>
-            <button className="ml-auto bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1 rounded-md text-xs font-medium">
+            <button 
+              onClick={() => navigate('/parking-map')}
+              className="ml-auto bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1 rounded-md text-xs font-medium"
+            >
               View
             </button>
           </div>

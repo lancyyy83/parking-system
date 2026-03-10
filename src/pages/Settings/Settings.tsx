@@ -1,19 +1,28 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout'
 import PageWrapper from '@/components/PageWrapper';
 import { History, Users, Settings as SettingsIcon, ArrowRight} from 'lucide-react';
 
 const Settings = () => {
+  const navigate = useNavigate();
+
   return (
     <Layout>
       <PageWrapper>
       <div className="min-h-screen bg-gray-50">
-        {/* Breadcrumb */}
+        {/* Breadcrumb with navigation */}
         <div className="mb-6">
-          <p className="text-sm text-gray-500">
-            Home <span className="mx-2">{'>'}</span> Settings
-          </p>
+          <nav className="flex items-center text-sm text-gray-500">
+            <button 
+              onClick={() => navigate('/dashboard')}
+              className="hover:text-black transition-colors"
+            >
+              Home
+            </button>
+            <span className="mx-2">{'>'}</span>
+            <span className="text-gray-800 font-medium">Settings</span>
+          </nav>
         </div>
 
         
