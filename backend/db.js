@@ -6,12 +6,15 @@ dotenv.config();
 // Destructure Pool from the pg module
 const { Pool } = pg;
 
-const pool = new Pool({            
+const pool = new Pool({
   user: process.env.DB_USER,
   host: process.env.DB_HOST,
   database: process.env.DB_NAME,
   password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT || 5432,
+  max: 5,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
 });
 
 // Test the connection immediately
