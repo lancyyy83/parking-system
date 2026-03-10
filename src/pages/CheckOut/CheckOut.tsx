@@ -4,6 +4,7 @@ import { Search, Car, Motorbike, Clock, CreditCard, ArrowRight, CheckCircle2 } f
 import Modal from '../../components/Modal';
 import PageWrapper from '../../components/PageWrapper';
 import { motion, type Variants } from "framer-motion";
+import { useParking } from '../../context/ParkingContext';
 
 const containerVariants: Variants = {
   hidden: {},
@@ -28,6 +29,7 @@ const itemVariants: Variants = {
 };
 
 const CheckOut = () => {
+  const { refreshParkingData } = useParking();
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -109,12 +111,14 @@ const CheckOut = () => {
       if (response.ok) {
         setShowReceiptModal(false);
         setShowSuccessModal(true);
-        
+
         // Reset selection so the screen clears for the next car
         setSelectedVehicle(null);
-        
+
         // Refresh the list so the departed car disappears
         fetchParkedVehicles();
+        // Refresh parking map so slot status updates immediately without reload
+        refreshParkingData();
       } else {
         alert("Failed to process checkout on server.");
       }
