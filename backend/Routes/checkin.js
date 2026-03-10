@@ -1,8 +1,6 @@
 import express from 'express';
 import pool from '../db.js';
 
-import express from 'express';
-import pool from '../db.js';
 
 const router = express.Router();
 
@@ -31,8 +29,6 @@ router.get('/vehicles', async (req, res) => {
  */
 router.get('/parkinglots', async (req, res) => {
   try {
-    const lots = await pool.query('SELECT * FROM parkinglot ORDER BY lot_id');
-    const spaces = await pool.query('SELECT * FROM parkingspace ORDER BY space_id');
     const lots = await pool.query('SELECT * FROM parkinglot ORDER BY lot_id');
     const spaces = await pool.query('SELECT * FROM parkingspace ORDER BY space_id');
 
@@ -71,7 +67,6 @@ router.get('/parkingspaces', async (req, res) => {
     if (clauses.length) sql += ' WHERE ' + clauses.join(' AND ');
     sql += ' ORDER BY space_id';
 
-    const result = await pool.query(sql, params);
     const result = await pool.query(sql, params);
     res.json(result.rows);
   } catch (err) {
@@ -121,7 +116,7 @@ router.post('/checkinevent', async (req, res) => {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
-  const client = await pool.connect();
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
