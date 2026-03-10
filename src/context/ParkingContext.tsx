@@ -194,6 +194,11 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
 
     // Persist to DB when we know the lot id
     const effectiveLotId = (lotId != null ? lotId : zones.find((z) => z.id === zone)?.lotId);
+    if (effectiveLotId == null || effectiveLotId === -1) {
+      console.error('Cannot persist zone edit: missing lotId for zone', zone);
+      loadParkingData();
+      return;
+    }
     if (effectiveLotId != null && effectiveLotId !== -1) {
       fetch(`/api/parking-spaces/zone/${effectiveLotId}`, {
         method: 'PUT',
@@ -248,15 +253,29 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
       .then(([lots, spaces]: [any[], any[]]) => {
         if (!Array.isArray(lots) || !Array.isArray(spaces)) return;
 
+        const lotsById: Record<number, any> = {};
+        (lots || []).forEach((lot: any) => {
+          if (lot && typeof lot.lot_id === 'number') lotsById[lot.lot_id] = lot;
+        });
+
         const slotList: Slot[] = spaces.map((s: any) => {
           const { zone, level, number } = parseSpaceCode(s.space_code || '');
+          const lotRow = lotsById[s.lot_id as number];
+          const lotVehicleType = lotRow?.vehicle_type;
+          const spaceVehicleType = s.space_type;
+          const vehicleType: VehicleType | string =
+            lotVehicleType && ['Motorcycle', 'Car', 'Van', 'Truck'].includes(lotVehicleType)
+              ? lotVehicleType
+              : (spaceVehicleType === 'Motorcycle' || spaceVehicleType === 'Van' || spaceVehicleType === 'Truck')
+                ? spaceVehicleType
+                : 'Car';
           return {
             id: s.space_code,
             zone,
             level,
             number,
             status: mapDbStatus(s.status),
-            vehicleType: (s.space_type === 'Motorcycle' || s.space_type === 'Van' || s.space_type === 'Truck') ? s.space_type : 'Car',
+            vehicleType,
           };
         });
 
@@ -269,22 +288,31 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
           return acc;
         }, {});
 
+        // Build a reliable map of zoneId -> lot row by looking at ALL spaces in each lot.
+        // (Using only the first space can be wrong if ordering changes.)
+        const lotByZoneId: Record<string, any> = {};
+        for (const lid of Object.keys(spacesByLot)) {
+          const lotIdNum = Number(lid);
+          const lotRow = lots.find((l: any) => l.lot_id === lotIdNum);
+          if (!lotRow) continue;
+
+          const lotSpaces = spacesByLot[lotIdNum] || [];
+          const zoneCounts = lotSpaces.reduce((acc: Record<string, number>, s: any) => {
+            const { zone } = parseSpaceCode(s.space_code || '');
+            if (zone) acc[zone] = (acc[zone] || 0) + 1;
+            return acc;
+          }, {});
+
+          const topZone = Object.entries(zoneCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+          if (topZone) lotByZoneId[topZone] = lotRow;
+        }
+
         // Zone id must match slot.zone (from space_code). Build zone list from unique zone ids in slots.
         const zoneIds = [...new Set(slotList.map((s) => s.zone))].filter(Boolean);
         const zoneList: Zone[] = zoneIds.map((zoneId) => {
           const zoneSlots = slotList.filter((s) => s.zone === zoneId && s.level === 1);
           const count = zoneSlots.length;
-          // Find a lot that contains this zone's spaces (so we can use its vehicle_type, rows, cols if present)
-          let lot: any = null;
-          for (const lid of Object.keys(spacesByLot)) {
-            const lotSpaces = spacesByLot[Number(lid)];
-            const firstCode = lotSpaces[0]?.space_code || '';
-            const { zone: z } = parseSpaceCode(firstCode);
-            if (z === zoneId) {
-              lot = lots.find((l: any) => l.lot_id === Number(lid));
-              break;
-            }
-          }
+          const lot: any = lotByZoneId[zoneId] || null;
           const cols = lot?.cols != null ? Number(lot.cols) : 5;
           const rows = lot?.rows != null ? Number(lot.rows) : Math.max(1, Math.ceil(count / cols));
           const vehicleType = (lot?.vehicle_type && ['Motorcycle', 'Car', 'Van', 'Truck'].includes(lot.vehicle_type))

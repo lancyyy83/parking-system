@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Layout from '../../components/Layout';
-import { Car, Bike, Truck, Van, Plus, Settings2 } from 'lucide-react';
+import { Car, Motorbike, Truck, Van, Plus, Settings2 } from 'lucide-react';
 import { useParking, type VehicleType } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
@@ -117,6 +117,9 @@ const ParkingMap = () => {
     addReservation
   } = useParking();
   const [editingZone, setEditingZone] = useState<any | null>(null);
+  const [filterVehicle, setFilterVehicle] = useState("All");
+  const [filterStatus, setFilterStatus] = useState("All");
+  const [currentLevel, setCurrentLevel] = useState(1);
   const [selectedSlotInfo, setSelectedSlotInfo] = useState<any | null>(null);
   const [showSlotModal, setShowSlotModal] = useState(false);
 
@@ -134,31 +137,16 @@ const ParkingMap = () => {
   };
 
   const handleSlotClick = (slot: any) => {
-    // 🟥 Occupied → show vehicle modal (use context vehicle or fetch from API)
+    // 🟥 Occupied → show vehicle modal
     if (slot.status === 'occupied') {
       const vehicle = getVehicleBySlot(slot.id);
 
-      const setInfo = (v: any) => {
-        setSelectedSlotInfo({
-          ...slot,
-          vehicle: v || { plateNumber: 'N/A', entryTime: null },
-        });
-        setShowSlotModal(true);
-      };
+      setSelectedSlotInfo({
+        ...slot,
+        vehicle: vehicle || { plateNumber: 'N/A', entryTime: null }
+      });
 
-      if (vehicle) {
-        setInfo(vehicle);
-        return;
-      }
-
-      // No vehicle in context (e.g. checked in via checkout/API) – fetch from backend
-      fetch('/api/checkout/parked-vehicles')
-        .then((r) => (r.ok ? r.json() : []))
-        .then((list: any[]) => {
-          const v = list.find((x: any) => x.slot === slot.id);
-          setInfo(v ? { plateNumber: v.plateNumber, entryTime: v.entryTime, brand: v.brand, model: v.model, color: v.color } : null);
-        })
-        .catch(() => setInfo(null));
+      setShowSlotModal(true);
       return;
     }
 
@@ -181,7 +169,17 @@ const ParkingMap = () => {
   };
 
   const getZoneSlots = (zone: string) => {
-    return slots.filter((slot) => slot.zone === zone);
+    return slots.filter((slot) => {
+      const zoneMatch = slot.zone === zone;
+
+      const vehicleMatch =
+        filterVehicle === "All" || slot.vehicleType === filterVehicle;
+
+      const statusMatch =
+        filterStatus === "All" || slot.status === filterStatus;
+
+      return zoneMatch && vehicleMatch && statusMatch;
+    });
   };
 
   const getSlotStatusColor = (status: string) => {
@@ -196,7 +194,7 @@ const ParkingMap = () => {
 
   const getZoneIcon = (vehicleType: string) => {
     switch (vehicleType) {
-      case 'Motorcycle': return <Bike size={20} />;
+      case 'Motorcycle': return <Motorbike size={20} />;
       case 'Car':        return <Car size={20} />;
       case 'Van':        return <Van size={20} />;
       case 'Truck':      return <Truck size={20} />;
@@ -212,8 +210,7 @@ const ParkingMap = () => {
         newZone.vehicleType as VehicleType,
         newZone.rows,
         newZone.cols,
-        newZone.name.trim() || `Zone ${editingZone.id}`,
-        editingZone.lotId
+        currentLevel
       );
       // Zones from context; would need context.setZones or refetch to update display
       setShowCreateZoneModal(false);
@@ -221,27 +218,14 @@ const ParkingMap = () => {
       setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
       return;
     }
-    // Create new zone – base zone code on vehicle type to avoid slot-code duplicates.
-    // Motorcycle → M1, M2...  Car → C1, C2...  Van → V1...  Truck → T1...
-    const typeLetterMap: Record<VehicleType, string> = {
-      Motorcycle: 'M',
-      Car: 'C',
-      Van: 'V',
-      Truck: 'T',
-    };
-    const typeLetter = typeLetterMap[newZone.vehicleType as VehicleType] || 'Z';
-    const existingNums = zones
-      .map((z) => String(z.id))
-      .map((id) => id.match(new RegExp(`^${typeLetter}(\\d+)$`, 'i'))?.[1])
-      .filter(Boolean)
-      .map((n) => Number(n));
-    const nextNum = (existingNums.length ? Math.max(...existingNums) : 0) + 1;
-    const zoneLetter = `${typeLetter}${nextNum}`.toUpperCase();
+    // Create new zone using context (context adds to zones and slots)
+    const zoneLetter = (newZone.name.match(/[A-Za-z]/) || ['Z'])[0].toUpperCase();
     createZone(
       zoneLetter,
       newZone.vehicleType as VehicleType,
       newZone.rows,
       newZone.cols,
+      currentLevel,
       newZone.name.trim() || `Zone ${zoneLetter}`
     );
 
@@ -298,13 +282,67 @@ const ParkingMap = () => {
             </motion.button>
           </div>
 
+          {/* Level Selector */}
+          <div className="bg-white rounded-xl shadow-sm p-4 border border-gray-200 mb-6">
+            <div className="flex items-center gap-4">
+              {[1].map((level) => (
+                <motion.button
+                  variants={slotVariants}
+                  whileHover={{ scale: 1.15 }}
+                  whileTap={{ scale: 0.95 }}
+                  key={level}
+                  onClick={() => setCurrentLevel(level)}
+                  className={`px-6 py-2 rounded-lg font-medium transition-colors ${
+                    currentLevel === level
+                      ? 'bg-gray-900 text-white'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                >
+                  Level {level}
+                </motion.button>
+              ))}
+            </div>
+          </div>
+
           {/* Zones Grid */}
+
+          {/* Filter Bar */}
+          <div className="mb-6 flex gap-4">
+
+            <select
+              value={filterVehicle}
+              onChange={(e) => setFilterVehicle(e.target.value)}
+              className="px-4 py-2 border rounded-lg bg-white"
+            >
+              <option value="All">All Vehicles</option>
+              <option value="Motorcycle">Motorcycle</option>
+              <option value="Car">Car</option>
+              <option value="Van">Van</option>
+              <option value="Truck">Truck</option>
+            </select>
+
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="px-4 py-2 border rounded-lg bg-white"
+            >
+              <option value="All">All Status</option>
+              <option value="available">Available</option>
+              <option value="occupied">Occupied</option>
+              <option value="reserved">Reserved</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {zones.map((zone) => {
               const zoneSlots = getZoneSlots(zone.id);
               const occupied = zoneSlots.filter((s) => s.status === 'occupied').length;
               const total = zoneSlots.length;
 
+              if (zoneSlots.length === 0) return null;
+              
               return (
                 <motion.div
                   key={zone.id}
@@ -320,12 +358,7 @@ const ParkingMap = () => {
                       onClick={(e) => {
                         e.stopPropagation();
                         setEditingZone(zone);
-                        setNewZone({
-                          name: zone.name || '',
-                          vehicleType: zone.vehicleType || 'Car',
-                          rows: zone.rows || 4,
-                          cols: zone.cols || 5,
-                        });
+                        setNewZone(zone);
                         setShowCreateZoneModal(true);
                       }}
                       className="text-sm px-3 py-1 cursor-pointer"
@@ -411,21 +444,6 @@ const ParkingMap = () => {
                       : 'N/A'}
                   </span>
                 </div>
-
-                {selectedSlotInfo.vehicle?.entryTime && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Duration</span>
-                    <span className="font-medium">
-                      {(() => {
-                        const start = new Date(selectedSlotInfo.vehicle.entryTime);
-                        const diff = Math.floor((Date.now() - start.getTime()) / 60000);
-                        const h = Math.floor(diff / 60);
-                        const m = diff % 60;
-                        return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m` : 'Just now';
-                      })()}
-                    </span>
-                  </div>
-                )}
 
                 {selectedSlotInfo.vehicle?.additionalInfo && (
                   <div className="flex justify-between">

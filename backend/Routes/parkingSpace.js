@@ -164,7 +164,6 @@ router.put('/zone/:lot_id', async (req, res) => {
   }
 
   const name = zoneName || `Zone ${zone}`
-  const capacity = rows * cols
 
   const client = await pool.connect()
   try {
@@ -176,51 +175,28 @@ router.put('/zone/:lot_id', async (req, res) => {
         `UPDATE public.parkinglot
          SET name = $1,
              address = $2,
-             capacity = $3,
-             vehicle_type = $4,
-             rows = $5,
-             cols = $6
-         WHERE lot_id = $7`,
-        [name, address, capacity, vehicle_type, rows, cols, lot_id]
+             vehicle_type = $3,
+             rows = $4,
+             cols = $5
+         WHERE lot_id = $6`,
+        [name, address, vehicle_type, rows, cols, lot_id]
       )
     } catch (e) {
       if (e?.code === '42703' || (e?.message && e.message.includes('column'))) {
         await client.query(
           `UPDATE public.parkinglot
            SET name = $1,
-               address = $2,
-               capacity = $3
-           WHERE lot_id = $4`,
-          [name, address, capacity, lot_id]
+               address = $2
+           WHERE lot_id = $3`,
+          [name, address, lot_id]
         )
       } else throw e
-    }
-
-    // Regenerate spaces (simplest behavior: reset layout + statuses)
-    await client.query(`DELETE FROM public.parkingspace WHERE lot_id = $1`, [lot_id])
-
-    const insertedSpaces = []
-    for (let r = 1; r <= rows; r++) {
-      for (let c = 1; c <= cols; c++) {
-        const index = (r - 1) * cols + c
-        const codeNumber = String(index).padStart(2, '0')
-        const space_code = `${zone}-${codeNumber}`
-
-        const spaceResult = await client.query(
-          `INSERT INTO public.parkingspace (lot_id, space_code, space_type, status)
-           VALUES ($1, $2, $3, 'Available')
-           RETURNING space_id, lot_id, space_code, space_type, status`,
-          [lot_id, space_code, space_type]
-        )
-        insertedSpaces.push(spaceResult.rows[0])
-      }
     }
 
     await client.query('COMMIT')
     return res.json({
       success: true,
-      lot: { lot_id: Number(lot_id), name, capacity },
-      spaces: insertedSpaces,
+      lot: { lot_id: Number(lot_id), name },
     })
   } catch (err) {
     await client.query('ROLLBACK')

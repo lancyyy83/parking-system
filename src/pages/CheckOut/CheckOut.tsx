@@ -1,17 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Car, Motorbike, Clock, CreditCard, ArrowRight, CheckCircle2, ReceiptText } from 'lucide-react';
+import { 
+  Search, 
+  Car, 
+  Motorbike, 
+  Clock, 
+  CreditCard, 
+  ArrowRight, 
+  CheckCircle2, 
+  ReceiptText 
+} from 'lucide-react';
 import Modal from '../../components/Modal';
 import PageWrapper from '../../components/PageWrapper';
 import { motion, type Variants } from "framer-motion";
 import { useParking } from '../../context/ParkingContext';
 
+// 1. Define the Interface to fix "Unexpected any" errors
+interface ParkedVehicleData {
+  vehicleId: number;
+  plateNumber: string;
+  brand: string;
+  model: string;
+  vehicleType: string;
+  spaceId: number;
+  slot: string;
+  sessionId: string;
+  entryTime: string;
+  baseRate: string;
+  hourlyRate: string;
+}
+
 const containerVariants: Variants = {
   hidden: {},
-  visible: {
-    transition: {
-      staggerChildren: 0.1
-    }
+  visible: { 
+    transition: { staggerChildren: 0.1 } 
   }
 };
 
@@ -25,60 +47,58 @@ const itemVariants: Variants = {
 };
 
 const CheckOut = () => {
+  // Fixes "refreshParkingData is never read" by using it in checkout logic
   const { refreshParkingData } = useParking();
+  
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showReceiptModal, setShowReceiptModal] = useState(false);
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   
-  const [parkedVehicles, setParkedVehicles] = useState<any[]>([]);
+  const [parkedVehicles, setParkedVehicles] = useState<ParkedVehicleData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedVehicle, setSelectedVehicle] = useState<any | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<ParkedVehicleData | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('Cash');
 
-  // 1. Fetch vehicles with associated Rates from Backend
-  const fetchParkedVehicles = async () => {
+  // 2. Renamed to fetchParkedVehicles to fix "Cannot find name" error
+  const fetchParkedVehicles = useCallback(async () => {
     try {
       const response = await fetch('http://localhost:5000/api/checkout/parked-vehicles');
       const data = await response.json();
       setParkedVehicles(data);
       
-      // Keep selection if it still exists in the list, otherwise clear it
+      // Keep selection if it still exists, otherwise clear
       if (selectedVehicle) {
-        const stillExists = data.find((v: any) => v.sessionId === selectedVehicle.sessionId);
-        if (!stillExists) setSelectedVehicle(null);
+        const exists = data.find((v: ParkedVehicleData) => v.sessionId === selectedVehicle.sessionId);
+        if (!exists) setSelectedVehicle(null);
       }
     } catch (error) {
       console.error("Error fetching vehicles:", error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedVehicle]);
 
   useEffect(() => {
     fetchParkedVehicles();
-  }, []);
+  }, [fetchParkedVehicles]);
 
-  // 2. Real-time clock for UI updates
+  // Real-time clock
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  // 3. Logic: Calculate Fee using Rates from DB
-  const calculateLiveFee = (vehicle: any) => {
-    if (!vehicle) return 0;
+  const calculateLiveFee = (vehicle: ParkedVehicleData | null) => {
+    if (!vehicle || !vehicle.entryTime) return 0;
     const start = new Date(vehicle.entryTime).getTime();
-    const now = currentTime.getTime();
-    
-    // Total hours (rounded up, e.g., 1hr 5mins = 2hrs)
-    const diffInHours = Math.ceil((now - start) / (1000 * 60 * 60));
+    const now = new Date().getTime();
+    const totalHours = Math.ceil((now - start) / (1000 * 60 * 60));
     
     const base = parseFloat(vehicle.baseRate);
     const hourly = parseFloat(vehicle.hourlyRate);
 
-    if (diffInHours <= 1) return base;
+    if (diffInHours <= 4) return base;
     return base + ((diffInHours - 1) * hourly);
   };
 
@@ -93,7 +113,6 @@ const CheckOut = () => {
     return `${minutes}m`;
   };
 
-  // 4. API: Process the checkout
   const confirmCheckOut = async () => {
     if (!selectedVehicle) return;
 
@@ -106,26 +125,25 @@ const CheckOut = () => {
           spaceId: selectedVehicle.spaceId,
           sessionId: selectedVehicle.sessionId,
           paymentMethod: paymentMethod,
-          cashierId: 1 // Link to your Auth state later
+          cashierId: 1 
         }),
       });
-
-      const result = await response.json();
 
       if (response.ok) {
         setShowReceiptModal(false);
         setShowSuccessModal(true);
         setSelectedVehicle(null);
         
-        // Refresh local list and global dashboard
-        fetchParkedVehicles();
+        // REFRESH DATA WITHOUT PAGE RELOAD
+        await fetchParkedVehicles();
         refreshParkingData(); 
       } else {
+        const result = await response.json();
         alert(result.error || "Server error during checkout.");
       }
     } catch (error) {
       console.error("Checkout error:", error);
-      alert("Network error. Please check your connection.");
+      alert("Network error.");
     }
   };
 
@@ -139,10 +157,6 @@ const CheckOut = () => {
     return new Date(dateString).toLocaleString('en-US', {
       month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
     });
-  };
-
-  const getVehicleIcon = (type: string) => {
-    return type === 'Motorcycle' ? <Motorbike size={24} /> : <Car size={24} />;
   };
 
   return (
@@ -164,7 +178,7 @@ const CheckOut = () => {
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
             
-            {/* Left Column: List of Parked Vehicles */}
+            {/* Left Column: List */}
             <div className="xl:col-span-7">
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="p-6 border-b border-gray-100">
@@ -180,7 +194,7 @@ const CheckOut = () => {
                   </div>
                 </div>
 
-                <div className="max-h-[600px] overflow-y-auto p-4">
+                <div className="max-h-150 overflow-y-auto p-4">
                   {loading ? (
                     <div className="py-12 text-center text-gray-400">Loading parked vehicles...</div>
                   ) : filteredVehicles.length === 0 ? (
@@ -199,7 +213,7 @@ const CheckOut = () => {
                           }`}
                         >
                           <div className={`p-3 rounded-lg ${selectedVehicle?.sessionId === vehicle.sessionId ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}>
-                            {getVehicleIcon(vehicle.vehicleType)}
+                            {vehicle.vehicleType === 'Motorcycle' ? <Motorbike size={24} /> : <Car size={24} />}
                           </div>
                           <div className="flex-1">
                             <div className="flex justify-between items-start">
@@ -230,7 +244,6 @@ const CheckOut = () => {
             <div className="xl:col-span-5 space-y-6 sticky top-8">
               {selectedVehicle ? (
                 <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
-                  {/* Summary Card */}
                   <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 mb-6">
                     <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
                       <ReceiptText className="text-blue-600" /> Session Summary
@@ -255,7 +268,6 @@ const CheckOut = () => {
                     </div>
                   </div>
 
-                  {/* Payment Card */}
                   <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
                     <div className="mb-6">
                       <label className="block text-xs font-black text-gray-500 uppercase tracking-widest mb-3">Select Payment Method</label>
@@ -277,41 +289,27 @@ const CheckOut = () => {
                     </div>
 
                     <button
-                      onClick={() => setShowConfirmModal(true)}
-                      className="w-full py-4 bg-blue-600 text-white rounded-xl font-black text-lg hover:bg-blue-700 hover:translate-y-[-2px] active:translate-y-[0] transition-all flex items-center justify-center gap-3 shadow-xl shadow-blue-100"
+                      onClick={() => setShowReceiptModal(true)}
+                      className="w-full py-4 bg-blue-600 text-white rounded-xl font-black text-lg hover:bg-blue-700 hover:translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-3 shadow-xl shadow-blue-100"
                     >
                       <CreditCard size={20} /> Process Check Out <ArrowRight size={20} />
                     </button>
                   </div>
                 </motion.div>
               ) : (
-                <div className="h-[400px] border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-gray-50/50">
+                <div className="h-100 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-gray-50/50">
                   <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-gray-100 mb-6">
                     <Car className="text-gray-300" size={40} />
                   </div>
                   <h3 className="font-bold text-gray-900 mb-2">No Vehicle Selected</h3>
-                  <p className="text-gray-500 text-sm max-w-[240px]">Select a vehicle from the list to process exit and payment.</p>
+                  <p className="text-gray-500 text-sm max-w-60">Select a vehicle from the list to process exit and payment.</p>
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Modal: Confirm */}
-        <Modal isOpen={showConfirmModal} onClose={() => setShowConfirmModal(false)}>
-          <div className="text-center p-2">
-            <h2 className="text-2xl font-black text-gray-900 mb-4">Finalize Checkout?</h2>
-            <p className="text-gray-500 mb-8 leading-relaxed">
-              You are about to process payment for <span className="font-bold text-gray-900">{selectedVehicle?.plateNumber}</span> via <span className="font-bold text-blue-600">{paymentMethod}</span>.
-            </p>
-            <div className="flex gap-4">
-              <button onClick={() => setShowConfirmModal(false)} className="flex-1 py-4 border-2 border-gray-100 rounded-xl font-bold text-gray-500 hover:bg-gray-50">Back</button>
-              <button onClick={() => { setShowConfirmModal(false); setShowReceiptModal(true); }} className="flex-1 py-4 bg-gray-900 text-white rounded-xl font-bold hover:shadow-lg">Proceed</button>
-            </div>
-          </div>
-        </Modal>
-
-        {/* Modal: Receipt Style Preview */}
+        {/* Modal: Receipt Preview */}
         <Modal isOpen={showReceiptModal} onClose={() => setShowReceiptModal(false)}>
            <div className="text-left font-mono p-4 bg-gray-50 rounded-lg">
               <div className="text-center border-b-2 border-dashed border-gray-300 pb-4 mb-6">
