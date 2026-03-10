@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
 import { Car, Motorbike, Truck, Van, Plus, Settings2 } from 'lucide-react';
 import { useParking, type VehicleType } from '../../context/ParkingContext';
@@ -106,6 +106,7 @@ const ParkingMap = () => {
     updateSlotStatus,
     reservations,
     addReservation
+  , refreshParkingData
   } = useParking();
 
   const [editingZone, setEditingZone] = useState<any | null>(null);
@@ -114,6 +115,23 @@ const ParkingMap = () => {
   const [currentLevel, setCurrentLevel] = useState(1);
   const [selectedSlotInfo, setSelectedSlotInfo] = useState<any | null>(null);
   const [showSlotModal, setShowSlotModal] = useState(false);
+
+  // Poll backend for changes so the map auto-updates when slots change
+  useEffect(() => {
+    // Initial refresh to ensure fresh state
+    try { refreshParkingData(); } catch { /* ignore */ }
+
+    const id = setInterval(() => {
+      try {
+        refreshParkingData();
+      } catch (e) {
+        // swallow errors from refresh to avoid noisy logs
+        // errors are handled inside the context loader
+      }
+    }, 5000);
+
+    return () => clearInterval(id);
+  }, [refreshParkingData]);
 
   // ─── Create Zone Modal State ───
   const [showCreateZoneModal, setShowCreateZoneModal] = useState(false);
