@@ -21,6 +21,36 @@ ALTER TABLE IF EXISTS public.vehicle
     OWNER to myappuser;
 
 
+-- Table: public.reservation
+
+-- DROP TABLE IF EXISTS public.reservation;
+
+CREATE TABLE IF NOT EXISTS public.reservation (
+    reservation_id integer NOT NULL DEFAULT nextval('reservation_reservation_id_seq'::regclass),
+    vehicle_id integer,
+    lot_id integer NOT NULL,
+    space_id integer,
+    start_at timestamp without time zone NOT NULL,
+    end_at timestamp without time zone NOT NULL,
+    status character varying(50) COLLATE pg_catalog."default" DEFAULT 'Active'::character varying,
+    created_at timestamp without time zone DEFAULT now(),
+    CONSTRAINT reservation_pkey PRIMARY KEY (reservation_id),
+    CONSTRAINT reservation_lot_id_fkey FOREIGN KEY (lot_id)
+        REFERENCES public.parkinglot (lot_id) MATCH SIMPLE
+        ON UPDATE NO ACTION
+        ON DELETE CASCADE,
+    CONSTRAINT reservation_space_id_fkey FOREIGN KEY (space_id)
+        REFERENCES public.parkingspace (space_id) MATCH SIMPLE
+        ON UPDATE NO ACTION
+        ON DELETE CASCADE
+)
+
+TABLESPACE pg_default;
+
+ALTER TABLE IF EXISTS public.reservation
+    OWNER to myappuser;
+
+
 -- Table: public.checkinevent
 
 -- DROP TABLE IF EXISTS public.checkinevent;

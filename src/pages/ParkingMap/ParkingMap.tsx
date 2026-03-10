@@ -61,7 +61,7 @@ const ParkingMap = () => {
       slotId: reserveSlot.id,
     });
 
-    // Persist reservation to backend (new schema: user_id, lot_id required; no clinic_id/appt_id)
+    // Persist reservation to backend (simple schema without user_id)
     try {
       const now = new Date();
       const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
@@ -71,20 +71,6 @@ const ParkingMap = () => {
         end_at: oneHourLater.toISOString(),
         status: 'Active',
       };
-      let userId = localStorage.getItem('userId');
-      if (!userId) {
-        const token = localStorage.getItem('token');
-        if (token) {
-          try {
-            const payload64 = token.split('.')[1];
-            if (payload64) {
-              const decoded = JSON.parse(atob(payload64));
-              if (decoded?.id != null) userId = String(decoded.id);
-            }
-          } catch { /* ignore */ }
-        }
-      }
-      if (userId != null && userId !== '') payload.user_id = Number(userId);
 
       const res = await fetch('/api/reservations', {
         method: 'POST',
@@ -475,7 +461,10 @@ const ParkingMap = () => {
                 <select
                   value={newZone.vehicleType}
                   onChange={(e) => setNewZone({ ...newZone, vehicleType: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900"
+                  disabled={!!editingZone}
+                  className={`w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 ${
+                    editingZone ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+                  }`}
                 >
                   <option value="Motorcycle">Motorcycle</option>
                   <option value="Car">Car</option>
@@ -524,7 +513,7 @@ const ParkingMap = () => {
                 disabled={!newZone.name.trim()}
                 className="px-5 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
               >
-                Create Zone
+                {editingZone ? 'Update Zone' : 'Create Zone'}
               </button>
             </div>
           </div>

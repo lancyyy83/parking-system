@@ -4,11 +4,10 @@ import pool from '../db.js'
 const router = express.Router()
 
 // Create a reservation (inserts into public.reservation)
-// New schema: user_id NOT NULL, vehicle_id, lot_id NOT NULL, space_id, start_at, end_at, status
+// Schema: vehicle_id, lot_id NOT NULL, space_id, start_at, end_at, status
 router.post('/', async (req, res) => {
   const body = req.body || {}
   const {
-    user_id,
     vehicle_id,
     lot_id,
     space_code,
@@ -17,13 +16,6 @@ router.post('/', async (req, res) => {
     end_at,
     status,
   } = body
-
-  if (user_id == null || user_id === '') {
-    return res.status(400).json({
-      error: 'Missing required field: user_id',
-      required: ['user_id'],
-    })
-  }
 
   if (!space_code && (body_space_id == null || lot_id == null)) {
     return res.status(400).json({
@@ -80,7 +72,6 @@ router.post('/', async (req, res) => {
 
     const query = `
       INSERT INTO public.reservation (
-        user_id,
         vehicle_id,
         lot_id,
         space_id,
@@ -88,13 +79,12 @@ router.post('/', async (req, res) => {
         end_at,
         status
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, COALESCE($7, 'Active')
+        $1, $2, $3, $4, $5, COALESCE($6, 'Active')
       )
-      RETURNING reservation_id, user_id, vehicle_id, lot_id, space_id, start_at, end_at, status, created_at
+      RETURNING reservation_id, vehicle_id, lot_id, space_id, start_at, end_at, status, created_at
     `
 
     const params = [
-      user_id,
       vehicle_id ?? null,
       resolved_lot_id,
       space_id,
@@ -104,6 +94,20 @@ router.post('/', async (req, res) => {
     ]
 
     const result = await pool.query(query, params)
+
+    // Also mark the parking space as Reserved so the map reflects the reservation
+    try {
+      await pool.query(
+        `UPDATE public.parkingspace
+         SET status = 'Reserved'
+         WHERE space_id = $1`,
+        [space_id]
+      )
+    } catch (e) {
+      // Log but don't fail the reservation if status update fails
+      console.error('Failed to mark space as Reserved:', e)
+    }
+
     return res.status(201).json({ success: true, reservation: result.rows[0] })
   } catch (err) {
     const code = err?.code
@@ -119,7 +123,7 @@ router.post('/', async (req, res) => {
 
 // Optional: list reservations (new schema: no clinic_id, appt_id)
 router.get('/', async (req, res) => {
-  const { user_id, lot_id, status } = req.query
+  const { lot_id, status } = req.query
   try {
     const where = []
     const params = []
@@ -129,13 +133,11 @@ router.get('/', async (req, res) => {
       where.push(clause.replace('$?', `$${params.length}`))
     }
 
-    if (user_id) add('r.user_id = $?', user_id)
     if (lot_id) add('r.lot_id = $?', lot_id)
     if (status) add('r.status = $?', status)
 
     const query = `
       SELECT r.reservation_id,
-             r.user_id,
              r.vehicle_id,
              r.lot_id,
              r.space_id,
