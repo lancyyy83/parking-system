@@ -1,12 +1,23 @@
 import React from 'react';
-import Layout from '../../components/Layout';
-import PageWrapper from '@/components/PageWrapper'; // Adjust path as needed
-import { History, Users, Settings as SettingsIcon, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import Layout from '../../components/Layout'
+import PageWrapper from '@/components/PageWrapper';
+import { History, Users, Settings as SettingsIcon, ArrowRight} from 'lucide-react';
 
 const Settings = () => {
   return (
     <Layout>
-      <PageWrapper>        {/* Settings Grid - Two Cards */}
+      <PageWrapper>
+      <div className="min-h-screen bg-gray-50">
+        {/* Breadcrumb */}
+        <div className="mb-6">
+          <p className="text-sm text-gray-500">
+            Home <span className="mx-2">{'>'}</span> Settings
+          </p>
+        </div>
+
+        
+        {/* Settings Grid - Two Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
           {/* Account Trails Card */}
@@ -28,10 +39,13 @@ const Settings = () => {
               Monitor system access and changes made to records.
             </p>
             
-            <button className="bg-black hover:bg-gray-800 text-white px-6 py-2.5 rounded-md text-sm font-medium transition-colors inline-flex items-center">
+            <Link 
+              to="/settings/audit-trails"
+              className="bg-black hover:bg-gray-800 text-white px-6 py-2.5 rounded-md text-sm font-medium transition-colors inline-flex items-center"
+            >
               Configure Account Trails
               <ArrowRight className="w-4 h-4 ml-2" />
-            </button>
+            </Link>
           </div>
 
           {/* Users Card */}
@@ -53,16 +67,20 @@ const Settings = () => {
               Control access levels and user assignments.
             </p>
             
-            <button className="bg-black hover:bg-gray-800 text-white px-6 py-2.5 rounded-md text-sm font-medium transition-colors inline-flex items-center">
+            <Link 
+              to="/settings/users"
+              className="bg-black hover:bg-gray-800 text-white px-6 py-2.5 rounded-md text-sm font-medium transition-colors inline-flex items-center"
+            >
               Manage Users
               <ArrowRight className="w-4 h-4 ml-2" />
-            </button>
+            </Link>
           </div>
 
         </div>
-
-      </PageWrapper>    
+      </div>
+      </PageWrapper>
     </Layout>
+    
   );
 };
 
