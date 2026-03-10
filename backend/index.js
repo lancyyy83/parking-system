@@ -6,6 +6,7 @@ import dotenv from "dotenv";
 import apiRouter from './Routes/checkin.js';
 import authRoutes from "./Routes/auth.js"; 
 import checkoutRoutes from './Routes/checkout.js';
+import parkingHistoryRoutes from "./Routes/parkingHistory.js";
 
 // Initialize dotenv
 dotenv.config();
@@ -30,7 +31,12 @@ app.use("/api/reservations", reservationRoutes);
 app.use("/api/parking-spaces", parkingSpaceRoutes);
 app.use("/api", apiRouter);
 app.use('/api/checkout', checkoutRoutes); 
-app.get('/', (req, res) => res.redirect('/api/health'));
+app.use('/api/parking-history', parkingHistoryRoutes);
+
+
+
+// Health Check Endpoint
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 // Start the server
 
