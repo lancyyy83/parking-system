@@ -12,7 +12,6 @@ interface DashboardStats {
   total_spaces: number;
 }
 
-// 1. Added Interface for the DB View
 interface LotOccupancy {
   lot_id: number;
   lot_name: string;
@@ -21,6 +20,16 @@ interface LotOccupancy {
   available_count: number;
   occupancy_percentage: number;
   vehicle_type?: string; 
+}
+
+// FIX 1: Added interface to remove "Unexpected any"
+interface ParkedVehicle {
+  sessionId: string;
+  plateNumber: string;
+  brand: string;
+  model: string;
+  vehicleType: string;
+  slot: string;
 }
 
 const containerVariants: Variants = {
@@ -42,18 +51,19 @@ const itemVariants: Variants = {
 
 const Dashboard = () => {
   const [dbStats, setDbStats] = useState<DashboardStats | null>(null);
-  const [parkedVehicles, setParkedVehicles] = useState<any[]>([]);
-  // 2. State to hold your Database View rows
+  
+  // FIX 1: Applied interface here instead of <any[]>
+  const [parkedVehicles, setParkedVehicles] = useState<ParkedVehicle[]>([]);
+  
   const [lotOccupancy, setLotOccupancy] = useState<LotOccupancy[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     try {
-      // 3. Added the fetch for your new PostgreSQL View
       const [statsRes, vehiclesRes, occupancyRes] = await Promise.all([
         fetch('http://localhost:5000/api/dashboard/stats'),
         fetch('http://localhost:5000/api/checkout/parked-vehicles'),
-        fetch('http://localhost:5000/api/dashboard/occupancy') // Make sure this endpoint runs SELECT * FROM lot_occupancy_summary
+        fetch('http://localhost:5000/api/dashboard/occupancy')
       ]);
       
       setDbStats(await statsRes.json());
@@ -111,7 +121,8 @@ const Dashboard = () => {
               <div>
                 <p className="text-sm text-gray-500 font-medium mb-1 uppercase tracking-tight">Total Capacity</p>
                 <p className="text-3xl font-black text-gray-900">{dbStats?.total_spaces || 0}</p>
-                <p className="text-xs text-gray-400 mt-1 font-medium">Defined in parkinglot table</p>
+                {/* FIX 2: Added space to stop spellchecker warning */}
+                <p className="text-xs text-gray-400 mt-1 font-medium">Defined in parking lot table</p>
               </div>
               <div className="bg-gray-100 p-3 rounded-lg text-gray-600">
                 <LayoutGrid size={24} />
@@ -223,7 +234,6 @@ const Dashboard = () => {
         <PageWrapper>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {lotOccupancy.map((lot, index) => {
-              // Extract data straight from your database row
               const occupancyPercent = Number(lot.occupancy_percentage) || 0;
               const isHighOccupancy = occupancyPercent > 80;
 
@@ -259,7 +269,6 @@ const Dashboard = () => {
                       {lot.vehicle_type ? `${lot.vehicle_type} Allowed` : 'General Parking'}
                     </p>
                     <div className="flex gap-1">
-                      {/* Dynamic 5-dot visual indicator */}
                       {[...Array(5)].map((_, i) => (
                         <div 
                           key={i} 
