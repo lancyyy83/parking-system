@@ -55,6 +55,8 @@ const CheckIn = () => {
   const [plateError, setPlateError] = useState('');
   const isPlateValid = vehicleInfo.plateNumber.trim().length > 0 && !plateError;
   const isDetailsFilled = vehicleInfo.brand.trim().length > 0 && vehicleInfo.model.trim().length > 0 && vehicleInfo.color.trim().length > 0;
+  const [reservedReservationId, setReservedReservationId] = useState<number | null>(null);
+  const [reservedSpaceId, setReservedSpaceId] = useState<number | null>(null);
 
   // Port changed from 3000 to 5000 to match backend
   const API_BASE = "http://localhost:5000/api";
@@ -144,10 +146,13 @@ const CheckIn = () => {
       setSelectedLotId(Number(matchingLot.lot_id));
       
       const allowedCategories = getAllowedSpaceTypes(vehicleInfo.vehicleType);
-      const filteredSpaces = (matchingLot.spaces || []).filter((s: any) => 
-        (s.status || '').toLowerCase() === 'available' && 
-        allowedCategories.includes(s.space_type)
-      );
+      const filteredSpaces = (matchingLot.spaces || []).filter((s: any) => {
+        const status = String(s.status || '').toLowerCase();
+        const isAvailable = status === 'available';
+        const isReservedSelected = reservedSpaceId != null && Number(s.space_id) === Number(reservedSpaceId);
+        // Show the reserved space if it’s the one assigned to the reservation
+        return (isAvailable || isReservedSelected) && allowedCategories.includes(s.space_type);
+      });
       
       setSpaces(filteredSpaces);
     } else {
@@ -155,10 +160,13 @@ const CheckIn = () => {
       setSpaces([]);
     }
 
-    // Clear local selection if vehicle type changes
-    setSelectedSpaceId(null);
-    setSelectedSlotCode('');
-    setSelectedSlot('');
+    // Clear local selection if vehicle type changes,
+    // but keep it if we're autofilling a reserved vehicle's assigned slot.
+    if (reservedSpaceId == null) {
+      setSelectedSpaceId(null);
+      setSelectedSlotCode('');
+      setSelectedSlot('');
+    }
   }, [vehicleInfo.vehicleType, parkingLots]);
 
   const availableSlots = useMemo(() => {
@@ -193,6 +201,12 @@ const CheckIn = () => {
           setSelectedSlotCode(firstAvailable.code);
           setSelectedSlot(firstAvailable.code);
         }
+      }
+      // Reserved vehicle already has an assigned slot — skip slot selection.
+      if (reservedReservationId != null && reservedSpaceId != null && selectedSlotCode) {
+        setCurrentStep(3);
+      } else {
+        setCurrentStep(2);
       }
     } else if (currentStep === 2) {
       if (!selectedSpaceId) {
@@ -233,6 +247,7 @@ const CheckIn = () => {
         space_id: selectedSpaceId,
         event_type: 'Entry',
         occurred_at: new Date().toISOString(),
+        reservation_id: reservedReservationId,
       };
 
       const res = await fetch(`${API_BASE}/checkinevent`, {
@@ -260,6 +275,8 @@ const CheckIn = () => {
       setSelectedSpaceId(null);
       setSelectedSlot('');
       setSelectedSlotCode('');
+      setReservedReservationId(null);
+      setReservedSpaceId(null);
       
       setVehicleInfo({
         vehicleType: 'Car',
@@ -284,6 +301,8 @@ const CheckIn = () => {
       setSelectedSpaceId(null);
       setSelectedSlot('');
       setSelectedSlotCode('');
+      setReservedReservationId(null);
+      setReservedSpaceId(null);
       setCurrentStep(1);
     }
   };
@@ -373,23 +392,60 @@ const CheckIn = () => {
                     }
                   }}
                   onBlur={async () => {
-                    const plate = vehicleInfo.plateNumber;
+                    const plate = vehicleInfo.plateNumber.trim();
                     if (!plate) return;
+
+                    // 1) Reserved vehicle lookup (active reservation)
+                    try {
+                      const rr = await fetch(
+                        `${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`
+                      );
+                      if (rr.ok) {
+                        const data = await rr.json();
+                        const rsv = data?.reservation;
+                        if (rsv) {
+                          setVehicleInfo((prev) => ({
+                            ...prev,
+                            vehicleType: (rsv.vehicle_type as VehicleType) || prev.vehicleType,
+                            brand: rsv.brand || prev.brand || '',
+                            model: rsv.model || prev.model || '',
+                            color: rsv.color || prev.color || '',
+                          }));
+
+                          // Auto-select reserved slot so Step 2/3 uses the correct slot
+                          if (rsv.space_id != null) setSelectedSpaceId(Number(rsv.space_id));
+                          if (rsv.space_code) {
+                            setSelectedSlotCode(String(rsv.space_code));
+                            setSelectedSlot(String(rsv.space_code));
+                          }
+                          setReservedReservationId(
+                            rsv.reservation_id != null ? Number(rsv.reservation_id) : null
+                          );
+                          setReservedSpaceId(rsv.space_id != null ? Number(rsv.space_id) : null);
+                          return;
+                        }
+                      }
+                    } catch (err) {
+                      console.error('failed to lookup reservation by plate', err);
+                    }
+
+                    // 2) Fallback: known vehicle lookup
                     try {
                       const r = await fetch(`${API_BASE}/vehicles?plate=${encodeURIComponent(plate)}`);
                       const rows = await r.json();
                       if (rows?.length > 0) {
                         const v = rows[0];
-                        setVehicleInfo((prev) => ({ 
-                          ...prev, 
-                          brand: v.brand || '', 
-                          model: v.model || '', 
+                        setVehicleInfo((prev) => ({
+                          ...prev,
+                          brand: v.brand || '',
+                          model: v.model || '',
                           color: v.color || '',
-                          // 👇 THIS IS THE FIX 👇
-                          vehicleType: (v.vehicle_type as VehicleType) || prev.vehicleType 
+                          vehicleType: (v.vehicle_type as VehicleType) || prev.vehicleType,
                         }));
                       }
-                    } catch (err) { console.error('failed to lookup plate', err); }
+                    } catch (err) {
+                      console.error('failed to lookup plate', err);
+                    }
                   }}
                   maxLength={10}
                   inputMode="text"
