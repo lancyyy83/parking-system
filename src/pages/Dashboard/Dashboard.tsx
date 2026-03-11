@@ -139,7 +139,7 @@ const Dashboard = () => {
         <PageWrapper>
           <motion.div variants={containerVariants} initial="hidden" animate="visible" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             {[
-              { label: 'Total Capacity', value: dbStats?.total_spaces, sub: 'Hardware Limit', icon: <LayoutGrid size={22} />, color: 'gray' },
+              { label: 'Total Capacity', value: dbStats?.total_spaces, sub: 'Space Limit', icon: <LayoutGrid size={22} />, color: 'gray' },
               { label: 'Occupancy Rate', value: `${dbStats?.occupancy_rate || 0}%`, sub: `${dbStats?.active_parked_vehicles || 0} Units In`, icon: <TrendingUp size={22} />, color: 'blue' },
               { label: 'Total Revenue', value: `₱${Number(dbStats?.total_revenue || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}`, sub: 'Net Collection', icon: <DollarSign size={22} />, color: 'green' },
               { label: 'Available Slots', value: dbStats?.available_slots, sub: 'Entry Allowed', icon: <Car size={22} />, color: 'indigo' },

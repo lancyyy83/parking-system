@@ -294,22 +294,52 @@ const CheckOut = () => {
                       <ReceiptText className="text-blue-600" /> Session Summary
                     </h2>
                     <div className="space-y-4">
+                      
+                      {/* --- NEW SUMMARY DETAILS --- */}
                       <div className="flex justify-between items-center text-sm">
-                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Entry Timestamp</span>
-                        <span className="font-medium text-gray-900">{formatDateTime(selectedVehicle.entryTime)}</span>
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Plate Number</span>
+                        <span className="font-bold text-gray-900 uppercase tracking-wide">{selectedVehicle.plateNumber}</span>
                       </div>
+
                       <div className="flex justify-between items-center text-sm">
-                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Current Duration</span>
-                        <span className="font-bold text-blue-600">{calculateDuration(selectedVehicle.entryTime)}</span>
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Vehicle Type</span>
+                        <span className="font-medium text-gray-900">{selectedVehicle.vehicleType}</span>
                       </div>
+
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Parking Slot</span>
+                        <span className="font-medium text-gray-900">Slot {selectedVehicle.slot}</span>
+                      </div>
+
+                      {/* Small divider to separate vehicle details from time details */}
+                      <div className="border-t border-gray-100 pt-3 mt-1 space-y-4">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Entry Time</span>
+                          <span className="font-medium text-gray-900">{formatDateTime(selectedVehicle.entryTime)}</span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Exit Time</span>
+                          {/* We use currentTime.toISOString() so it plays nicely with your formatDateTime function */}
+                          <span className="font-medium text-gray-900">{formatDateTime(currentTime.toISOString())}</span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Current Duration</span>
+                          <span className="font-bold text-blue-600">{calculateDuration(selectedVehicle.entryTime)}</span>
+                        </div>
+                      </div>
+
+                      {/* --- EXISTING TOTAL BLOCK --- */}
                       <div className="pt-4 border-t border-dashed border-gray-200">
-                         <div className="bg-gray-900 rounded-xl p-6 text-white text-center shadow-lg">
+                        <div className="bg-gray-900 rounded-xl p-6 text-white text-center shadow-lg">
                             <p className="text-gray-400 text-xs uppercase font-bold tracking-[0.2em] mb-1">Estimated Total</p>
                             <h3 className="text-4xl font-black">
                               ₱{calculateLiveFee(selectedVehicle).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                             </h3>
-                         </div>
+                        </div>
                       </div>
+                      
                     </div>
                   </div>
 
