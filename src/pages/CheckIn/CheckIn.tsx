@@ -392,15 +392,14 @@ const CheckIn = () => {
                     }
                   }}
                   onBlur={async () => {
-                    const plate = vehicleInfo.plateNumber;
-                  onChange={(e) => setVehicleInfo({ ...vehicleInfo, plateNumber: e.target.value.toUpperCase() })}
-onBlur={async () => {
                     const plate = vehicleInfo.plateNumber.trim();
                     if (!plate) return;
 
                     // 1) Reserved vehicle lookup (active reservation)
                     try {
-                      const rr = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`);
+                      const rr = await fetch(
+                        `${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`
+                      );
                       if (rr.ok) {
                         const data = await rr.json();
                         const rsv = data?.reservation;
@@ -413,13 +412,15 @@ onBlur={async () => {
                             color: rsv.color || prev.color || '',
                           }));
 
-                          // Auto-select reserved slot so Step 2 shows the correct slot
+                          // Auto-select reserved slot so Step 2/3 uses the correct slot
                           if (rsv.space_id != null) setSelectedSpaceId(Number(rsv.space_id));
                           if (rsv.space_code) {
                             setSelectedSlotCode(String(rsv.space_code));
                             setSelectedSlot(String(rsv.space_code));
                           }
-                          setReservedReservationId(rsv.reservation_id != null ? Number(rsv.reservation_id) : null);
+                          setReservedReservationId(
+                            rsv.reservation_id != null ? Number(rsv.reservation_id) : null
+                          );
                           setReservedSpaceId(rsv.space_id != null ? Number(rsv.space_id) : null);
                           return;
                         }
