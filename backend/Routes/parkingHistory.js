@@ -15,9 +15,29 @@ router.get('/', async (req, res) => {
       sort_by = 'entry_time',
       sort_order = 'desc',
     } = req.query;
+
+    // GET /api/parking-history/months
+router.get('/months', async (req, res) => {
+  try {
+    const query = `
+      SELECT DISTINCT TO_CHAR(entry_time, 'YYYY-MM') AS month_value,
+                      TO_CHAR(entry_time, 'Mon YYYY') AS month_label
+      FROM vw_parking_history
+      ORDER BY month_value DESC
+    `;
+    const result = await pool.query(query);
+    res.json({
+      success: true,
+      months: result.rows.map(r => ({ label: r.month_label, value: r.month_value })),
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Failed to fetch months' });
+  }
+});
      
     console.log('Received query params:', req.query);
-console.log('monthFilter received:', monthFilter);
+    console.log('monthFilter received:', monthFilter);
     const pageNum = Math.max(1, parseInt(page, 10));
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
     const offset = (pageNum - 1) * limitNum;
