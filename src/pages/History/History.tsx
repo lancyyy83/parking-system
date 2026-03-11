@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Download, Car, Motorbike, AlertCircle, Loader2 } from 'lucide-react';
+import { Search, Download, Car, Motorbike, AlertCircle, Loader2, Clock } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
 import {
   Breadcrumb,
@@ -54,6 +54,12 @@ const History = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+    // Real-time clock
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
   
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -372,9 +378,15 @@ const History = () => {
         
         <div className="w-full pb-10">
           {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 mb-1">Parking History</h1>
-            <p className="text-gray-600">View all completed parking sessions</p>
+          <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-1">Parking History</h1>
+              <p className="text-gray-600">View all completed parking sessions</p>
+            </div>  
+            <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-lg border border-gray-200 shadow-sm">
+              <Clock className="text-blue-600" size={18} />
+              <span className="font-mono font-bold text-gray-800">{currentTime.toLocaleTimeString()}</span>
+            </div>
           </div>
           
           {/* Stats */}
