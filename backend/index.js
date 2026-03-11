@@ -12,6 +12,7 @@ import parkingHistoryRoutes from "./Routes/parkingHistory.js";
 import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
 import ratesRoutes from "./Routes/rates.js";
+import reportsRoutes from "./Routes/Reports.js";
 
 dotenv.config();
 
@@ -31,7 +32,7 @@ app.use("/api/parking-spaces", parkingSpaceRoutes);
 app.use("/api", apiRouter);
 app.use('/api/checkout', checkoutRoutes); 
 app.use('/api/parking-history', parkingHistoryRoutes);
-
+app.use("/api/reports", reportsRoutes);
 
 
 // Health Check Endpoint
