@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom'; // --- FIX 1: ADDED THIS IMPORT
 import Layout from '../../components/Layout';
 import { 
   Search, 
@@ -23,7 +24,6 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-// 1. Define the Interface to fix "Unexpected any" errors
 interface ParkedVehicleData {
   vehicleId: number;
   plateNumber: string;
@@ -55,8 +55,8 @@ const itemVariants: Variants = {
 };
 
 const CheckOut = () => {
-  // Fixes "refreshParkingData is never read" by using it in checkout logic
   const { refreshParkingData } = useParking();
+  const [searchParams, setSearchParams] = useSearchParams(); // --- FIX 2: INITIALIZED URL LISTENER
   
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -68,24 +68,38 @@ const CheckOut = () => {
   const [selectedVehicle, setSelectedVehicle] = useState<ParkedVehicleData | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('Cash');
 
-  // 2. Renamed to fetchParkedVehicles to fix "Cannot find name" error
   const fetchParkedVehicles = useCallback(async () => {
     try {
       const response = await fetch('http://localhost:5000/api/checkout/parked-vehicles');
       const data = await response.json();
       setParkedVehicles(data);
       
-      // Keep selection if it still exists, otherwise clear
-      if (selectedVehicle) {
+      // --- FIX 3: THIS CONNECTS DASHBOARD CLICKS TO THE CHECKOUT AUTO-SELECT
+      const plateFromUrl = searchParams.get('plate');
+      
+      if (plateFromUrl) {
+        // Find the vehicle that matches the URL parameter
+        const autoSelect = data.find((v: ParkedVehicleData) => 
+          v.plateNumber.toLowerCase() === plateFromUrl.toLowerCase()
+        );
+        
+        if (autoSelect) {
+          setSelectedVehicle(autoSelect);
+          // Optional: clear the URL so if they refresh, it doesn't stay locked
+          setSearchParams({}, { replace: true });
+        }
+      } else if (selectedVehicle) {
+        // Normal behavior if no URL parameter
         const exists = data.find((v: ParkedVehicleData) => v.sessionId === selectedVehicle.sessionId);
         if (!exists) setSelectedVehicle(null);
       }
+      
     } catch (error) {
       console.error("Error fetching vehicles:", error);
     } finally {
       setLoading(false);
     }
-  }, [selectedVehicle]);
+  }, [selectedVehicle, searchParams, setSearchParams]);
 
   useEffect(() => {
     fetchParkedVehicles();
@@ -106,7 +120,6 @@ const CheckOut = () => {
     const base = parseFloat(vehicle.baseRate);
     const hourly = parseFloat(vehicle.hourlyRate);
 
-    // Logic: 1st hour is base rate, additional hours are hourly rate
     return totalHours <= 4 ? base : base + ((totalHours - 4) * hourly); 
   };
 
@@ -142,7 +155,6 @@ const CheckOut = () => {
         setShowSuccessModal(true);
         setSelectedVehicle(null);
         
-        // REFRESH DATA WITHOUT PAGE RELOAD
         await fetchParkedVehicles();
         refreshParkingData(); 
       } else {
@@ -208,8 +220,8 @@ const CheckOut = () => {
             
             {/* Left Column: List */}
             <div className="xl:col-span-7">
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div className="p-6 border-b border-gray-100">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col h-175">
+                <div className="p-6 border-b border-gray-100 bg-gray-50/30">
                   <div className="relative">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                     <input
@@ -217,12 +229,13 @@ const CheckOut = () => {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search plate number or slot..."
-                      className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full pl-12 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all outline-none shadow-sm"
                     />
                   </div>
                 </div>
 
-                <div className="max-h-150 overflow-y-auto p-4">
+                {/* --- FIX 4: ADDED .no-scrollbar TO THIS CONTAINER --- */}
+                <div className="flex-1 overflow-y-auto p-4 no-scrollbar">
                   {loading ? (
                     <div className="py-12 text-center text-gray-400">Loading parked vehicles...</div>
                   ) : filteredVehicles.length === 0 ? (
@@ -240,7 +253,7 @@ const CheckOut = () => {
                             : 'border-gray-100 hover:border-gray-300 hover:bg-gray-50'
                           }`}
                         >
-                          <div className={`p-3 rounded-lg ${selectedVehicle?.sessionId === vehicle.sessionId ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                          <div className={`p-3 rounded-lg ${selectedVehicle?.sessionId === vehicle.sessionId ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-100 text-gray-500'}`}>
                             {vehicle.vehicleType === 'Motorcycle' ? <Motorbike size={24} /> : <Car size={24} />}
                           </div>
                           <div className="flex-1">
@@ -250,10 +263,14 @@ const CheckOut = () => {
                                 <p className="text-sm text-gray-500 font-medium uppercase tracking-tight">{vehicle.vehicleType} • {vehicle.brand} {vehicle.model}</p>
                               </div>
                               <div className="text-right">
-                                <span className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded uppercase tracking-wider">
+                                <span className={`text-xs font-bold px-2 py-1 rounded uppercase tracking-wider ${
+                                  selectedVehicle?.sessionId === vehicle.sessionId 
+                                  ? 'text-white bg-blue-500' 
+                                  : 'text-blue-600 bg-blue-100'
+                                }`}>
                                   Slot {vehicle.slot}
                                 </span>
-                                <div className="flex items-center gap-1 mt-2 text-gray-500">
+                                <div className={`flex items-center justify-end gap-1 mt-2 ${selectedVehicle?.sessionId === vehicle.sessionId ? 'text-blue-800' : 'text-gray-500'}`}>
                                   <Clock size={14} />
                                   <span className="text-sm font-semibold">{calculateDuration(vehicle.entryTime)}</span>
                                 </div>
@@ -306,8 +323,8 @@ const CheckOut = () => {
                             onClick={() => setPaymentMethod(method)}
                             className={`py-3 rounded-lg border-2 font-bold transition-all text-sm ${
                               paymentMethod === method 
-                              ? 'border-blue-600 bg-blue-50 text-blue-600' 
-                              : 'border-gray-100 text-gray-400 hover:border-gray-200'
+                              ? 'border-blue-600 bg-blue-50 text-blue-600 shadow-sm' 
+                              : 'border-gray-100 text-gray-400 hover:border-gray-200 hover:bg-gray-50'
                             }`}
                           >
                             {method}
@@ -325,7 +342,7 @@ const CheckOut = () => {
                   </div>
                 </motion.div>
               ) : (
-                <div className="h-100 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-gray-50/50">
+                <div className="h-175 border-2 border-dashed border-gray-200 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-gray-50/50">
                   <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-gray-100 mb-6">
                     <Car className="text-gray-300" size={40} />
                   </div>
@@ -382,6 +399,13 @@ const CheckOut = () => {
         </Modal>
 
       </PageWrapper>
+
+      {/* --- FIX 5: CSS TO HIDE THE SCROLLBAR --- */}
+      <style>{`
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
+
     </Layout>
   );
 };

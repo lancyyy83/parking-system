@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Download, Car, Motorbike, AlertCircle, Loader2 } from 'lucide-react';
+import { Search, Download, Car, Motorbike, AlertCircle, Loader2, Clock } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
 import {
   Breadcrumb,
@@ -36,6 +36,9 @@ interface ParkingHistoryEntry {
 }
 
 const History = () => {
+  const [availableMonths, setAvailableMonths] = useState<{ label: string, value: string }[]>([{ label: 'All Time', value: 'All Time' }]);
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
   const [currentTime, setCurrentTime] = useState(new Date());
   const [history, setHistory] = useState<ParkingHistoryEntry[]>([]);
   const [pagination, setPagination] = useState({
@@ -52,9 +55,36 @@ const History = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+    // Real-time clock
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+  
+
   const [searchQuery, setSearchQuery] = useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
   const [monthFilter, setMonthFilter] = useState('All Time');
+  const [statusTab, setStatusTab] = useState<'all' | 'parked' | 'completed'>('all');
+  const tabIndex =
+    statusTab === 'all' ? 0 :
+    statusTab === 'parked' ? 1 :
+    2;
+  useEffect(() => {
+    const tabIndex =
+      statusTab === 'all' ? 0 :
+      statusTab === 'parked' ? 1 :
+      2;
+
+    const currentTab = tabsRef.current[tabIndex];
+
+    if (currentTab) {
+      setIndicatorStyle({
+        left: currentTab.offsetLeft,
+        width: currentTab.offsetWidth
+      });
+    }
+  }, [statusTab]); 
 
   // Month options (newest first)
   const monthOptions = useMemo(() => {
@@ -85,7 +115,23 @@ const History = () => {
     if (minutes > 0) return `${minutes}m`;
     return 'Just now';
   };
-
+  useEffect(() => {
+    if (monthFilter !== 'All Time') {
+      params.set('monthFilter', monthFilter); // send as "YYYY-MM"
+    }
+    const fetchMonths = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/parking-history/months');
+        const json = await res.json();
+        if (json.success) {
+          setAvailableMonths([{ label: 'All Time', value: 'All Time' }, ...json.months]);
+        }
+      } catch (err) {
+        console.error('Failed to fetch months:', err);
+      }
+    };
+    fetchMonths();
+  }, []);
   // Fetch data
   useEffect(() => {
     const fetchHistory = async () => {
@@ -100,7 +146,11 @@ const History = () => {
 
         if (searchQuery.trim()) params.set('plate', searchQuery.trim());
         if (vehicleTypeFilter !== 'All Types') params.set('vehicle_type', vehicleTypeFilter);
-        if (monthFilter !== 'All Time') params.set('monthFilter', monthFilter);
+        if (monthFilter !== 'All Time') {
+          const [year, month] = monthFilter.split('-'); // e.g., "2026-03"
+          params.set('year', year);
+          params.set('month', month);
+        }
 
         const url = `http://localhost:5000/api/parking-history?${params.toString()}`;
         const response = await fetch(url, {
@@ -162,7 +212,7 @@ const History = () => {
   };
 
   const formatDuration = (minutes: number | null) => {
-    if (minutes == null || minutes <= 0) return '—';
+    if (minutes == null || minutes <= 0) return '< 1m';
     const hrs = Math.floor(minutes / 60);
     const mins = minutes % 60;
     if (hrs > 0) return `${hrs}h ${mins}m`;
@@ -177,8 +227,10 @@ const History = () => {
     }
   };
 
+  
+
   const handleExport = () => {
-    if (history.length === 0) return;
+    if (filteredHistory.length === 0) return;
 
     const csvRows = [
       ['Date & Time', 'Plate Number', 'Vehicle Type', 'Slot', 'Duration', 'Fee', 'Status'],
@@ -202,6 +254,25 @@ const History = () => {
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  const tabCounts = useMemo(() => {
+    let parked = 0;
+    let completed = 0;
+
+    history.forEach((entry) => {
+      if (entry.status?.toLowerCase() === 'completed') {
+        completed++;
+      } else {
+        parked++;
+      }
+    });
+
+    return {
+      all: history.length,
+      parked,
+      completed
+    };
+  }, [history]);
 
   const renderPageNumbers = () => {
     const pages: React.ReactNode[] = [];
@@ -256,6 +327,31 @@ const History = () => {
     return pages;
   };
 
+  const filteredHistory = useMemo(() => {
+    if (statusTab === 'all') return history;
+
+    if (statusTab === 'parked') {
+      return history.filter(
+        (entry) => entry.status?.toLowerCase() !== 'completed'
+      );
+    }
+
+    if (statusTab === 'completed') {
+      return history.filter(
+        (entry) => entry.status?.toLowerCase() === 'completed'
+      );
+    }
+
+    return history;
+  }, [history, statusTab]);
+
+  const indicatorColor =
+  statusTab === 'all'
+    ? '#111827'     // gray-900
+    : statusTab === 'parked'
+    ? '#2563eb'     // blue-600
+    : '#16a34a';    // green-600
+
   return (
     <Layout>
       <Breadcrumb className="mb-4">
@@ -282,29 +378,17 @@ const History = () => {
         
         <div className="w-full pb-10">
           {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 mb-1">Parking History</h1>
-            <p className="text-gray-600">View all completed parking sessions</p>
-          </div>
-
-          {/* Month Filter */}
-          <div className="mb-6 flex justify-end">
-            <div className="flex items-center gap-3">
-              <label className="text-sm font-medium text-gray-700">Month:</label>
-              <select
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm min-w-[160px]"
-              >
-                {monthOptions.map(opt => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+          <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-1">Parking History</h1>
+              <p className="text-gray-600">View all completed parking sessions</p>
+            </div>  
+            <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-lg border border-gray-200 shadow-sm">
+              <Clock className="text-blue-600" size={18} />
+              <span className="font-mono font-bold text-gray-800">{currentTime.toLocaleTimeString()}</span>
             </div>
           </div>
-
+          
           {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
@@ -326,42 +410,122 @@ const History = () => {
           </div>
 
           {/* Filters + Export */}
-          <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-200 mb-6">
-            <div className="flex flex-col md:flex-row gap-4 items-end">
-              <div className="flex-1 relative">
+          <div className="bg-white rounded-xl shadow-md p-5 border border-gray-200 mb-6 flex flex-col md:flex-row gap-4 items-end md:items-center justify-between">
+            <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
+              {/* Search */}
+              <div className="relative w-245">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="Search plate number or slot..."
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm"
+                  placeholder="Search plate or slot..."
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-0 focus:shadow-sm text-sm transition"
                 />
               </div>
-              <select
-                value={vehicleTypeFilter}
-                onChange={e => setVehicleTypeFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm min-w-[160px]"
-              >
-                <option>All Types</option>
-                <option>Car</option>
-                <option>Motorcycle</option>
-                <option>Van</option>
-                <option>Truck</option>
-              </select>
-              <button
-                onClick={handleExport}
-                disabled={history.length === 0}
-                className="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Download size={18} />
-                Export CSV
-              </button>
-            </div>
-          </div>
+              {/* Month Filter */}
+              <div className="relative min-w-[160px]">
+                <select
+                  value={monthFilter}
+                  onChange={(e) => setMonthFilter(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:ring-0 focus:shadow-sm transition"
+                >
 
+                  {availableMonths.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+
+              {/* Vehicle Type Filter */}
+              <div className="relative min-w-[160px]">
+                <select
+                  value={vehicleTypeFilter}
+                  onChange={e => setVehicleTypeFilter(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:ring-0 focus:shadow-sm transition"
+                >
+                  <option>All Types</option>
+                  <option>Car</option>
+                  <option>Motorcycle</option>
+                  <option>Van</option>
+                  <option>Truck</option>
+                </select>
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            {/* Export Button */}
+            <button
+              onClick={handleExport}
+              disabled={filteredHistory.length === 0}
+              className="flex items-center gap-2 px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Download size={18} />
+              Export CSV
+            </button>
+          </div>
+          
+          {/* Modern Tabs */}
+          <div className="relative inline-flex">
+
+            {['all', 'parked', 'completed'].map((tab, idx) => {
+              const isSelected = statusTab === tab;
+              const label = tab.charAt(0).toUpperCase() + tab.slice(1);
+              const count = filteredHistory.length;
+
+              const selectedTextColor =
+                tab === 'all' ? 'text-gray-900' :
+                tab === 'parked' ? 'text-blue-600' :
+                'text-green-600';
+
+              const badgeColor =
+                tab === 'all' ? 'bg-gray-900 text-white' :
+                tab === 'parked' ? 'bg-blue-600 text-white' :
+                'bg-green-600 text-white';
+
+              return (
+                <button
+                  key={tab}
+                  ref={(el) => (tabsRef.current[idx] = el)}
+                  onClick={() => setStatusTab(tab as any)}
+                  className={`relative z-10 px-5 py-2.5 text-sm font-medium transition-all
+                    ${isSelected
+                      ? '-translate-y-[1px] bg-white border-t border-l border-r border-gray-300 rounded-t-lg shadow-sm ' + selectedTextColor
+                      : 'bg-gray-100 text-gray-500 hover:text-gray-700 border-b border-gray-200 rounded-t-lg'
+                    }
+                  `}
+                >
+                  {label}
+                  {isSelected && (
+                    <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${badgeColor}`}>
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Sliding Indicator */}
+            <span
+              className="absolute z-10 bottom-[1px] h-[3px] rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: indicatorStyle.width * 0.6,
+                left: indicatorStyle.left + (indicatorStyle.width - indicatorStyle.width * 0.6) / 2,
+                backgroundColor: indicatorColor
+              }}
+            />
+          </div>
           {/* Table Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-tr-xl rounded-br-xl rounded-bl-xl shadow-sm border border-gray-200 border-t-0 overflow-hidden">                        
             <div className="p-5 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">Session History</h2>
             </div>
@@ -397,14 +561,14 @@ const History = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
-                      {history.length === 0 ? (
+                      {filteredHistory.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-12 py-16 text-center text-gray-500">
                             No parking sessions found for the selected filters
                           </td>
                         </tr>
                       ) : (
-                        history.map((entry) => (
+                        filteredHistory.map((entry) => (
                           <tr key={entry.session_id} className="hover:bg-gray-50">
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {formatDateTime(entry.entry_time)}

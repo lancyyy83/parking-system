@@ -2,7 +2,6 @@ import express from 'express';
 import pool from '../db.js';
 import { randomUUID } from 'crypto';
 
-
 const router = express.Router();
 
 /**
@@ -27,7 +26,6 @@ router.get('/vehicles', async (req, res) => {
 /**
  * POST /entry
  * Lightweight endpoint to create an Entry event with a generated session_id.
- * Body: { vehicle_id, space_id }
  */
 router.post('/entry', async (req, res) => {
   const { vehicle_id, space_id } = req.body;
@@ -58,7 +56,6 @@ router.post('/entry', async (req, res) => {
 
 /**
  * 2. PARKING LOTS
- * Get all lots with their associated spaces nested inside
  */
 router.get('/parkinglots', async (req, res) => {
   try {
@@ -79,7 +76,6 @@ router.get('/parkinglots', async (req, res) => {
 
 /**
  * 3. PARKING SPACES
- * Get list of spaces with optional status filters
  */
 router.get('/parkingspaces', async (req, res) => {
   const { available, space_type } = req.query;
@@ -109,8 +105,7 @@ router.get('/parkingspaces', async (req, res) => {
 });
 
 /**
- * 4. UPDATE SPACE STATUS (The Missing Fix)
- * This handles the "reserve" and "release" logic from your frontend
+ * 4. UPDATE SPACE STATUS
  */
 router.patch('/parkingspace/:id', async (req, res) => {
   const { id } = req.params;
@@ -121,7 +116,6 @@ router.patch('/parkingspace/:id', async (req, res) => {
   }
 
   try {
-    // Note: space_id is the primary key in your DB
     const result = await pool.query(
       'UPDATE parkingspace SET status = $1 WHERE space_id = $2 RETURNING *',
       [status, id]
@@ -139,16 +133,12 @@ router.patch('/parkingspace/:id', async (req, res) => {
 });
 
 /**
- * 5. CHECK-IN EVENT (Transaction)
- * Finalizes the check-in by logging the event and ensuring space is Occupied
- */
-/**
- * 5. CHECK-IN EVENT (Transaction)
+ * 5. CHECK-IN EVENT (Transaction with Strict Validation)
  */
 router.post('/checkinevent', async (req, res) => {
-  const { vehicle, space_id, event_type } = req.body; // Removed occurred_at from body
-  
-  if (!vehicle?.plate_number || !space_id || !event_type) {
+  const { vehicle, space_id, event_type } = req.body; 
+
+  if (!vehicle?.plate_number || !space_id) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
@@ -156,62 +146,92 @@ router.post('/checkinevent', async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // 5a. Find or create vehicle
-    const vehicleRes = await client.query('SELECT vehicle_id FROM vehicle WHERE plate_number = $1', [vehicle.plate_number]);
-    let vehicle_id;
+    // 1. GET SLOT STATUS AND ALLOWED TYPE
+    const spaceCheck = await client.query(
+      `SELECT ps.status, pl.vehicle_type AS allowed_type 
+       FROM public.parkingspace ps
+       JOIN public.parkinglot pl ON ps.lot_id = pl.lot_id
+       WHERE ps.space_id = $1`,
+      [space_id]
+    );
+
+    if (spaceCheck.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Parking space not found.' });
+    }
+
+    const { status, allowed_type } = spaceCheck.rows[0];
+
+    if (status !== 'Available' && status !== 'Reserved') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: `You cannot park here. Space is already ${status.toLowerCase()}.` });
+    }
+
+    // 2. FIND TRUE VEHICLE TYPE FROM DB (The Security Fix)
+    const vehicleRes = await client.query('SELECT vehicle_id, vehicle_type FROM public.vehicle WHERE plate_number = $1', [vehicle.plate_number]);
     
+    let vehicle_id;
+    let actualVehicleType;
+
     if (vehicleRes.rows.length > 0) {
+      // Vehicle exists: Ignore the frontend, use the DB's truth
       vehicle_id = vehicleRes.rows[0].vehicle_id;
+      actualVehicleType = vehicleRes.rows[0].vehicle_type;
+
+      // Double Parking Check
+      const activeCheck = await client.query(
+        `SELECT checkin_id FROM public.checkinevent e1
+         WHERE vehicle_id = $1 AND event_type = 'Entry' 
+         AND NOT EXISTS (SELECT 1 FROM public.checkinevent e2 WHERE e2.session_id = e1.session_id AND e2.event_type = 'Exit')`,
+        [vehicle_id]
+      );
+
+      if (activeCheck.rows.length > 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: `Action Denied: Vehicle ${vehicle.plate_number} is already parked inside.` });
+      }
+
     } else {
+      // New Vehicle: Use the frontend's provided type and insert it
+      actualVehicleType = vehicle.vehicle_type;
+      
       const insertV = await client.query(
-        'INSERT INTO vehicle (plate_number, brand, model, color, vehicle_type) VALUES ($1,$2,$3,$4,$5) RETURNING vehicle_id',
-        [vehicle.plate_number, vehicle.brand || '', vehicle.model || '', vehicle.color || null, vehicle.vehicle_type || 'Car']
+        'INSERT INTO public.vehicle (plate_number, brand, model, color, vehicle_type) VALUES ($1,$2,$3,$4,$5) RETURNING vehicle_id',
+        [vehicle.plate_number, vehicle.brand || '', vehicle.model || '', vehicle.color || null, actualVehicleType]
       );
       vehicle_id = insertV.rows[0].vehicle_id;
     }
 
-    // 5b. Insert the Check-In Event
+    // 3. STRICT TYPE VALIDATION (Using the actualVehicleType we verified above)
+    const normalizedAllowed = String(allowed_type).trim().toLowerCase();
+    const normalizedInput = String(actualVehicleType).trim().toLowerCase();
+
+    if (normalizedAllowed !== normalizedInput) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: `Access Denied: You cannot park a ${actualVehicleType} in a zone restricted to ${allowed_type}s.` 
+      });
+    }
+
+    // 4. EXECUTE CHECK-IN
     const sessionId = randomUUID();
-    const insertEvent = await client.query(
-      `INSERT INTO checkinevent 
-       (reservation_id, vehicle_id, event_type, occurred_at, space_id, session_id) 
-       VALUES ($1, $2, $3, NOW(), $4, $5) 
-       RETURNING *`,
-      [null, vehicle_id, event_type, space_id, sessionId]
+    await client.query(
+      `INSERT INTO public.checkinevent (vehicle_id, event_type, occurred_at, space_id, session_id) 
+       VALUES ($1, 'Entry', NOW(), $2, $3)`,
+      [vehicle_id, space_id, sessionId]
     );
 
-    // 5c. Update Space status
-    await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Occupied', space_id]);
+    await client.query('UPDATE public.parkingspace SET status = $1 WHERE space_id = $2', ['Occupied', space_id]);
 
     await client.query('COMMIT');
-    
-    // Return the session_id so React can track it
-    res.status(201).json({ 
-      success: true, 
-      checkin: insertEvent.rows[0],
-      session_id: sessionId 
-    });
+    res.status(201).json({ success: true, session_id: sessionId });
+
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error('Transaction Error:', err);
-    res.status(500).json({ error: 'Check-in transaction failed' });
+    console.error('Check-in error:', err);
+    res.status(500).json({ error: 'Server error during check-in.' });
   } finally {
     client.release();
-  }
-});
-
-// Update parking space status
-router.patch('/parkingspace/:id', async (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
-  if (!status) return res.status(400).json({ error: 'Missing status' });
-  try {
-    const result = await pool.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2 RETURNING *', [status, id]);
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Space not found' });
-    res.json(result.rows[0]);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to update space' });
   }
 });
 

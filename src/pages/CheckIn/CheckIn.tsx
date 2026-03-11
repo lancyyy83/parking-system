@@ -65,15 +65,11 @@ const CheckIn = () => {
 
   const getAllowedSpaceTypes = (vt: VehicleType) => {
     switch (vt) {
-      case 'Motorcycle':
-        return ['General'];
-      case 'Car':
-        return ['General', 'Reserved', 'EV'];
+      case 'Motorcycle': return ['General'];
+      case 'Car': return ['General', 'Reserved', 'EV'];
       case 'Van':
-      case 'Truck':
-        return ['General', 'Reserved'];
-      default:
-        return ['General'];
+      case 'Truck': return ['General', 'Reserved'];
+      default: return ['General'];
     }
   };
 
@@ -99,7 +95,7 @@ const CheckIn = () => {
 
   const getSlotIcon = (space_type: string) => {
     switch (space_type) {
-      case 'ADA': return <Motorbike size={18} />; // fallback icon choices
+      case 'ADA': return <Motorbike size={18} />; 
       case 'EV': return <Car size={18} />;
       case 'Reserved': return <Car size={18} />;
       case 'General': return <Car size={18} />;
@@ -120,14 +116,13 @@ const CheckIn = () => {
     setShowPrintSuccess(true);
   };
 
-  // Fetch parking lots (with nested spaces) and populate lot selector
+  // 1. Fetch parking lots (with nested spaces)
   useEffect(() => {
     const load = async () => {
       try {
         const res = await fetch(`${API_BASE}/parkinglots`);
         const data = await res.json();
         setParkingLots(data || []);
-        // do not auto-select a lot; wait for user choice
         setSpaces([]);
       } catch (err) {
         console.error('Failed to load parking lots', err);
@@ -136,47 +131,32 @@ const CheckIn = () => {
     load();
   }, []);
 
-  // Re-filter available spaces when vehicle type or selected lot changes
+  // 2. STRICT FILTERING: Only show the lot that matches the vehicle type exactly
   useEffect(() => {
-    // If the currently selected lot is incompatible with the vehicle type, or no lot selected,
-    // try to auto-select a lot whose `vehicle_type` matches the chosen vehicle type.
-    const currentLot = parkingLots.find(l => Number(l.lot_id) === Number(selectedLotId));
-    if (!currentLot || (currentLot.vehicle_type && String(currentLot.vehicle_type) !== String(vehicleInfo.vehicleType))) {
-      const match = parkingLots.find(l => String(l.vehicle_type) === String(vehicleInfo.vehicleType));
-      if (match) {
-        setSelectedLotId(Number(match.lot_id));
-      } else {
-        setSelectedLotId(null);
-        setSpaces([]);
-      }
-    }
+    const matchingLot = parkingLots.find(
+      (l) => String(l.vehicle_type).trim().toLowerCase() === String(vehicleInfo.vehicleType).trim().toLowerCase()
+    );
 
-    // Now compute spaces for the (possibly updated) selected lot
-    const lot = parkingLots.find(l => Number(l.lot_id) === Number(selectedLotId));
-    if (!lot) {
+    if (matchingLot) {
+      setSelectedLotId(Number(matchingLot.lot_id));
+      
+      const allowedCategories = getAllowedSpaceTypes(vehicleInfo.vehicleType);
+      const filteredSpaces = (matchingLot.spaces || []).filter((s: any) => 
+        (s.status || '').toLowerCase() === 'available' && 
+        allowedCategories.includes(s.space_type)
+      );
+      
+      setSpaces(filteredSpaces);
+    } else {
+      setSelectedLotId(null);
       setSpaces([]);
-      return;
     }
 
-    const allowed = getAllowedSpaceTypes(vehicleInfo.vehicleType);
-    const available = (lot.spaces || []).filter((s: any) => (s.status || '').toLowerCase() === 'available' && allowed.includes(s.space_type));
-    setSpaces(available);
-
-    // if currently selected space is no longer allowed, release it
-    if (selectedSpaceId) {
-      const sel = (lot.spaces || []).find((s: any) => Number(s.space_id) === Number(selectedSpaceId));
-      if (!sel || !allowed.includes(sel.space_type)) {
-        (async () => {
-          try {
-            await updateSpaceStatus(selectedSpaceId, 'Available');
-          } catch (e) { /* ignore */ }
-        })();
-        setSelectedSpaceId(null);
-        setSelectedSlot('');
-        setSelectedSlotCode('');
-      }
-    }
-  }, [vehicleInfo.vehicleType, selectedLotId, parkingLots]);
+    // Clear local selection if vehicle type changes
+    setSelectedSpaceId(null);
+    setSelectedSlotCode('');
+    setSelectedSlot('');
+  }, [vehicleInfo.vehicleType, parkingLots]);
 
   const availableSlots = useMemo(() => {
     return spaces.map(s => ({
@@ -209,17 +189,7 @@ const CheckIn = () => {
   const handleBack = () => {
     if (currentStep > 1) {
       if (currentStep === 2 && selectedSpaceId) {
-        (async () => {
-          try {
-            await fetch(`${API_BASE}/parkingspace/${selectedSpaceId}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'Available' }),
-            });
-          } catch (err) {
-            console.error('Failed to release space', err);
-          }
-        })();
+        // Just clear the visual selection. DO NOT touch the database!
         setSelectedSpaceId(null);
         setSelectedSlot('');
         setSelectedSlotCode('');
@@ -228,28 +198,11 @@ const CheckIn = () => {
     }
   };
 
-  const updateSpaceStatus = async (spaceId: number | null, status: string) => {
-    if (!spaceId) return false;
-    try {
-      const res = await fetch(`${API_BASE}/parkingspace/${spaceId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) throw new Error('Failed to update space');
-      return true;
-    } catch (err) {
-      console.error(err);
-      return false;
-    }
-  };
-
   const handleCheckIn = () => {
     setShowSummaryModal(true);
   };
 
   const confirmCheckIn = async () => {
-    checkIn(vehicleInfo, selectedSlotCode || '', remarks);
     try {
       const payload = {
         vehicle: {
@@ -270,20 +223,50 @@ const CheckIn = () => {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to save checkin');
+      // Safely parse the response
+      let data;
+      try {
+        data = await res.json();
+      } catch (e) {
+        data = { error: "Server error occurred. Please check your connection." };
       }
 
+      if (!res.ok) {
+        // Throw the exact error sent by Express (e.g., "Vehicle is already parked")
+        throw new Error(data.error || 'Failed to save checkin');
+      }
+
+      // --- SUCCESS LOGIC ---
+      checkIn(vehicleInfo, selectedSlotCode || '', remarks); 
       setShowSummaryModal(false);
       setSelectedSpaceId(null);
       setSelectedSlot('');
       setSelectedSlotCode('');
+      
+      setVehicleInfo({
+        vehicleType: 'Car',
+        plateNumber: '',
+        brand: '',
+        model: '',
+        color: '',
+      });
+      setCurrentStep(1); 
+      
       setShowSuccessModal(true);
+
     } catch (err: any) {
       console.error(err);
+      
+      // Close summary, show the error
+      setShowSummaryModal(false); 
       setErrorMessage(err.message || 'Failed to save check-in');
       setShowErrorModal(true);
+      
+      // Auto-reset to Step 1 and clear the slot so they can't force it through
+      setSelectedSpaceId(null);
+      setSelectedSlot('');
+      setSelectedSlotCode('');
+      setCurrentStep(1);
     }
   };
 
@@ -358,7 +341,7 @@ const CheckIn = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Plate Number *</label>
                 <input type="text" value={vehicleInfo.plateNumber}
                   onChange={(e) => setVehicleInfo({ ...vehicleInfo, plateNumber: e.target.value.toUpperCase() })}
-                  onBlur={async () => {
+onBlur={async () => {
                     const plate = vehicleInfo.plateNumber;
                     if (!plate) return;
                     try {
@@ -366,7 +349,14 @@ const CheckIn = () => {
                       const rows = await r.json();
                       if (rows?.length > 0) {
                         const v = rows[0];
-                        setVehicleInfo((prev) => ({ ...prev, brand: v.brand || '', model: v.model || '', color: v.color || '' }));
+                        setVehicleInfo((prev) => ({ 
+                          ...prev, 
+                          brand: v.brand || '', 
+                          model: v.model || '', 
+                          color: v.color || '',
+                          // 👇 THIS IS THE FIX 👇
+                          vehicleType: (v.vehicle_type as VehicleType) || prev.vehicleType 
+                        }));
                       }
                     } catch (err) { console.error('failed to lookup plate', err); }
                   }}
@@ -400,9 +390,9 @@ const CheckIn = () => {
               <h2 className="text-xl font-bold text-gray-900 mb-2">Select Parking Slot</h2>
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Vehicle Type</label>
-                <div className="px-3 py-2 border rounded-lg mb-2">{vehicleInfo.vehicleType}</div>
+                <div className="px-3 py-2 border rounded-lg mb-2 bg-gray-50">{vehicleInfo.vehicleType}</div>
                 <p className="text-sm text-gray-600">
-                  Selected Lot: {selectedLotId ? (parkingLots.find(l => Number(l.lot_id) === Number(selectedLotId))?.name ?? '—') : '—'}
+                  Assigned Lot: {selectedLotId ? (parkingLots.find(l => Number(l.lot_id) === Number(selectedLotId))?.name ?? '—') : 'No matching lot found.'}
                 </p>
                 <p className="text-gray-600 mt-2">
                   Available slots ({availableSlots.filter(s => (s.status || '').toLowerCase() === 'available').length} available)
@@ -410,7 +400,10 @@ const CheckIn = () => {
               </div>
               
               {availableSlots.length === 0 ? (
-                <p className="text-red-500 bg-red-50 p-4 rounded-lg">No slots found.</p>
+                <div className="bg-red-50 border border-red-200 p-6 rounded-lg text-center">
+                  <p className="text-red-600 font-bold">No {vehicleInfo.vehicleType} Slots Found</p>
+                  <p className="text-red-500 text-sm mt-1">Please ensure a parking lot is assigned to this vehicle type.</p>
+                </div>
               ) : (
                 <motion.div
                   className="grid gap-2"
@@ -425,21 +418,14 @@ const CheckIn = () => {
                       whileHover={{ scale: (slot.status === 'occupied' || slot.status === 'reserved') ? 1.2 : 1 }}
                       whileTap={{ scale: (slot.status === 'occupied' || slot.status === 'reserved') ? 0.9 : 1 }}
                       key={slot.id}
-                      onClick={async () => {
+                      onClick={() => {
+                        // 1. Only allow clicking if available
                         if ((slot.status || '').toLowerCase() !== 'available') {
-                          setErrorMessage('Slot is not available');
+                          setErrorMessage(`You cannot park here. This space is currently ${slot.status.toLowerCase()}.`);
                           setShowErrorModal(true);
                           return;
                         }
-                        if (selectedSpaceId && selectedSpaceId !== slot.id) {
-                          await updateSpaceStatus(selectedSpaceId, 'Available');
-                        }
-                        const ok = await updateSpaceStatus(slot.id, 'Occupied');
-                        if (!ok) {
-                          setErrorMessage('Failed to reserve selected slot');
-                          setShowErrorModal(true);
-                          return;
-                        }
+                        // 2. ONLY visual selection. Backend handles DB changes.
                         setSelectedSpaceId(slot.id);
                         setSelectedSlotCode(slot.code);
                         setSelectedSlot(slot.code);
@@ -469,7 +455,7 @@ const CheckIn = () => {
                 <div><p className="text-gray-600 mb-1">Plate Number</p><p className="font-medium">{vehicleInfo.plateNumber}</p></div>
                 <div><p className="text-gray-600 mb-1">Brand/Model</p><p className="font-medium">{vehicleInfo.brand || '-'} {vehicleInfo.model || ''}</p></div>
                 <div><p className="text-gray-600 mb-1">Color</p><p className="font-medium">{vehicleInfo.color.toUpperCase() || '-'}</p></div>
-                <div className="col-span-2"><p className="text-gray-600 mb-1">Parking Slot</p><p className="font-medium">{selectedSlot}</p></div>
+                <div className="col-span-2"><p className="text-gray-600 mb-1">Parking Slot</p><p className="font-medium">{selectedSlotCode}</p></div>
               </div>
               <div className="mb-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Remarks (Optional)</label>
@@ -486,7 +472,7 @@ const CheckIn = () => {
               </button>
             )}
             {currentStep < 3 ? (
-              <button onClick={handleNext} disabled={currentStep === 2 && availableSlots.length === 0}
+              <button onClick={handleNext} disabled={currentStep === 2 && (!selectedSpaceId || availableSlots.length === 0)}
                 className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 flex items-center gap-2 disabled:opacity-50 cursor-pointer">
                 Next <ArrowRight size={18} />
               </button>
@@ -499,7 +485,6 @@ const CheckIn = () => {
         </div>
       </div>
 
-      {/* Modals remain structurally the same but with API_BASE fixes inside button handlers */}
       <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)}>
         <div className="text-center">
           <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
@@ -524,23 +509,17 @@ const CheckIn = () => {
           <div className="border-t border-dashed border-gray-300 my-4" />
           <div className="space-y-2 text-sm">
             <div className="flex justify-between"><span>Plate</span><span className="font-medium">{vehicleInfo.plateNumber}</span></div>
-            <div className="flex justify-between"><span>Slot</span><span className="font-medium">{selectedSlot}</span></div>
+            <div className="flex justify-between"><span>Slot</span><span className="font-medium">{selectedSlotCode}</span></div>
           </div>
           <div className="border-t border-dashed border-gray-300 my-4 no-print" />
           <div className="flex gap-4 no-print">
-            <button onClick={async () => {
-                if (selectedSpaceId) {
-                  await fetch(`${API_BASE}/parkingspace/${selectedSpaceId}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: 'Available' }),
-                  });
-                }
+            <button onClick={() => {
+                // DO NOT touch DB on cancel. Just clear visuals.
                 setSelectedSpaceId(null);
                 setShowSummaryModal(false);
-              }} className="flex-1 px-4 py-2 border rounded-lg cursor-pointer">Cancel</button>
-            <button onClick={handlePrintReceipt} className="flex-1 bg-blue-600 text-white rounded-lg flex items-center justify-center cursor-pointer"><Printer size={18} /></button>
-            <button onClick={confirmCheckIn} className="flex-1 bg-gray-900 text-white rounded-lg cursor-pointer">Confirm</button>
+              }} className="flex-1 px-4 py-2 border rounded-lg hover:bg-gray-50 cursor-pointer">Cancel</button>
+            <button onClick={handlePrintReceipt} className="flex-1 bg-blue-600 text-white rounded-lg flex items-center justify-center hover:bg-blue-700 cursor-pointer"><Printer size={18} /></button>
+            <button onClick={confirmCheckIn} className="flex-1 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">Confirm</button>
           </div>
         </div>
       </Modal>
@@ -549,7 +528,7 @@ const CheckIn = () => {
         <div className="text-center">
           <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-green-100 rounded-full"><Check size={32} className="text-green-600" /></div>
           <h2 className="text-xl font-bold mb-2">Check-In Successful</h2>
-          <button onClick={() => { setShowSuccessModal(false); navigate('/dashboard'); }} className="px-6 py-2 bg-gray-900 text-white rounded-lg cursor-pointer">Continue</button>
+          <button onClick={() => { setShowSuccessModal(false); navigate('/dashboard'); }} className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">Continue</button>
         </div>
       </Modal>
       </PageWrapper>
