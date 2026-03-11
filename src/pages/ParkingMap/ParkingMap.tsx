@@ -52,15 +52,10 @@ const ParkingMap = () => {
   const handleReserve = async () => {
     if (!reserveSlot) return;
 
+    // Optimistic UI update; if backend fails we revert.
     updateSlotStatus(reserveSlot.id, 'reserved');
 
-    addReservation({
-      id: Date.now().toString(),
-      ...reserveForm,
-      slotId: reserveSlot.id,
-    });
-
-    // Securely persist reservation to backend (JWT logic included)
+    // Persist reservation to backend
     try {
       const now = new Date();
       const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
@@ -69,6 +64,13 @@ const ParkingMap = () => {
         start_at: now.toISOString(),
         end_at: oneHourLater.toISOString(),
         status: 'Active',
+        name: reserveForm.name || null,
+        plate_number: reserveForm.plateNumber || null,
+        vehicle_type: reserveForm.vehicleType || null,
+        brand: reserveForm.brand || null,
+        model: reserveForm.model || null,
+        color: reserveForm.color || null,
+        notes: reserveForm.schedule || null,
       };
       
       let userId = localStorage.getItem('userId');
@@ -95,9 +97,29 @@ const ParkingMap = () => {
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         console.error('Reservation save failed:', err);
+        updateSlotStatus(reserveSlot.id, 'available');
+        return;
       }
+
+      const data = await res.json().catch(() => null);
+      const r = data?.reservation;
+
+      // Keep in-memory reservations in sync (modal uses this as a fallback)
+      addReservation({
+        id: String(r?.reservation_id ?? Date.now()),
+        name: String(r?.name ?? reserveForm.name ?? ''),
+        plateNumber: String(r?.plate_number ?? reserveForm.plateNumber ?? ''),
+        vehicleType: (r?.vehicle_type ?? reserveForm.vehicleType ?? 'Car'),
+        brand: String(r?.brand ?? reserveForm.brand ?? ''),
+        model: String(r?.model ?? reserveForm.model ?? ''),
+        color: String(r?.color ?? reserveForm.color ?? ''),
+        schedule: String(r?.notes ?? reserveForm.schedule ?? ''),
+        slotId: String(reserveSlot.id),
+      } as any);
     } catch (err) {
       console.error('Failed to save reservation to backend:', err);
+      updateSlotStatus(reserveSlot.id, 'available');
+      return;
     }
 
     setShowReserveModal(false);
@@ -167,9 +189,36 @@ const ParkingMap = () => {
 
     // 🟠 Reserved → show reservation info
     if (slot.status === 'reserved') {
-      const reservation = reservations.find(r => r.slotId === slot.id);
-      setSelectedReservation(reservation || null);
-      setShowReservationModal(true);
+      const show = (r: any | null) => {
+        setSelectedReservation(r || null);
+        setShowReservationModal(true);
+      };
+
+      // Prefer backend so the modal works after refresh; fallback to memory.
+      fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const rr = data?.reservation;
+          if (rr) {
+            return show({
+              id: String(rr.reservation_id),
+              name: rr.name || '',
+              plateNumber: rr.plate_number || '',
+              vehicleType: rr.vehicle_type || 'Car',
+              brand: rr.brand || '',
+              model: rr.model || '',
+              color: rr.color || '',
+              schedule: rr.notes || '',
+              slotId: rr.space_code || slot.id,
+            });
+          }
+          const local = reservations.find(r => r.slotId === slot.id);
+          show(local || null);
+        })
+        .catch(() => {
+          const local = reservations.find(r => r.slotId === slot.id);
+          show(local || null);
+        });
       return;
     }
 
