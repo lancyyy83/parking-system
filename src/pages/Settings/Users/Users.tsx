@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
-import { Users, Plus, Search, MoreVertical, Edit2, Trash2, UserCheck, UserX, Shield, X, Save, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
+import { Users, Plus, Search, MoreVertical, Edit2, UserCheck, UserX, Shield, X, Save, Loader2, CheckCircle, AlertCircle, ToggleLeft, ToggleRight } from 'lucide-react';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -11,6 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+
 
 // User type definition
 interface User {
@@ -22,6 +23,7 @@ interface User {
   status: 'Active' | 'Inactive';
 }
 
+
 // Modal props interface
 interface UserModalProps {
   isOpen: boolean;
@@ -30,6 +32,7 @@ interface UserModalProps {
   user?: User | null;
   loading: boolean;
 }
+
 
 // Notification Modal Props
 interface NotificationModalProps {
@@ -40,9 +43,11 @@ interface NotificationModalProps {
   type: 'success' | 'error';
 }
 
+
 // Success/Error Notification Modal Component
 const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, title, message, type }) => {
   if (!isOpen) return null;
+
 
   return (
     <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
@@ -73,6 +78,7 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
   );
 };
 
+
 // Confirmation Modal Props
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -81,18 +87,40 @@ interface ConfirmModalProps {
   title: string;
   message: string;
   loading?: boolean;
+  confirmText?: string;
+  confirmColor?: 'red' | 'green';
 }
 
+
 // Confirmation Modal Component
-const ConfirmModal: React.FC<ConfirmModalProps> = ({ isOpen, onClose, onConfirm, title, message, loading }) => {
+const ConfirmModal: React.FC<ConfirmModalProps> = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  message,
+  loading,
+  confirmText = 'Confirm',
+  confirmColor = 'red'
+}) => {
   if (!isOpen) return null;
+
+
+  const buttonColorClass = confirmColor === 'red'
+    ? 'bg-red-600 hover:bg-red-700'
+    : 'bg-green-600 hover:bg-green-700';
+
 
   return (
     <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
         <div className="text-center">
-          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-yellow-100 mb-4">
-                            <AlertCircle className="h-6 w-6 text-yellow-600" />
+          <div className={`mx-auto flex items-center justify-center h-12 w-12 rounded-full ${
+            confirmColor === 'red' ? 'bg-red-100' : 'bg-green-100'
+          } mb-4`}>
+            <AlertCircle className={`h-6 w-6 ${
+              confirmColor === 'red' ? 'text-red-600' : 'text-green-600'
+            }`} />
           </div>
           <h3 className="text-lg font-medium text-gray-900 mb-2">{title}</h3>
           <p className="text-sm text-gray-500 mb-6">{message}</p>
@@ -107,15 +135,15 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({ isOpen, onClose, onConfirm,
             <button
               onClick={onConfirm}
               disabled={loading}
-              className="flex-1 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center"
+              className={`flex-1 ${buttonColorClass} text-white px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center`}
             >
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Deleting...
+                  {confirmText}...
                 </>
               ) : (
-                'Delete'
+                confirmText
               )}
             </button>
           </div>
@@ -124,6 +152,7 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({ isOpen, onClose, onConfirm,
     </div>
   );
 };
+
 
 // Add/Edit User Modal Component
 const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, loading }) => {
@@ -137,6 +166,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
     status: 'Active'
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+
 
   // Reset form when user changes
   useEffect(() => {
@@ -164,12 +194,15 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
     setErrors({});
   }, [user, isOpen]);
 
+
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
+
 
     if (!formData.name.trim()) {
       newErrors.name = 'Name is required';
     }
+
 
     if (!formData.email.trim()) {
       newErrors.email = 'Email is required';
@@ -177,26 +210,32 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
       newErrors.email = 'Email is invalid';
     }
 
+
     if (!user && !formData.password) {
       newErrors.password = 'Password is required for new users';
     }
+
 
     if (formData.password && formData.password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
 
+
     if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
+
 
     // Phone validation (optional, but if provided must be numbers only)
     if (formData.phone && !/^\d*$/.test(formData.phone)) {
       newErrors.phone = 'Phone number must contain only numbers';
     }
 
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
+
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,7 +249,9 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
     }
   };
 
+
   if (!isOpen) return null;
+
 
   return (
     <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
@@ -219,13 +260,14 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
           <h2 className="text-xl font-semibold text-gray-800">
             {user ? 'Edit User' : 'Add New User'}
           </h2>
-          <button 
+          <button
             onClick={onClose}
             className="p-1 hover:bg-gray-100 rounded-full transition-colors"
           >
             <X className="w-5 h-5 text-gray-500" />
           </button>
         </div>
+
 
         <form onSubmit={handleSubmit}>
           {/* Name Field */}
@@ -245,6 +287,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
           </div>
 
+
           {/* Email Field */}
           <div className="mb-4">
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -261,6 +304,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             />
             {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
           </div>
+
 
           {/* Phone Field */}
           <div className="mb-4">
@@ -283,6 +327,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
           </div>
 
+
           {/* User Type Field */}
           <div className="mb-4">
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -297,6 +342,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
               <option value="Admin">Admin</option>
             </select>
           </div>
+
 
           {/* Status Field (only for edit) */}
           {user && (
@@ -315,6 +361,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             </div>
           )}
 
+
           {/* Password Field */}
           <div className="mb-4">
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -332,6 +379,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
           </div>
 
+
           {/* Confirm Password Field */}
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -348,6 +396,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             />
             {errors.confirmPassword && <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>}
           </div>
+
 
           {/* Modal Actions */}
           <div className="flex justify-end space-x-3">
@@ -382,6 +431,7 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
   );
 };
 
+
 const UsersPage = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
@@ -390,11 +440,11 @@ const UsersPage = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalLoading, setModalLoading] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  
+ 
   // Notification states
   const [notification, setNotification] = useState<{
     isOpen: boolean;
@@ -408,14 +458,20 @@ const UsersPage = () => {
     type: 'success'
   });
 
-  // Delete confirmation modal
-  const [confirmDelete, setConfirmDelete] = useState<{
+
+  // Toggle status confirmation modal
+  const [confirmToggle, setConfirmToggle] = useState<{
     isOpen: boolean;
     userId: number | null;
+    userName: string;
+    newStatus: 'Active' | 'Inactive';
   }>({
     isOpen: false,
-    userId: null
+    userId: null,
+    userName: '',
+    newStatus: 'Active'
   });
+
 
   const [stats, setStats] = useState({
     total: 0,
@@ -424,29 +480,31 @@ const UsersPage = () => {
     admins: 0
   });
 
+
   // Fetch users from API
   useEffect(() => {
     fetchUsers();
   }, []);
 
+
   const fetchUsers = async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      
+     
       const response = await fetch('http://localhost:5000/api/user', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json'
         }
       });
-      
+     
       if (!response.ok) {
         throw new Error('Failed to fetch users');
       }
-      
+     
       const data = await response.json();
-      
+     
       if (data.success) {
         setUsers(data.data);
         calculateStats(data.data);
@@ -461,15 +519,17 @@ const UsersPage = () => {
     }
   };
 
+
   // Calculate statistics from users data
   const calculateStats = (userData: User[]) => {
     const total = userData.length;
     const active = userData.filter(u => u.status === 'Active').length;
     const inactive = userData.filter(u => u.status === 'Inactive').length;
     const admins = userData.filter(u => u.user_type === 'Admin').length;
-    
+   
     setStats({ total, active, inactive, admins });
   };
+
 
   // Handle Add User
   const handleAddUser = () => {
@@ -477,21 +537,23 @@ const UsersPage = () => {
     setIsModalOpen(true);
   };
 
+
   // Handle Edit User
   const handleEditUser = (user: User) => {
     setSelectedUser(user);
     setIsModalOpen(true);
   };
 
+
   // Handle Save User (Create or Update)
   const handleSaveUser = async (userData: any) => {
     try {
       setModalLoading(true);
       const token = localStorage.getItem('token');
-      const url = selectedUser 
+      const url = selectedUser
         ? `http://localhost:5000/api/user/${selectedUser.user_id}`
         : 'http://localhost:5000/api/user';
-      
+     
       const response = await fetch(url, {
         method: selectedUser ? 'PUT' : 'POST',
         headers: {
@@ -501,7 +563,9 @@ const UsersPage = () => {
         body: JSON.stringify(userData)
       });
 
+
       const data = await response.json();
+
 
       if (data.success) {
         await fetchUsers();
@@ -511,8 +575,8 @@ const UsersPage = () => {
         setNotification({
           isOpen: true,
           title: selectedUser ? 'User Updated' : 'User Created',
-          message: selectedUser 
-            ? 'User has been updated successfully.' 
+          message: selectedUser
+            ? 'User has been updated successfully.'
             : 'New user has been created successfully.',
           type: 'success'
         });
@@ -538,64 +602,28 @@ const UsersPage = () => {
     }
   };
 
-  // Handle Delete User
-  const handleDeleteClick = (userId: number) => {
-    setConfirmDelete({
+
+  // Handle Toggle Status (for toggling between Active/Inactive)
+  const handleToggleClick = (user: User) => {
+    const newStatus = user.status === 'Active' ? 'Inactive' : 'Active';
+    setConfirmToggle({
       isOpen: true,
-      userId
+      userId: user.user_id,
+      userName: user.name,
+      newStatus: newStatus
     });
   };
 
-  const handleConfirmDelete = async () => {
-    if (!confirmDelete.userId) return;
+
+  const handleConfirmToggle = async () => {
+    if (!confirmToggle.userId) return;
+
 
     try {
-      setDeleteLoading(true);
+      setActionLoading(true);
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/user/${confirmDelete.userId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : ''
-        }
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        await fetchUsers();
-        setConfirmDelete({ isOpen: false, userId: null });
-        setNotification({
-          isOpen: true,
-          title: 'User Deleted',
-          message: 'User has been deleted successfully.',
-          type: 'success'
-        });
-      } else {
-        setNotification({
-          isOpen: true,
-          title: 'Error',
-          message: data.message || 'Failed to delete user',
-          type: 'error'
-        });
-      }
-    } catch (err) {
-      console.error('Error deleting user:', err);
-      setNotification({
-        isOpen: true,
-        title: 'Error',
-        message: 'An error occurred while deleting the user',
-        type: 'error'
-      });
-    } finally {
-      setDeleteLoading(false);
-    }
-  };
-
-  // Handle Toggle Status
-  const handleToggleStatus = async (userId: number) => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/user/${userId}/toggle-status`, {
+     
+      const response = await fetch(`http://localhost:5000/api/user/${confirmToggle.userId}/toggle-status`, {
         method: 'PATCH',
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
@@ -603,14 +631,17 @@ const UsersPage = () => {
         }
       });
 
+
       const data = await response.json();
+
 
       if (data.success) {
         await fetchUsers();
+        setConfirmToggle({ isOpen: false, userId: null, userName: '', newStatus: 'Active' });
         setNotification({
           isOpen: true,
           title: 'Status Updated',
-          message: data.message || 'User status has been updated.',
+          message: `${confirmToggle.userName} has been ${confirmToggle.newStatus === 'Active' ? 'activated' : 'deactivated'} successfully.`,
           type: 'success'
         });
       } else {
@@ -629,21 +660,25 @@ const UsersPage = () => {
         message: 'An error occurred while updating user status',
         type: 'error'
       });
+    } finally {
+      setActionLoading(false);
     }
   };
 
+
   // Filter users based on search, role, and status
   const filteredUsers = users.filter(user => {
-    const matchesSearch = 
+    const matchesSearch =
       user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (user.phone && user.phone.includes(searchTerm));
-    
+   
     const matchesRole = roleFilter === 'all' || user.user_type.toLowerCase() === roleFilter;
     const matchesStatus = statusFilter === 'all' || user.status.toLowerCase() === statusFilter;
-    
+   
     return matchesSearch && matchesRole && matchesStatus;
   });
+
 
   const getRoleBadgeColor = (role: string) => {
     switch(role) {
@@ -653,11 +688,13 @@ const UsersPage = () => {
     }
   };
 
+
   const getStatusBadgeColor = (status: string) => {
-    return status === 'Active' 
-      ? 'bg-green-50 text-green-700' 
+    return status === 'Active'
+      ? 'bg-green-50 text-green-700'
       : 'bg-red-50 text-red-700';
   };
+
 
   if (loading) {
     return (
@@ -674,6 +711,7 @@ const UsersPage = () => {
     );
   }
 
+
   if (error) {
     return (
       <Layout>
@@ -683,7 +721,7 @@ const UsersPage = () => {
               <div className="bg-red-50 text-red-600 p-4 rounded-lg">
                 <p className="font-medium">Error loading users</p>
                 <p className="text-sm mt-1">{error}</p>
-                <button 
+                <button
                   onClick={fetchUsers}
                   className="mt-4 bg-red-600 text-white px-4 py-2 rounded-md text-sm hover:bg-red-700"
                 >
@@ -697,6 +735,7 @@ const UsersPage = () => {
     );
   }
 
+
   return (
     <Layout>
       <PageWrapper>
@@ -705,7 +744,7 @@ const UsersPage = () => {
           <Breadcrumb className="mb-4">
             <BreadcrumbList className="text-sm">
               <BreadcrumbItem>
-                <BreadcrumbLink 
+                <BreadcrumbLink
                   href="/dashboard"
                   className="text-blue-500/80 hover:text-blue-600 transition-colors"
                 >
@@ -713,10 +752,12 @@ const UsersPage = () => {
                 </BreadcrumbLink>
               </BreadcrumbItem>
 
+
               <BreadcrumbSeparator className="text-blue-600" />
 
+
               <BreadcrumbItem>
-                <BreadcrumbLink 
+                <BreadcrumbLink
                   href="/settings"
                   className="text-blue-500/80 hover:text-blue-600 transition-colors"
                 >
@@ -724,7 +765,9 @@ const UsersPage = () => {
                 </BreadcrumbLink>
               </BreadcrumbItem>
 
+
               <BreadcrumbSeparator className="text-blue-600" />
+
 
               <BreadcrumbItem>
                 <BreadcrumbPage className="font-medium text-blue-600">
@@ -733,6 +776,7 @@ const UsersPage = () => {
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
+
 
           {/* Header */}
           <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -745,7 +789,7 @@ const UsersPage = () => {
                 <p className="text-sm text-gray-500">Manage system users and permissions</p>
               </div>
             </div>
-            <button 
+            <button
               onClick={handleAddUser}
               className="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium inline-flex items-center justify-center sm:w-auto w-full"
             >
@@ -753,6 +797,7 @@ const UsersPage = () => {
               Add New User
             </button>
           </div>
+
 
           {/* Stats Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
@@ -774,6 +819,7 @@ const UsersPage = () => {
             </div>
           </div>
 
+
           {/* Filters */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -789,9 +835,10 @@ const UsersPage = () => {
                 />
               </div>
 
+
               {/* Role Filter */}
               <div>
-                <select 
+                <select
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
@@ -802,9 +849,10 @@ const UsersPage = () => {
                 </select>
               </div>
 
+
               {/* Status Filter */}
               <div>
-                <select 
+                <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
@@ -816,6 +864,7 @@ const UsersPage = () => {
               </div>
             </div>
           </div>
+
 
           {/* Users Table - Full width */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
@@ -850,31 +899,32 @@ const UsersPage = () => {
                           {user.phone || 'N/A'}
                         </td>
                         <td className="px-4 md:px-6 py-4">
-                          <button
-                            onClick={() => handleToggleStatus(user.user_id)}
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${getStatusBadgeColor(user.status)}`}
-                          >
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${getStatusBadgeColor(user.status)}`}>
                             {user.status === 'Active' ? <UserCheck className="w-3 h-3 mr-1 flex-shrink-0" /> : <UserX className="w-3 h-3 mr-1 flex-shrink-0" />}
                             {user.status}
-                          </button>
+                          </span>
                         </td>
                         <td className="px-4 md:px-6 py-4">
                           <div className="flex items-center space-x-2">
-                            <button 
+                            <button
                               onClick={() => handleEditUser(user)}
                               className="p-1.5 hover:bg-gray-100 rounded-md transition-colors"
                               title="Edit user"
                             >
                               <Edit2 className="w-4 h-4 text-gray-500 hover:text-black" />
                             </button>
-                            <button 
-                              onClick={() => handleDeleteClick(user.user_id)}
-                              className="p-1.5 hover:bg-gray-100 rounded-md transition-colors"
-                              title="Delete user"
+                            <button
+                              onClick={() => handleToggleClick(user)}
+                              className={`p-1.5 hover:bg-gray-100 rounded-md transition-colors`}
+                              title={user.status === 'Active' ? 'Deactivate user' : 'Activate user'}
                             >
-                              <Trash2 className="w-4 h-4 text-gray-500 hover:text-red-600" />
+                              {user.status === 'Active' ? (
+                                <ToggleLeft className="w-4 h-4 text-gray-500 hover:text-red-600" />
+                              ) : (
+                                <ToggleRight className="w-4 h-4 text-gray-500 hover:text-green-600" />
+                              )}
                             </button>
-                            <button 
+                            <button
                               onClick={() => console.log('More options for user:', user.user_id)}
                               className="p-1.5 hover:bg-gray-100 rounded-md transition-colors"
                               title="More options"
@@ -893,7 +943,7 @@ const UsersPage = () => {
                         {searchTerm || roleFilter !== 'all' || statusFilter !== 'all' ? (
                           <p className="text-xs mt-1">Try adjusting your filters</p>
                         ) : (
-                          <button 
+                          <button
                             onClick={handleAddUser}
                             className="mt-3 bg-black text-white px-4 py-2 rounded-md text-sm inline-flex items-center"
                           >
@@ -908,6 +958,7 @@ const UsersPage = () => {
               </table>
             </div>
 
+
             {/* Pagination */}
             <div className="px-4 md:px-6 py-4 border-t border-gray-200 flex items-center justify-between">
               <p className="text-sm text-gray-500">
@@ -916,23 +967,24 @@ const UsersPage = () => {
             </div>
           </div>
 
+
           {/* Quick Actions */}
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <button 
+            <button
               onClick={() => console.log('Bulk import clicked')}
               className="bg-white border border-gray-200 rounded-lg p-4 text-left hover:shadow-md transition-shadow"
             >
               <h3 className="font-medium text-gray-800 mb-1">Bulk Import Users</h3>
               <p className="text-sm text-gray-500">Import multiple users from CSV file</p>
             </button>
-            <button 
+            <button
               onClick={() => console.log('Export list clicked')}
               className="bg-white border border-gray-200 rounded-lg p-4 text-left hover:shadow-md transition-shadow"
             >
               <h3 className="font-medium text-gray-800 mb-1">Export User List</h3>
               <p className="text-sm text-gray-500">Download all users as CSV or Excel</p>
             </button>
-            <button 
+            <button
               onClick={() => console.log('Role permissions clicked')}
               className="bg-white border border-gray-200 rounded-lg p-4 text-left hover:shadow-md transition-shadow"
             >
@@ -941,6 +993,7 @@ const UsersPage = () => {
             </button>
           </div>
         </div>
+
 
         {/* Add/Edit User Modal */}
         <UserModal
@@ -954,15 +1007,19 @@ const UsersPage = () => {
           loading={modalLoading}
         />
 
-        {/* Delete Confirmation Modal */}
+
+        {/* Toggle Status Confirmation Modal */}
         <ConfirmModal
-          isOpen={confirmDelete.isOpen}
-          onClose={() => setConfirmDelete({ isOpen: false, userId: null })}
-          onConfirm={handleConfirmDelete}
-          title="Delete User"
-          message="Are you sure you want to delete this user? This action cannot be undone."
-          loading={deleteLoading}
+          isOpen={confirmToggle.isOpen}
+          onClose={() => setConfirmToggle({ isOpen: false, userId: null, userName: '', newStatus: 'Active' })}
+          onConfirm={handleConfirmToggle}
+          title={confirmToggle.newStatus === 'Active' ? 'Activate User' : 'Deactivate User'}
+          message={`Are you sure you want to ${confirmToggle.newStatus === 'Active' ? 'activate' : 'deactivate'} ${confirmToggle.userName}?`}
+          loading={actionLoading}
+          confirmText={confirmToggle.newStatus === 'Active' ? 'Activate' : 'Deactivate'}
+          confirmColor={confirmToggle.newStatus === 'Active' ? 'green' : 'red'}
         />
+
 
         {/* Success/Error Notification Modal */}
         <NotificationModal
@@ -977,4 +1034,8 @@ const UsersPage = () => {
   );
 };
 
+
 export default UsersPage;
+
+
+

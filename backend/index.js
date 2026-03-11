@@ -13,6 +13,7 @@ import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
 import ratesRoutes from "./Routes/rates.js";
 import reportsRoutes from "./Routes/Reports.js";
+import userRoutes from "./Routes/user.js";
 
 dotenv.config();
 
@@ -33,6 +34,7 @@ app.use("/api", apiRouter);
 app.use('/api/checkout', checkoutRoutes); 
 app.use('/api/parking-history', parkingHistoryRoutes);
 app.use("/api/reports", reportsRoutes);
+app.use("/api/user", userRoutes);
 
 
 
