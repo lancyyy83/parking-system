@@ -39,7 +39,7 @@ ChartJS.register(
 );
 
 const Reports = () => {
-  const { history } = useParking(); // live history from context
+  
   const [activeTab, setActiveTab] = useState('Revenue');
   const [isLoaded, setIsLoaded] = useState(false);
   const [dailyRevenue, setDailyRevenue] = useState([]);
@@ -143,25 +143,34 @@ const Reports = () => {
 // Peak Hours Chart (Safety Fix)
 // ────────────────────────────────────────────────
 
-// 1. Ensure peakHours is treated as an array even if the API fails
-const safePeakHours = Array.isArray(peakHours) ? peakHours : [];
 
-const peakHoursChartData = {
-  labels: safePeakHours.length > 0 
-    ? safePeakHours.map((h: any) => `${String(h.hour).padStart(2, "0")}:00`)
-    : ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00"], // Fallback labels so the axis shows
-  datasets: [
-    {
-      label: "Sessions",
-      data: safePeakHours.map((h: any) => Number(h.sessions)),
-      borderColor: "#22c55e",
-      backgroundColor: "rgba(34, 197, 94, 0.2)",
-      fill: true,
-      tension: 0.4,
-      borderWidth: 2,
-    },
-  ],
-};
+const peakHoursChartData = useMemo(() => {
+  // 1. Create a map of the data we actually have
+  const dataMap = new Map((peakHours || []).map((item: any) => [item.hour, item.sessions]));
+
+  // 2. Generate a full 24-hour array (0 to 23)
+  const fullDay = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    sessions: dataMap.get(hour) || 0 // Use 0 if no data for that hour
+  }));
+
+  return {
+    labels: fullDay.map(d => `${String(d.hour).padStart(2, '0')}:00`),
+    datasets: [
+      {
+        label: "Sessions",
+        data: fullDay.map(d => d.sessions),
+        borderColor: "#22c55e",
+        backgroundColor: "rgba(34, 197, 94, 0.2)",
+        fill: true,
+        tension: 0.4,
+        borderWidth: 2,
+        pointRadius: 4,
+        pointBackgroundColor: "#22c55e",
+      },
+    ],
+  };
+}, [peakHours]);
 
 const peakHoursOptions = {
   responsive: true,

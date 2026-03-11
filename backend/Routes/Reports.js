@@ -63,17 +63,18 @@ router.get("/peak-hours", async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT 
-        EXTRACT(HOUR FROM entry_time)::int AS hour, 
+        EXTRACT(HOUR FROM occurred_at)::int AS hour, 
         COUNT(*) AS sessions
-      FROM checkins
-      WHERE entry_time IS NOT NULL
+      FROM checkinevent
+      WHERE occurred_at IS NOT NULL 
+      AND event_type ILIKE 'exit'  -- This matches CHECKIN, checkin, Checkin, etc.
       GROUP BY hour
       ORDER BY hour
     `);
-    res.json(result.rows || []); // Always return an array
+    res.json(result.rows || []); 
   } catch (error) {
     console.error("Peak Hours Query Error:", error);
-    res.status(500).json([]); // Return empty array on error to prevent frontend crash
+    res.status(500).json([]); 
   }
 });
 
