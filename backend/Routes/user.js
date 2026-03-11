@@ -1,6 +1,6 @@
 import express from "express";
 import pool from "../db.js";
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { body, validationResult } from 'express-validator';
 
 const router = express.Router();
@@ -90,6 +90,7 @@ router.post('/', userValidationRules, async (req, res) => {
         // Check for validation errors
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
+            console.log('Validation errors:', errors.array());
             return res.status(400).json({
                 success: false,
                 errors: errors.array()
@@ -97,6 +98,9 @@ router.post('/', userValidationRules, async (req, res) => {
         }
 
         const { email, name, phone, user_type, password, status = 'Active' } = req.body;
+        
+        // Log received data (excluding password)
+        console.log('Creating user with data:', { email, name, phone, user_type, status });
 
         // Check if user already exists
         const existingUser = await pool.query(
@@ -134,6 +138,8 @@ router.post('/', userValidationRules, async (req, res) => {
                 status
         `, [email, name, phone || null, user_type, status, password_hash]);
 
+        console.log('User created successfully:', result.rows[0]);
+
         res.status(201).json({
             success: true,
             message: 'User created successfully',
@@ -141,11 +147,19 @@ router.post('/', userValidationRules, async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Error creating user:', error);
+        // Log the full error details
+        console.error('=== ERROR CREATING USER ===');
+        console.error('Error name:', error.name);
+        console.error('Error message:', error.message);
+        console.error('Error stack:', error.stack);
+        console.error('Error code:', error.code);
+        console.error('Error detail:', error.detail);
+        
         res.status(500).json({
             success: false,
             message: 'Error creating user',
-            error: error.message
+            error: error.message,
+            details: error.detail || null
         });
     }
 });

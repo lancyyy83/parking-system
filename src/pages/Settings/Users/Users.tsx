@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
-import { Users, Plus, Search, MoreVertical, Edit2, Trash2, UserCheck, UserX, Shield, X, Save, Loader2 } from 'lucide-react';
+import { Users, Plus, Search, MoreVertical, Edit2, Trash2, UserCheck, UserX, Shield, X, Save, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -30,6 +30,100 @@ interface UserModalProps {
   user?: User | null;
   loading: boolean;
 }
+
+// Notification Modal Props
+interface NotificationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  message: string;
+  type: 'success' | 'error';
+}
+
+// Success/Error Notification Modal Component
+const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, title, message, type }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+        <div className="text-center">
+          {type === 'success' ? (
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
+              <CheckCircle className="h-6 w-6 text-green-600" />
+            </div>
+          ) : (
+            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+              <AlertCircle className="h-6 w-6 text-red-600" />
+            </div>
+          )}
+          <h3 className="text-lg font-medium text-gray-900 mb-2">{title}</h3>
+          <p className="text-sm text-gray-500 mb-6">{message}</p>
+          <button
+            onClick={onClose}
+            className={`w-full px-4 py-2 rounded-md text-sm font-medium text-white ${
+              type === 'success' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'
+            }`}
+          >
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Confirmation Modal Props
+interface ConfirmModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  message: string;
+  loading?: boolean;
+}
+
+// Confirmation Modal Component
+const ConfirmModal: React.FC<ConfirmModalProps> = ({ isOpen, onClose, onConfirm, title, message, loading }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+        <div className="text-center">
+          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-yellow-100 mb-4">
+                            <AlertCircle className="h-6 w-6 text-yellow-600" />
+          </div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2">{title}</h3>
+          <p className="text-sm text-gray-500 mb-6">{message}</p>
+          <div className="flex space-x-3">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              disabled={loading}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={onConfirm}
+              disabled={loading}
+              className="flex-1 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                'Delete'
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // Add/Edit User Modal Component
 const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, loading }) => {
@@ -93,6 +187,11 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
 
     if (formData.password !== formData.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
+    }
+
+    // Phone validation (optional, but if provided must be numbers only)
+    if (formData.phone && !/^\d*$/.test(formData.phone)) {
+      newErrors.phone = 'Phone number must contain only numbers';
     }
 
     setErrors(newErrors);
@@ -169,12 +268,19 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
               Phone Number
             </label>
             <input
-              type="text"
+              type="tel"
               value={formData.phone}
-              onChange={(e) => setFormData({...formData, phone: e.target.value})}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-black"
-              placeholder="Enter phone number"
+              onChange={(e) => {
+                const value = e.target.value.replace(/[^0-9]/g, '');
+                setFormData({...formData, phone: value});
+              }}
+              maxLength={11}
+              className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-black ${
+                errors.phone ? 'border-red-500' : 'border-gray-300'
+              }`}
+              placeholder="Enter 11-digit phone number"
             />
+            {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
           </div>
 
           {/* User Type Field */}
@@ -284,9 +390,33 @@ const UsersPage = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalLoading, setModalLoading] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  
+  // Notification states
+  const [notification, setNotification] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    type: 'success' | 'error';
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'success'
+  });
+
+  // Delete confirmation modal
+  const [confirmDelete, setConfirmDelete] = useState<{
+    isOpen: boolean;
+    userId: number | null;
+  }>({
+    isOpen: false,
+    userId: null
+  });
+
   const [stats, setStats] = useState({
     total: 0,
     active: 0,
@@ -374,29 +504,55 @@ const UsersPage = () => {
       const data = await response.json();
 
       if (data.success) {
-        await fetchUsers(); // Refresh the list
+        await fetchUsers();
         setIsModalOpen(false);
         setSelectedUser(null);
+        // Show success notification
+        setNotification({
+          isOpen: true,
+          title: selectedUser ? 'User Updated' : 'User Created',
+          message: selectedUser 
+            ? 'User has been updated successfully.' 
+            : 'New user has been created successfully.',
+          type: 'success'
+        });
       } else {
-        alert(data.message || 'Failed to save user');
+        // Show error notification
+        setNotification({
+          isOpen: true,
+          title: 'Error',
+          message: data.message || 'Failed to save user',
+          type: 'error'
+        });
       }
     } catch (err) {
       console.error('Error saving user:', err);
-      alert('An error occurred while saving the user');
+      setNotification({
+        isOpen: true,
+        title: 'Error',
+        message: 'An error occurred while saving the user',
+        type: 'error'
+      });
     } finally {
       setModalLoading(false);
     }
   };
 
   // Handle Delete User
-  const handleDeleteUser = async (userId: number) => {
-    if (!window.confirm('Are you sure you want to delete this user?')) {
-      return;
-    }
+  const handleDeleteClick = (userId: number) => {
+    setConfirmDelete({
+      isOpen: true,
+      userId
+    });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!confirmDelete.userId) return;
 
     try {
+      setDeleteLoading(true);
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:5000/api/user/${userId}`, {
+      const response = await fetch(`http://localhost:5000/api/user/${confirmDelete.userId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': token ? `Bearer ${token}` : ''
@@ -406,13 +562,32 @@ const UsersPage = () => {
       const data = await response.json();
 
       if (data.success) {
-        await fetchUsers(); // Refresh the list
+        await fetchUsers();
+        setConfirmDelete({ isOpen: false, userId: null });
+        setNotification({
+          isOpen: true,
+          title: 'User Deleted',
+          message: 'User has been deleted successfully.',
+          type: 'success'
+        });
       } else {
-        alert('Failed to delete user: ' + data.message);
+        setNotification({
+          isOpen: true,
+          title: 'Error',
+          message: data.message || 'Failed to delete user',
+          type: 'error'
+        });
       }
     } catch (err) {
       console.error('Error deleting user:', err);
-      alert('An error occurred while deleting the user');
+      setNotification({
+        isOpen: true,
+        title: 'Error',
+        message: 'An error occurred while deleting the user',
+        type: 'error'
+      });
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -431,13 +606,29 @@ const UsersPage = () => {
       const data = await response.json();
 
       if (data.success) {
-        await fetchUsers(); // Refresh the list
+        await fetchUsers();
+        setNotification({
+          isOpen: true,
+          title: 'Status Updated',
+          message: data.message || 'User status has been updated.',
+          type: 'success'
+        });
       } else {
-        alert('Failed to update user status: ' + data.message);
+        setNotification({
+          isOpen: true,
+          title: 'Error',
+          message: data.message || 'Failed to update user status',
+          type: 'error'
+        });
       }
     } catch (err) {
       console.error('Error toggling user status:', err);
-      alert('An error occurred while updating user status');
+      setNotification({
+        isOpen: true,
+        title: 'Error',
+        message: 'An error occurred while updating user status',
+        type: 'error'
+      });
     }
   };
 
@@ -677,7 +868,7 @@ const UsersPage = () => {
                               <Edit2 className="w-4 h-4 text-gray-500 hover:text-black" />
                             </button>
                             <button 
-                              onClick={() => handleDeleteUser(user.user_id)}
+                              onClick={() => handleDeleteClick(user.user_id)}
                               className="p-1.5 hover:bg-gray-100 rounded-md transition-colors"
                               title="Delete user"
                             >
@@ -761,6 +952,25 @@ const UsersPage = () => {
           onSave={handleSaveUser}
           user={selectedUser}
           loading={modalLoading}
+        />
+
+        {/* Delete Confirmation Modal */}
+        <ConfirmModal
+          isOpen={confirmDelete.isOpen}
+          onClose={() => setConfirmDelete({ isOpen: false, userId: null })}
+          onConfirm={handleConfirmDelete}
+          title="Delete User"
+          message="Are you sure you want to delete this user? This action cannot be undone."
+          loading={deleteLoading}
+        />
+
+        {/* Success/Error Notification Modal */}
+        <NotificationModal
+          isOpen={notification.isOpen}
+          onClose={() => setNotification({ ...notification, isOpen: false })}
+          title={notification.title}
+          message={notification.message}
+          type={notification.type}
         />
       </PageWrapper>
     </Layout>
