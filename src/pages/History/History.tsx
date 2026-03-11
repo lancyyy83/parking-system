@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
 import { Search, Download, Car, Motorbike, AlertCircle, Loader2 } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
@@ -36,6 +36,8 @@ interface ParkingHistoryEntry {
 }
 
 const History = () => {
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
   const [currentTime, setCurrentTime] = useState(new Date());
   const [history, setHistory] = useState<ParkingHistoryEntry[]>([]);
   const [pagination, setPagination] = useState({
@@ -51,10 +53,31 @@ const History = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
 
   const [searchQuery, setSearchQuery] = useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
   const [monthFilter, setMonthFilter] = useState('All Time');
+  const [statusTab, setStatusTab] = useState<'all' | 'parked' | 'completed'>('all');
+  const tabIndex =
+    statusTab === 'all' ? 0 :
+    statusTab === 'parked' ? 1 :
+    2;
+  useEffect(() => {
+    const tabIndex =
+      statusTab === 'all' ? 0 :
+      statusTab === 'parked' ? 1 :
+      2;
+
+    const currentTab = tabsRef.current[tabIndex];
+
+    if (currentTab) {
+      setIndicatorStyle({
+        left: currentTab.offsetLeft,
+        width: currentTab.offsetWidth
+      });
+    }
+  }, [statusTab]); 
 
   // Month options (newest first)
   const monthOptions = useMemo(() => {
@@ -177,8 +200,10 @@ const History = () => {
     }
   };
 
+  
+
   const handleExport = () => {
-    if (history.length === 0) return;
+    if (filteredHistory.length === 0) return;
 
     const csvRows = [
       ['Date & Time', 'Plate Number', 'Vehicle Type', 'Slot', 'Duration', 'Fee', 'Status'],
@@ -202,6 +227,25 @@ const History = () => {
     link.click();
     URL.revokeObjectURL(url);
   };
+
+  const tabCounts = useMemo(() => {
+    let parked = 0;
+    let completed = 0;
+
+    history.forEach((entry) => {
+      if (entry.status?.toLowerCase() === 'completed') {
+        completed++;
+      } else {
+        parked++;
+      }
+    });
+
+    return {
+      all: history.length,
+      parked,
+      completed
+    };
+  }, [history]);
 
   const renderPageNumbers = () => {
     const pages: React.ReactNode[] = [];
@@ -255,6 +299,31 @@ const History = () => {
 
     return pages;
   };
+
+  const filteredHistory = useMemo(() => {
+    if (statusTab === 'all') return history;
+
+    if (statusTab === 'parked') {
+      return history.filter(
+        (entry) => entry.status?.toLowerCase() !== 'completed'
+      );
+    }
+
+    if (statusTab === 'completed') {
+      return history.filter(
+        (entry) => entry.status?.toLowerCase() === 'completed'
+      );
+    }
+
+    return history;
+  }, [history, statusTab]);
+
+  const indicatorColor =
+  statusTab === 'all'
+    ? '#111827'     // gray-900
+    : statusTab === 'parked'
+    ? '#2563eb'     // blue-600
+    : '#16a34a';    // green-600
 
   return (
     <Layout>
@@ -351,7 +420,7 @@ const History = () => {
               </select>
               <button
                 onClick={handleExport}
-                disabled={history.length === 0}
+                disabled={filteredHistory.length === 0}
                 className="px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Download size={18} />
@@ -359,9 +428,59 @@ const History = () => {
               </button>
             </div>
           </div>
+          
+          {/* Modern Tabs */}
+          <div className="relative inline-flex">
 
+            {['all', 'parked', 'completed'].map((tab, idx) => {
+              const isSelected = statusTab === tab;
+              const label = tab.charAt(0).toUpperCase() + tab.slice(1);
+              const count = filteredHistory.length;
+
+              const selectedTextColor =
+                tab === 'all' ? 'text-gray-900' :
+                tab === 'parked' ? 'text-blue-600' :
+                'text-green-600';
+
+              const badgeColor =
+                tab === 'all' ? 'bg-gray-900 text-white' :
+                tab === 'parked' ? 'bg-blue-600 text-white' :
+                'bg-green-600 text-white';
+
+              return (
+                <button
+                  key={tab}
+                  ref={(el) => (tabsRef.current[idx] = el)}
+                  onClick={() => setStatusTab(tab as any)}
+                  className={`relative z-10 px-5 py-2.5 text-sm font-medium transition-all
+                    ${isSelected
+                      ? '-translate-y-[1px] bg-white border-t border-l border-r border-gray-300 rounded-t-lg shadow-sm ' + selectedTextColor
+                      : 'bg-gray-100 text-gray-500 hover:text-gray-700 border-b border-gray-200 rounded-t-lg'
+                    }
+                  `}
+                >
+                  {label}
+                  {isSelected && (
+                    <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${badgeColor}`}>
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Sliding Indicator */}
+            <span
+              className="absolute z-10 bottom-[1px] h-[3px] rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: indicatorStyle.width * 0.6,
+                left: indicatorStyle.left + (indicatorStyle.width - indicatorStyle.width * 0.6) / 2,
+                backgroundColor: indicatorColor
+              }}
+            />
+          </div>
           {/* Table Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-tr-xl rounded-br-xl rounded-bl-xl shadow-sm border border-gray-200 border-t-0 overflow-hidden">                        
             <div className="p-5 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">Session History</h2>
             </div>
@@ -397,14 +516,14 @@ const History = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
-                      {history.length === 0 ? (
+                      {filteredHistory.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-12 py-16 text-center text-gray-500">
                             No parking sessions found for the selected filters
                           </td>
                         </tr>
                       ) : (
-                        history.map((entry) => (
+                        filteredHistory.map((entry) => (
                           <tr key={entry.session_id} className="hover:bg-gray-50">
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {formatDateTime(entry.entry_time)}
