@@ -38,30 +38,43 @@ router.get("/daily-revenue", async (req, res) => {
 });
 
 router.get("/payment-methods", async (req, res) => {
-  const result = await pool.query(`
-    SELECT
-    payment_method,
-    COUNT(*) AS total_transactions,
-    SUM(amount_paid) AS revenue
-    FROM payments
-    GROUP BY payment_method
-    ORDER BY revenue DESC
-  `);
-
-  res.json(result.rows);
+  try {
+    const result = await pool.query(`
+      SELECT 
+        CASE 
+          WHEN UPPER(payment_method) = 'CASH' THEN 'Cash'
+          WHEN UPPER(payment_method) = 'GCASH' THEN 'GCash'
+          WHEN UPPER(payment_method) = 'PAYMAYA' THEN 'PayMaya'
+          ELSE payment_method 
+        END AS payment_method,
+        COUNT(*) AS total_transactions,
+        SUM(amount_paid) AS revenue
+      FROM payments
+      GROUP BY 1
+      ORDER BY total_transactions DESC
+    `);
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Failed to fetch payment methods' });
+  }
 });
-
 router.get("/peak-hours", async (req, res) => {
-  const result = await pool.query(`
-    SELECT
-    EXTRACT(HOUR FROM entry_time) AS hour,
-    COUNT(*) AS sessions
-    FROM checkins
-    GROUP BY hour
-    ORDER BY hour
-  `);
-
-  res.json(result.rows);
+  try {
+    const result = await pool.query(`
+      SELECT 
+        EXTRACT(HOUR FROM entry_time)::int AS hour, 
+        COUNT(*) AS sessions
+      FROM checkins
+      WHERE entry_time IS NOT NULL
+      GROUP BY hour
+      ORDER BY hour
+    `);
+    res.json(result.rows || []); // Always return an array
+  } catch (error) {
+    console.error("Peak Hours Query Error:", error);
+    res.status(500).json([]); // Return empty array on error to prevent frontend crash
+  }
 });
 
 

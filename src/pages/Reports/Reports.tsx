@@ -139,29 +139,26 @@ const Reports = () => {
 
   const maxRevenue = Math.max(...revenueData.map((d) => d.revenue), 240);
 
-  // ────────────────────────────────────────────────
-// Peak Hours Chart (from API)
+ // ────────────────────────────────────────────────
+// Peak Hours Chart (Safety Fix)
 // ────────────────────────────────────────────────
 
-// Convert API response into labels and values
+// 1. Ensure peakHours is treated as an array even if the API fails
+const safePeakHours = Array.isArray(peakHours) ? peakHours : [];
+
 const peakHoursChartData = {
-  labels: peakHours.map((h: any) =>
-    `${String(h.hour).padStart(2, "0")}:00`
-  ),
+  labels: safePeakHours.length > 0 
+    ? safePeakHours.map((h: any) => `${String(h.hour).padStart(2, "0")}:00`)
+    : ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00"], // Fallback labels so the axis shows
   datasets: [
     {
       label: "Sessions",
-      data: peakHours.map((h: any) => Number(h.sessions)),
+      data: safePeakHours.map((h: any) => Number(h.sessions)),
       borderColor: "#22c55e",
-      backgroundColor: "#22c55e",
-      pointBackgroundColor: "#22c55e",
-      pointBorderColor: "#ffffff",
-      pointHoverBackgroundColor: "#ffffff",
-      pointHoverBorderColor: "#22c55e",
+      backgroundColor: "rgba(34, 197, 94, 0.2)",
+      fill: true,
       tension: 0.4,
       borderWidth: 2,
-      pointRadius: 4,
-      pointHoverRadius: 6,
     },
   ],
 };
@@ -226,12 +223,12 @@ const peakHoursOptions = {
     datasets: [
       {
         label: 'Revenue',
-        data: [vehicleTypeData.car, vehicleTypeData.motorcycle],
+        data: [vehicleTypeData.car, vehicleTypeData.motorcycle, vehicleTypeData.van, vehicleTypeData.truck],
         backgroundColor: [
           'rgba(59, 130, 246, 0.8)',   // blue for Car
           'rgba(168, 85, 247, 0.8)',   // purple for Motorcycle
-          'rgba(249, 115, 22, 0.8)',    // orange for Van
-          'rgba(239, 68, 68, 0.8)',     // red for Truck
+          'rgba(250, 109, 8, 0.8)',    // orange for Van
+          'rgba(241, 26, 26, 0.8)',     // red for Truck
         ],
         borderColor: [
           'rgb(59, 130, 246)',
@@ -257,7 +254,6 @@ const paymentPieData = {
         'rgba(34,197,94,0.8)',
         'rgba(59,130,246,0.8)',
         'rgba(168,85,247,0.8)',
-        'rgba(249,115,22,0.8)'
       ]
     }
   ]
@@ -472,6 +468,20 @@ const paymentPieOptions = {
               </div>
             )}
 
+            {activeTab === 'Peak Hours' && (
+  <div>
+    <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
+    <div className="h-80 bg-white rounded-lg border border-gray-200 p-4">
+      {/* Make sure these names match exactly what you defined above */}
+      <Line data={peakHoursChartData} options={peakHoursOptions} />
+    </div>
+    <div className="flex items-center justify-center gap-2 mt-4 text-sm text-gray-600">
+      <div className="w-4 h-4 bg-green-500 rounded-full"></div>
+      <span>Sessions</span>
+    </div>
+  </div>
+)}
+
             {activeTab === 'Vehicle Types' && (
               <div className="space-y-6">
                 <h2 className="text-xl font-bold text-gray-900">Revenue by Vehicle Type</h2>
@@ -494,11 +504,11 @@ const paymentPieOptions = {
                       <span className="font-medium">Motorcycle:</span> {vehicleTypeData.motorcycle.toFixed(0)}
                     </div>
                     <div>
-                      <div className="inline-block w-4 h-4 rounded-full bg-purple-500 mr-2"></div>
+                      <div className="inline-block w-4 h-4 rounded-full bg-orange-500 mr-2"></div>
                       <span className="font-medium">Van:</span> {vehicleTypeData.van.toFixed(0)}
                     </div>
                     <div>
-                      <div className="inline-block w-4 h-4 rounded-full bg-purple-500 mr-2"></div>
+                      <div className="inline-block w-4 h-4 rounded-full bg-red-500 mr-2"></div>
                       <span className="font-medium">Truck:</span> {vehicleTypeData.truck.toFixed(0)}
                     </div>
                     
@@ -507,71 +517,28 @@ const paymentPieOptions = {
               </div>
             )}
 
-            {activeTab === 'Peak Hours' && (
-              <div>
-                <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
-                <div className="h-80 bg-white rounded-lg border border-gray-200 p-4">
-                  <Line data={peakHoursChartData} options={peakHoursOptions} />
-                </div>
-                <div className="flex items-center justify-center gap-2 mt-4 text-sm text-gray-600">
-                  <div className="w-4 h-4 bg-green-500 rounded-full"></div>
-                  <span>Sessions</span>
-                </div>
-              </div>
-            )}
             {activeTab === 'Payment Methods' && (
-              <div className="space-y-6">
-                <h2 className="text-xl font-bold text-gray-900">Payment Method Distribution</h2>
+  <div className="space-y-6">
+    <h2 className="text-xl font-bold text-gray-900">Payment Method Distribution</h2>
+    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+      {/* Chart Container */}
+      <div className="h-64 mb-8">
+        <Pie data={paymentPieData} options={paymentPieOptions} />
+      </div>
 
-                <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
-                  <div className="h-80">
-                    <Pie data={paymentPieData} options={paymentPieOptions} />
-                  </div>
-
-                  {/* Summary */}
-                  <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-center text-sm">
-                    <div>
-                      
-                      {paymentMethods.map((p: any) => (
-                        <div key={p.payment_method}>
-                          <div className="w-4 h-4 bg-green-500 inline-block mr-2 rounded-full"></div>
-                          {p.payment_method}: {p.total_transactions}
-                        </div>
-                      ))}
-                    </div>
-
-                    <div>
-                      
-                      {paymentMethods.map((p: any) => (
-                      <div key={p.payment_method}>
-                        <div className="w-4 h-4 bg-blue-500 inline-block mr-2 rounded-full"></div>
-                        {p.payment_method}: {p.total_transactions}
-                      </div>
-                    ))}
-                    </div>
-
-                    <div>
-                      
-                      {paymentMethods.map((p: any) => (
-                      <div key={p.payment_method}>
-                        <div className="w-4 h-4 bg-purple-500 inline-block mr-2 rounded-full"></div>
-                        {p.payment_method}: {p.total_transactions}
-                      </div>
-                    ))}
-                    </div>
-
-                    <div>
-                      {paymentMethods.map((p: any) => (
-                      <div key={p.payment_method}>
-                        <div className="w-4 h-4 bg-orange-500 inline-block mr-2 rounded-full"></div>
-                        {p.payment_method}: {p.total_transactions}
-                      </div>
-                    ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+      {/* Simplified Legend */}
+      <div className="flex flex-wrap justify-center gap-8 border-t pt-6">
+        {paymentMethods.map((p: any) => (
+          <div key={p.payment_method} className="flex items-center gap-2">
+            <span className="text-gray-600 font-medium">{p.payment_method}:</span>
+            <span className="text-lg font-bold text-gray-900">{p.total_transactions}</span>
+            <span className="text-sm text-gray-400 ml-1">(₱{Number(p.revenue).toFixed(0)})</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+)}
           </div>
         </div>
       </div>
