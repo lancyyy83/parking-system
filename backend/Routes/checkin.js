@@ -136,7 +136,7 @@ router.patch('/parkingspace/:id', async (req, res) => {
  * 5. CHECK-IN EVENT (Transaction with Strict Validation)
  */
 router.post('/checkinevent', async (req, res) => {
-  const { vehicle, space_id, event_type } = req.body; 
+  const { vehicle, space_id, event_type, reservation_id } = req.body; 
 
   if (!vehicle?.plate_number || !space_id) {
     return res.status(400).json({ error: 'Missing required fields' });
@@ -216,10 +216,20 @@ router.post('/checkinevent', async (req, res) => {
     // 4. EXECUTE CHECK-IN
     const sessionId = randomUUID();
     await client.query(
-      `INSERT INTO public.checkinevent (vehicle_id, event_type, occurred_at, space_id, session_id) 
-       VALUES ($1, 'Entry', NOW(), $2, $3)`,
-      [vehicle_id, space_id, sessionId]
+      `INSERT INTO public.checkinevent (reservation_id, vehicle_id, event_type, occurred_at, space_id, session_id) 
+       VALUES ($1, $2, 'Entry', NOW(), $3, $4)`,
+      [reservation_id ?? null, vehicle_id, space_id, sessionId]
     );
+
+    // If this check-in is tied to a reservation, mark it as checked in.
+    if (reservation_id != null) {
+      await client.query(
+        `UPDATE public.reservation
+         SET status = 'CheckedIn'
+         WHERE reservation_id = $1`,
+        [reservation_id]
+      )
+    }
 
     await client.query('UPDATE public.parkingspace SET status = $1 WHERE space_id = $2', ['Occupied', space_id]);
 

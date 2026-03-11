@@ -142,6 +142,55 @@ router.post('/', async (req, res) => {
   }
 })
 
+// Lookup an active reservation by plate number (for Check-In page autofill)
+// Example: GET /api/reservations/by-plate?plate=ABC123
+router.get('/by-plate', async (req, res) => {
+  const { plate } = req.query
+  const rawPlate = typeof plate === 'string' ? plate.trim() : ''
+
+  if (!rawPlate) {
+    return res.status(400).json({ error: 'plate query parameter is required' })
+  }
+
+  try {
+    const likePlate = `%${rawPlate}%`
+
+    const result = await pool.query(
+      `
+      SELECT r.reservation_id,
+             r.lot_id,
+             r.space_id,
+             ps.space_code,
+             ps.space_type,
+             ps.status AS space_status,
+             r.start_at,
+             r.end_at,
+             r.status,
+             r.name,
+             r.plate_number,
+             r.vehicle_type,
+             r.brand,
+             r.model,
+             r.color,
+             r.notes
+      FROM public.reservation r
+      LEFT JOIN public.parkingspace ps ON ps.space_id = r.space_id
+      WHERE r.plate_number ILIKE $1
+        AND COALESCE(r.status, 'Active') = 'Active'
+        AND NOW() >= r.start_at
+        AND NOW() <= r.end_at
+      ORDER BY r.created_at DESC
+      LIMIT 1
+      `,
+      [likePlate]
+    )
+
+    return res.json({ reservation: result.rows[0] ?? null })
+  } catch (err) {
+    return res.status(500).json({ error: 'Database error', details: err.message })
+  }
+})
+
 // Get the active reservation for a given space (used by the "Reserved slot" modal).
 // Example: GET /api/reservations/active?space_code=C1-01
 router.get('/active', async (req, res) => {
