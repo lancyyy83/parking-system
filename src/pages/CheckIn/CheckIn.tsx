@@ -52,6 +52,9 @@ const CheckIn = () => {
   const [selectedSpaceId, setSelectedSpaceId] = useState<number | null>(null);
   const [selectedSlotCode, setSelectedSlotCode] = useState<string>('');
   const [remarks, setRemarks] = useState('');
+  const [plateError, setPlateError] = useState('');
+  const isPlateValid = vehicleInfo.plateNumber.trim().length > 0 && !plateError;
+  const isDetailsFilled = vehicleInfo.brand.trim().length > 0 && vehicleInfo.model.trim().length > 0 && vehicleInfo.color.trim().length > 0;
 
   // Port changed from 3000 to 5000 to match backend
   const API_BASE = "http://localhost:5000/api";
@@ -175,7 +178,22 @@ const CheckIn = () => {
         setShowErrorModal(true);
         return;
       }
+      // Prevent proceeding if plate validation failed
+      if (plateError) {
+        setErrorMessage(plateError);
+        setShowErrorModal(true);
+        return;
+      }
       setCurrentStep(2);
+      // auto-select first available slot for convenience
+      if (!selectedSpaceId) {
+        const firstAvailable = availableSlots.find(s => (s.status || '').toLowerCase() === 'available');
+        if (firstAvailable) {
+          setSelectedSpaceId(firstAvailable.id);
+          setSelectedSlotCode(firstAvailable.code);
+          setSelectedSlot(firstAvailable.code);
+        }
+      }
     } else if (currentStep === 2) {
       if (!selectedSpaceId) {
         setErrorMessage('Please select a parking slot');
@@ -293,7 +311,7 @@ const CheckIn = () => {
         </BreadcrumbList>
       </Breadcrumb>
       <PageWrapper>
-      <div className="max-w-4xl mx-auto">
+      <div className="w-full max-w-8xl mx-auto">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Vehicle Check-In</h1>
           <p className="text-gray-600">Register a new vehicle entry</p>
@@ -318,12 +336,12 @@ const CheckIn = () => {
           ))}
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm p-8 border border-gray-200">
+        <div>
           {currentStep === 1 && (
             <div>
               <h2 className="text-xl font-bold text-gray-900 mb-6">Vehicle Information</h2>
               <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-3">Vehicle Type *</label>
+                <label className="block text-base font-medium text-gray-700 mb-3">Vehicle Type *</label>
                 <div className="grid grid-cols-4 gap-4">
                   {vehicleTypes.map(({ type, icon: Icon, label }) => (
                     <button key={type} onClick={() => setVehicleInfo({ ...vehicleInfo, vehicleType: type })}
@@ -331,17 +349,30 @@ const CheckIn = () => {
                         vehicleInfo.vehicleType === type ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:border-gray-300'
                       }`}>
                       <Icon size={24} className="text-gray-700" />
-                      <span className="text-sm font-medium text-gray-700">{label}</span>
+                      <span className="text-base font-medium text-gray-700">{label}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Plate Number *</label>
+                <label className="block text-base font-medium text-gray-700 mb-2">Plate Number *</label>
                 <input type="text" value={vehicleInfo.plateNumber}
-                  onChange={(e) => setVehicleInfo({ ...vehicleInfo, plateNumber: e.target.value.toUpperCase() })}
-onBlur={async () => {
+                  onChange={(e) => {
+                    // sanitize: uppercase, allow letters, numbers and spaces, limit to 10 chars
+                    const raw = e.target.value.toUpperCase();
+                    const sanitized = raw.replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
+                    setVehicleInfo({ ...vehicleInfo, plateNumber: sanitized });
+                    // validation: require at least one digit; max length enforced by slice
+                    if (!sanitized) {
+                      setPlateError('');
+                    } else if (!/\d/.test(sanitized)) {
+                      setPlateError('Plate number must include digit lalove, include ikaw digit mwa');
+                    } else {
+                      setPlateError('');
+                    }
+                  }}
+                  onBlur={async () => {
                     const plate = vehicleInfo.plateNumber;
                     if (!plate) return;
                     try {
@@ -360,27 +391,36 @@ onBlur={async () => {
                       }
                     } catch (err) { console.error('failed to lookup plate', err); }
                   }}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900"
+                  maxLength={10}
+                  inputMode="text"
+                  pattern="[A-Z0-9 ]{1,10}"
+                  aria-invalid={!!plateError}
+                  className="w-full px-4 py-2 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900"
                   placeholder="ABC 1234"
                 />
+                {plateError ? (
+                  <p className="text-base text-red-600 mt-1">{plateError}</p>
+                ) : (
+                  <p className="text-base text-gray-500 mt-1">Allowed: letters, numbers, spaces.</p>
+                )}
               </div>
 
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Brand</label>
+                <label className="block text-base font-medium text-gray-700 mb-2">Brand</label>
                 <input type="text" value={vehicleInfo.brand} onChange={(e) => setVehicleInfo({ ...vehicleInfo, brand: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Toyota" />
+                  className="w-full px-4 py-2 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Toyota" />
               </div>
 
               <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
+                <label className="block text-base font-medium text-gray-700 mb-2">Model</label>
                 <input type="text" value={vehicleInfo.model} onChange={(e) => setVehicleInfo({ ...vehicleInfo, model: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Vios" />
+                  className="w-full px-4 py-2 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Vios" />
               </div>
 
               <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Color</label>
+                <label className="block text-base font-medium text-gray-700 mb-2">Color</label>
                 <input type="text" value={vehicleInfo.color} onChange={(e) => setVehicleInfo({ ...vehicleInfo, color: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Silver" />
+                  className="w-full px-4 py-2 text-lg border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Silver" />
               </div>
             </div>
           )}
@@ -410,7 +450,7 @@ onBlur={async () => {
                   variants={containerVariants}
                   initial="hidden"
                   animate="show"
-                  style={{ gridTemplateColumns: `repeat(8, minmax(0, 1fr))` }}
+                  style={{ gridTemplateColumns: `repeat(12, minmax(0, 1fr))` }}
                 >
                   {availableSlots.map((slot) => (
                     <motion.button
@@ -431,14 +471,14 @@ onBlur={async () => {
                         setSelectedSlot(slot.code);
                       }}
                       disabled={(slot.status || '').toLowerCase() !== 'available'}
-                      className={`aspect-square rounded-lg text-white font-medium text-sm transition-all duration-200 transform-gpu flex items-center justify-center ${getSlotStatusColor(
+                      className={`aspect-square rounded-lg text-white font-medium text-base transition-all duration-200 transform-gpu flex items-center justify-center ${getSlotStatusColor(
                           slot.status
                         )} ${selectedSpaceId === slot.id ? 'ring-4 ring-green-600 ring-offset-2 ring-offset-green-100 shadow-lg' : ''}`}
                       title={`${slot.code} - ${slot.status}`}
                     >
                         <div className="flex flex-col items-center gap-1">
                           {getSlotIcon(slot.type)}
-                          <span className="text-xs font-semibold">{slot.code}</span>
+                          <span className="text-sm font-semibold">{slot.code}</span>
                         </div>
                     </motion.button>
                   ))}
@@ -447,44 +487,87 @@ onBlur={async () => {
             </div>
           )}
 
-          {currentStep === 3 && (
-            <div>
-              <h2 className="text-xl font-bold text-gray-900 mb-6">Confirm Check-In</h2>
-              <div className="grid grid-cols-2 gap-6 mb-6 p-4 bg-gray-50 rounded-lg text-sm">
-                <div><p className="text-gray-600 mb-1">Vehicle Type</p><p className="font-medium">{vehicleInfo.vehicleType}</p></div>
-                <div><p className="text-gray-600 mb-1">Plate Number</p><p className="font-medium">{vehicleInfo.plateNumber}</p></div>
-                <div><p className="text-gray-600 mb-1">Brand/Model</p><p className="font-medium">{vehicleInfo.brand || '-'} {vehicleInfo.model || ''}</p></div>
-                <div><p className="text-gray-600 mb-1">Color</p><p className="font-medium">{vehicleInfo.color.toUpperCase() || '-'}</p></div>
-                <div className="col-span-2"><p className="text-gray-600 mb-1">Parking Slot</p><p className="font-medium">{selectedSlotCode}</p></div>
-              </div>
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Remarks (Optional)</label>
-                <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Notes..." />
-              </div>
-            </div>
-          )}
+          
 
           <div className="flex items-center justify-end gap-4 mt-8">
-            {currentStep > 1 && (
-              <button onClick={handleBack} className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 cursor-pointer">
-                <ArrowLeft size={18} /> Back
-              </button>
-            )}
             {currentStep < 3 ? (
-              <button onClick={handleNext} disabled={currentStep === 2 && (!selectedSpaceId || availableSlots.length === 0)}
-                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 flex items-center gap-2 disabled:opacity-50 cursor-pointer">
+                <button
+                onClick={handleNext}
+                disabled={(currentStep === 1 && (!isPlateValid || !isDetailsFilled)) || (currentStep === 2 && (!selectedSpaceId || availableSlots.length === 0))}
+                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+              >
                 Next <ArrowRight size={18} />
               </button>
-            ) : (
-              <button onClick={handleCheckIn} className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">
-                Check In Vehicle
-              </button>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
 
+      {/* Inline confirmation + receipt panels when on Confirm step */}
+      {currentStep === 3 && (
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+            <h3 className="text-lg font-bold text-gray-900 mb-4">Confirm Check-In</h3>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between"><span className="text-gray-600">Vehicle Type</span><span className="font-medium">{vehicleInfo.vehicleType}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">Plate Number</span><span className="font-medium">{vehicleInfo.plateNumber}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">Brand / Model</span><span className="font-medium">{vehicleInfo.brand || '-'} {vehicleInfo.model || ''}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">Color</span><span className="font-medium">{vehicleInfo.color || '-'}</span></div>
+              <div className="flex justify-between"><span className="text-gray-600">Parking Slot</span><span className="font-medium">{selectedSlotCode}</span></div>
+            </div>
+
+            <div className="mt-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Remarks (Optional)</label>
+              <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900" placeholder="Notes..." />
+            </div>
+
+            <div className="mt-6 text-sm text-gray-500">Press Confirm on the receipt to finalize.</div>
+          </div>
+
+          <div id="receipt-content" className="bg-gray-50 rounded-xl p-6 border border-gray-200">
+            <div className="text-center border-b-2 border-dashed border-gray-300 pb-4 mb-6">
+              <h2 className="font-black text-xl text-gray-900">PARKING RECEIPT</h2>
+              <p className="text-[10px] text-gray-400 uppercase mt-1">Transaction Summary</p>
+            </div>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between uppercase"><span>Plate Number</span><span className="font-bold">{vehicleInfo.plateNumber}</span></div>
+              <div className="flex justify-between uppercase"><span>Slot Code</span><span className="font-bold">{selectedSlotCode}</span></div>
+              <div className="flex justify-between border-t border-gray-200 pt-3"><span>Date</span><span>{new Date().toLocaleString()}</span></div>
+              {remarks && <div className="flex justify-between"><span>Remarks</span><span className="font-medium">{remarks}</span></div>}
+              <div className="flex justify-between font-black text-xl border-t-2 border-dashed border-gray-300 pt-6 mt-6">
+                <span>NOTE</span>
+                <span className="text-sm font-normal">Keep this for your records</span>
+              </div>
+            </div>
+
+            <div className="border-t border-dashed border-gray-300 my-4 no-print">
+              <div className="flex gap-4">
+                <button onClick={() => { setSelectedSpaceId(null); setCurrentStep(2); }}
+                  className="flex-1 px-4 py-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 text-sm">Cancel</button>
+
+                <button onClick={handlePrintReceipt} className="flex-1 bg-blue-600 text-white rounded-lg flex items-center justify-center hover:bg-blue-700 text-sm"><Printer size={16} /></button>
+
+                <button
+                  onClick={confirmCheckIn}
+                  disabled={!isPlateValid || !selectedSpaceId}
+                  className={`flex-1 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm ${(!isPlateValid || !selectedSpaceId) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>
+                  Confirm
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Back button below the panels */}
+      {currentStep > 1 && (
+        <div className="mt-4 flex justify-end">
+          <button onClick={handleBack} className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
+            <ArrowLeft size={18} /> Back
+          </button>
+        </div>
+      )}
       <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)}>
         <div className="text-center">
           <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
@@ -496,39 +579,13 @@ onBlur={async () => {
         </div>
       </Modal>
 
-      <Modal isOpen={showSummaryModal} onClose={() => setShowSummaryModal(false)}>
-        <div id="receipt-content" className="text-left font-mono">
-          <div className="text-center mb-6">
-            <h2 className="text-lg font-bold">PARKING RECEIPT</h2>
-            <p className="text-sm text-gray-500">Transaction Summary</p>
-          </div>
-          <div className="text-sm space-y-1 mb-4">
-            <p><span className="font-medium">TXN ID:</span> {`TXN-${Date.now()}`}</p>
-            <p><span className="font-medium">Date:</span> {new Date().toLocaleString()}</p>
-          </div>
-          <div className="border-t border-dashed border-gray-300 my-4" />
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span>Plate</span><span className="font-medium">{vehicleInfo.plateNumber}</span></div>
-            <div className="flex justify-between"><span>Slot</span><span className="font-medium">{selectedSlotCode}</span></div>
-          </div>
-          <div className="border-t border-dashed border-gray-300 my-4 no-print" />
-          <div className="flex gap-4 no-print">
-            <button onClick={() => {
-                // DO NOT touch DB on cancel. Just clear visuals.
-                setSelectedSpaceId(null);
-                setShowSummaryModal(false);
-              }} className="flex-1 px-4 py-2 border rounded-lg hover:bg-gray-50 cursor-pointer">Cancel</button>
-            <button onClick={handlePrintReceipt} className="flex-1 bg-blue-600 text-white rounded-lg flex items-center justify-center hover:bg-blue-700 cursor-pointer"><Printer size={18} /></button>
-            <button onClick={confirmCheckIn} className="flex-1 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">Confirm</button>
-          </div>
-        </div>
-      </Modal>
+      
 
-      <Modal isOpen={showSuccessModal} onClose={() => { setShowSuccessModal(false); navigate('/dashboard'); }}>
+      <Modal isOpen={showSuccessModal} onClose={() => { setShowSuccessModal(false); setCurrentStep(1); }}>
         <div className="text-center">
           <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-green-100 rounded-full"><Check size={32} className="text-green-600" /></div>
           <h2 className="text-xl font-bold mb-2">Check-In Successful</h2>
-          <button onClick={() => { setShowSuccessModal(false); navigate('/dashboard'); }} className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">Continue</button>
+          <button onClick={() => { setShowSuccessModal(false); setCurrentStep(1); }} className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">Continue</button>
         </div>
       </Modal>
       </PageWrapper>
