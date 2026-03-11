@@ -1,9 +1,19 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
-import { Car, TrendingUp, DollarSign, Motorbike, Clock, LayoutGrid, Activity } from 'lucide-react';
+import { 
+  Car, 
+  TrendingUp, 
+  DollarSign, 
+  Motorbike, 
+  LayoutGrid, 
+  Activity, 
+  ChevronRight, 
+} from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
 import { motion, type Variants, AnimatePresence } from "framer-motion";
 
+// --- Interfaces ---
 interface DashboardStats {
   total_revenue: number;
   active_parked_vehicles: number;
@@ -22,7 +32,6 @@ interface LotOccupancy {
   vehicle_type?: string; 
 }
 
-// FIX 1: Added interface to remove "Unexpected any"
 interface ParkedVehicle {
   sessionId: string;
   plateNumber: string;
@@ -32,31 +41,34 @@ interface ParkedVehicle {
   slot: string;
 }
 
+// --- Animation Variants ---
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
   visible: { 
     opacity: 1, 
-    transition: { staggerChildren: 0.1 } 
+    transition: { staggerChildren: 0.05 } 
   }
 };
 
 const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 10 },
   visible: { 
     opacity: 1, 
     y: 0, 
-    transition: { type: "spring", stiffness: 100, damping: 15 } 
+    transition: { type: "spring", stiffness: 120, damping: 14 } 
   }
 };
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const [dbStats, setDbStats] = useState<DashboardStats | null>(null);
-  
-  // FIX 1: Applied interface here instead of <any[]>
   const [parkedVehicles, setParkedVehicles] = useState<ParkedVehicle[]>([]);
-  
   const [lotOccupancy, setLotOccupancy] = useState<LotOccupancy[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // --- PAGINATION STATE ---
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
 
   const fetchData = async () => {
     try {
@@ -82,13 +94,24 @@ const Dashboard = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const getVehicleIcon = (type: string) => 
-    type?.toLowerCase().includes('motor') ? <Motorbike size={22} /> : <Car size={22} />;
+  // --- PAGINATION LOGIC ---
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentItems = parkedVehicles.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(parkedVehicles.length / itemsPerPage);
 
+  const getVehicleIcon = (type: string) => 
+    type?.toLowerCase().includes('motor') ? <Motorbike size={20} /> : <Car size={20} />;
+
+  const handleCheckoutRedirect = (plateNumber: string) => {
+    navigate(`/check-out?plate=${plateNumber}`); 
+  };
+  
   if (loading) return (
     <Layout>
-      <div className="h-screen flex items-center justify-center font-bold text-gray-400">
-        <Activity className="animate-spin mr-2" /> Initializing Dashboard...
+      <div className="h-screen flex flex-col items-center justify-center font-medium text-gray-500">
+        <Activity className="animate-spin mb-4 text-blue-600" size={32} />
+        <p>Synchronizing Real-time Data...</p>
       </div>
     </Layout>
   );
@@ -96,193 +119,204 @@ const Dashboard = () => {
   return (
     <Layout>
       <div className="w-full pb-10">
-        {/* Header Section */}
-        <div className="mb-8 flex justify-between items-end">
+        
+        {/* --- Header Section --- */}
+        <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-100 pb-6 px-4 md:px-6">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Parking Dashboard</h1>
-            <p className="text-gray-600">Real-time occupancy and revenue tracking from database</p>
+            <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Management Dashboard</h1>
+            <p className="text-sm text-gray-500 mt-1">Live infrastructure monitoring and operational metrics.</p>
           </div>
-          <div className="hidden md:block text-right">
-             <span className="text-[10px] font-black text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 uppercase tracking-widest">
-               Live System Active
-             </span>
+          <div className="flex items-center gap-2.5 bg-blue-50/50 px-4 py-2 rounded-lg border border-blue-100">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+            </span>
+            <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">System Live</span>
           </div>
         </div>
 
-        {/* 1. Stats Cards Grid */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
-        >
-          <motion.div variants={itemVariants} className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-gray-500 font-medium mb-1 uppercase tracking-tight">Total Capacity</p>
-                <p className="text-3xl font-black text-gray-900">{dbStats?.total_spaces || 0}</p>
-                {/* FIX 2: Added space to stop spellchecker warning */}
-                <p className="text-xs text-gray-400 mt-1 font-medium">Defined in parking lot table</p>
-              </div>
-              <div className="bg-gray-100 p-3 rounded-lg text-gray-600">
-                <LayoutGrid size={24} />
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div variants={itemVariants} className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 border-l-4 border-l-blue-600">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-gray-500 font-medium mb-1 uppercase tracking-tight">Occupancy Rate</p>
-                <p className="text-3xl font-black text-gray-900">{dbStats?.occupancy_rate || 0}%</p>
-                <p className="text-xs text-blue-600 mt-1 font-bold">{dbStats?.active_parked_vehicles || 0} units active</p>
-              </div>
-              <div className="bg-blue-50 p-3 rounded-lg text-blue-600">
-                <TrendingUp size={24} />
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div variants={itemVariants} className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 border-l-4 border-l-green-600">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-gray-500 font-medium mb-1 uppercase tracking-tight">Gross Revenue</p>
-                <p className="text-3xl font-black text-gray-900">₱{Number(dbStats?.total_revenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
-                <p className="text-xs text-green-600 mt-1 font-bold">Total earnings to date</p>
-              </div>
-              <div className="bg-green-50 p-3 rounded-lg text-green-600">
-                <DollarSign size={24} />
-              </div>
-            </div>
-          </motion.div>
-
-          <motion.div variants={itemVariants} className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-gray-500 font-medium mb-1 uppercase tracking-tight">Available Slots</p>
-                <p className="text-3xl font-black text-gray-900">{dbStats?.available_slots || 0}</p>
-                <p className="text-xs text-gray-400 mt-1 font-medium">Ready for check-in</p>
-              </div>
-              <div className="bg-gray-100 p-3 rounded-lg text-gray-600">
-                <Car size={24} />
-              </div>
-            </div>
-          </motion.div>
-        </motion.div>
-
-        {/* 2. Currently Parked Vehicles Section */}
+        {/* --- 1. Top Stats Grid --- */}
         <PageWrapper>
-          <div className="bg-white rounded-2xl shadow-sm p-6 border border-gray-200 mb-8">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight">Currently Parked Vehicles</h2>
-              <div className="flex items-center gap-2 text-xs font-bold text-gray-400">
-                <Clock size={14} /> AUTO-REFRESHING
-              </div>
-            </div>
-            
-            <AnimatePresence mode='popLayout'>
-              {parkedVehicles.length === 0 ? (
-                <div className="py-20 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                  <Car className="mx-auto text-gray-300 mb-4" size={48} />
-                  <p className="text-gray-500 font-medium">No active parking sessions found in database.</p>
+          <motion.div variants={containerVariants} initial="hidden" animate="visible" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            {[
+              { label: 'Total Capacity', value: dbStats?.total_spaces, sub: 'Hardware Limit', icon: <LayoutGrid size={22} />, color: 'gray' },
+              { label: 'Occupancy Rate', value: `${dbStats?.occupancy_rate || 0}%`, sub: `${dbStats?.active_parked_vehicles || 0} Units In`, icon: <TrendingUp size={22} />, color: 'blue' },
+              { label: 'Total Revenue', value: `₱${Number(dbStats?.total_revenue || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}`, sub: 'Net Collection', icon: <DollarSign size={22} />, color: 'green' },
+              { label: 'Available Slots', value: dbStats?.available_slots, sub: 'Entry Allowed', icon: <Car size={22} />, color: 'indigo' },
+            ].map((stat, i) => (
+              <motion.div key={i} variants={itemVariants} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+                <div>
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{stat.label}</p>
+                  <p className="text-3xl font-bold text-gray-900 tracking-tight">{stat.value}</p>
+                  <p className="text-xs font-semibold text-gray-500 mt-1">{stat.sub}</p>
                 </div>
-              ) : (
-                <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
-                  {parkedVehicles.map((vehicle) => (
-                    <motion.div
-                      key={vehicle.sessionId}
-                      variants={itemVariants}
-                      layout
-                      className="flex items-center gap-4 p-5 border border-gray-100 rounded-xl hover:border-blue-200 hover:shadow-md transition-all bg-white"
-                    >
-                      <div className="p-3 bg-gray-900 text-white rounded-lg shadow-sm">
-                        {getVehicleIcon(vehicle.vehicleType)}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="font-black text-gray-900 text-xl tracking-tight uppercase leading-none">{vehicle.plateNumber}</p>
-                            <p className="text-xs text-gray-500 font-bold mt-1 uppercase">
-                              {vehicle.brand} {vehicle.model} • {vehicle.vehicleType}
-                            </p>
-                          </div>
-                          
-                          <div className="flex items-center gap-12 text-right">
-                            <div>
-                              <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest mb-1">Assigned Slot</p>
-                              <p className="font-black text-blue-600 text-lg uppercase leading-none">{vehicle.slot}</p>
-                            </div>
-                            <div className="hidden sm:flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100">
-                              <span className="relative flex h-2 w-2">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
-                              </span>
-                              <span className="text-[10px] font-black text-blue-700 uppercase">Active Session</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+                <div className={`p-4 rounded-xl bg-${stat.color}-50 text-${stat.color}-600`}>
+                  {stat.icon}
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
         </PageWrapper>
 
-        {/* 3. Zone Overview Section (Now Mapped to PostgreSQL View) */}
+        {/* --- 2. Main Content Split --- */}
         <PageWrapper>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {lotOccupancy.map((lot, index) => {
-              const occupancyPercent = Number(lot.occupancy_percentage) || 0;
-              const isHighOccupancy = occupancyPercent > 80;
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            {/* Live Traffic Feed (Main Column) */}
+            <div className="lg:col-span-2">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-162.5 overflow-hidden">
+                <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/30">
+                  <div className="flex items-center gap-2">
+                    <Activity size={18} className="text-blue-500" />
+                    <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider">Currently Parked Vehicles</h2>
+                  </div>
+                </div>
 
-              return (
-                <motion.div 
-                  key={index} 
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="bg-white rounded-xl shadow-sm p-6 border border-gray-200"
-                >
-                  <h3 className="text-sm font-black text-gray-400 uppercase tracking-widest mb-4">
-                    {lot.lot_name}
-                  </h3>
-                  <div className="mb-4">
-                    <div className="flex items-end justify-between mb-2">
-                      <span className="text-3xl font-black text-gray-900 leading-none">
-                        {lot.occupied_count}/{lot.capacity}
-                      </span>
-                      <span className={`text-xs font-black px-2 py-0.5 rounded ${isHighOccupancy ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-600'}`}>
-                        {Math.round(occupancyPercent)}%
-                      </span>
-                    </div>
-                    <div className="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${occupancyPercent}%` }}
-                        className={`h-full rounded-full transition-all duration-1000 ${isHighOccupancy ? 'bg-red-500' : 'bg-blue-600'}`}
-                      />
-                    </div>
+                {/* --- FIX 1: Set back to overflow-y-auto but add invisible-scroll class --- */}
+                <div className="flex-1 overflow-y-auto invisible-scroll p-6">
+                  <AnimatePresence mode='popLayout'>
+                    {parkedVehicles.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center text-gray-400">
+                        <Car size={48} className="mb-4 opacity-20" />
+                        <p className="text-sm font-medium text-center">No active parking sessions found in the database.<br/>New entries will appear here automatically.</p>
+                      </div>
+                    ) : (
+                      <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-4">
+                        {currentItems.map((vehicle) => (
+                          <motion.div 
+                            key={vehicle.sessionId} 
+                            variants={itemVariants} 
+                            layout
+                            onClick={() => handleCheckoutRedirect(vehicle.plateNumber)}
+                            className="group flex items-center justify-between p-5 bg-white border border-gray-100 rounded-2xl hover:border-blue-400 hover:shadow-lg transition-all cursor-pointer active:scale-[0.98]"
+                          >
+                            <div className="flex items-center gap-5">
+                              <div className="p-3.5 bg-gray-900 text-white rounded-xl group-hover:bg-blue-600 transition-colors shadow-sm">
+                                {getVehicleIcon(vehicle.vehicleType)}
+                              </div>
+                              <div>
+                                <p className="font-bold text-gray-900 text-xl tracking-tight leading-none uppercase">{vehicle.plateNumber}</p>
+                                <p className="text-xs text-gray-500 font-semibold mt-2 uppercase tracking-wide">
+                                  {vehicle.brand} {vehicle.model} <span className="mx-2 text-gray-300">|</span> {vehicle.vehicleType}
+                                </p>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-center gap-10">
+                               <div className="text-right">
+                                  <p className="text-[9px] text-gray-400 font-bold uppercase tracking-widest mb-1">Assigned Slot</p>
+                                  <p className="font-bold text-blue-600 text-xl tracking-tight leading-none uppercase">{vehicle.slot}</p>
+                               </div>
+                               <div className="h-10 w-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-300 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-inner">
+                                  <ChevronRight size={22} />
+                               </div>
+                            </div>
+                          </motion.div>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+                
+                {/* --- BOX-LESS PAGINATION --- */}
+                <div className="p-4 bg-white border-t border-gray-50 flex justify-end items-center gap-4">
+                  <div className="flex gap-4">
+                    {[...Array(totalPages)].map((_, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setCurrentPage(i + 1)}
+                        className={`text-sm font-black transition-all hover:opacity-80 ${
+                          currentPage === i + 1 
+                          ? 'text-blue-600 scale-110' 
+                          : 'text-gray-300'
+                        }`}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
                   </div>
-                  <div className="flex justify-between items-center pt-2 border-t border-gray-50">
-                    <p className="text-[10px] text-gray-400 font-bold uppercase">
-                      {lot.vehicle_type ? `${lot.vehicle_type} Allowed` : 'General Parking'}
-                    </p>
-                    <div className="flex gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <div 
-                          key={i} 
-                          className={`w-1 h-3 rounded-full ${i < (lot.occupied_count / lot.capacity) * 5 ? 'bg-blue-600' : 'bg-gray-200'}`} 
-                        />
-                      ))}
-                    </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Zone Overview Sidebar */}
+            <div className="flex flex-col h-162.5 space-y-4">
+              <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider px-1 flex items-center gap-2 shrink-0">
+                <LayoutGrid size={16} className="text-gray-400" /> Zone Utilization
+              </h2>
+              
+              {/* --- FIX: We use flex-col here to manage the inner layout --- */}
+              <div className="flex flex-col flex-1 overflow-hidden">
+                
+                {/* This is the SCROLLABLE area just for the cards */}
+                <div className="overflow-y-auto invisible-scroll space-y-4 pb-4">
+                  {lotOccupancy.map((lot, index) => {
+                    const occupancyVal = Number(lot.occupancy_percentage) || 0;
+                    const isHigh = occupancyVal >= 80;
+
+                    return (
+                      <motion.div key={index} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm shrink-0">
+                        <div className="flex justify-between items-start mb-4">
+                          <div>
+                            <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{lot.lot_name}</h3>
+                            <p className="text-2xl font-bold text-gray-900">{lot.occupied_count} <span className="text-sm font-medium text-gray-400">/ {lot.capacity}</span></p>
+                          </div>
+                          <span className={`text-[10px] font-bold px-3 py-1 rounded-full ${isHigh ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-green-50 text-green-600 border border-green-100'}`}>
+                            {Math.round(occupancyVal)}%
+                          </span>
+                        </div>
+                        
+                        <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden mb-4">
+                          <motion.div 
+                            initial={{ width: 0 }} 
+                            animate={{ width: `${occupancyVal}%` }} 
+                            className={`h-full rounded-full transition-all duration-1000 ${isHigh ? 'bg-red-500' : 'bg-blue-600'}`} 
+                          />
+                        </div>
+                        
+                        <div className="flex justify-between items-center text-[10px] text-gray-400 font-bold uppercase">
+                          <span>{lot.vehicle_type || 'Standard'} Access</span>
+                          <div className="flex gap-1">
+                            {[...Array(5)].map((_, i) => (
+                              <div key={i} className={`w-1.5 h-4 rounded-full ${i < (lot.occupied_count / lot.capacity) * 5 ? (isHigh ? 'bg-red-400' : 'bg-blue-500') : 'bg-gray-100'}`} />
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
+
+                {/* --- FIX: The Quick Tip is OUTSIDE the scroll area, but INSIDE the flex column --- */}
+                {/* No mt-auto here. It will naturally sit under the scrollable div. */}
+                <div className="bg-gray-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group shrink-0">
+                  <div className="relative z-10">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Quick Tip</p>
+                    <h4 className="text-sm font-bold mb-4 leading-relaxed">Click any parked car to instantly process their checkout payment.</h4>
                   </div>
-                </motion.div>
-              );
-            })}
+                  <Activity className="absolute -right-6 -bottom-6 text-white/5 group-hover:text-white/10 transition-colors" size={120} />
+                </div>
+
+              </div>
+            </div>
+
           </div>
         </PageWrapper>
       </div>
+
+      {/* --- FIX 4: The magic CSS to hide the scrollbar everywhere --- */}
+      <style>{`
+        /* Hide scrollbar for Chrome, Safari and Opera */
+        .invisible-scroll::-webkit-scrollbar {
+          display: none;
+        }
+        /* Hide scrollbar for IE, Edge and Firefox */
+        .invisible-scroll {
+          -ms-overflow-style: none;  /* IE and Edge */
+          scrollbar-width: none;  /* Firefox */
+        }
+      `}</style>
+
     </Layout>
   );
 };
