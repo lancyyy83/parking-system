@@ -32,7 +32,7 @@ app.use("/api/parking-spaces", parkingSpaceRoutes);
 app.use("/api", apiRouter);
 app.use('/api/checkout', checkoutRoutes); 
 app.use('/api/parking-history', parkingHistoryRoutes);
-
+app.use("/api/reports", reportsRoutes);
 
 
 
