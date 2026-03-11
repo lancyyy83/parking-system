@@ -13,9 +13,7 @@ const userValidationRules = [
     body('status').optional().isIn(['Active', 'Inactive']).withMessage('Status must be Active or Inactive')
 ];
 
-// ==========================================
-// GET ALL USERS
-// ==========================================
+
 router.get('/', async (req, res) => {
     try {
         const result = await pool.query(`
@@ -25,11 +23,9 @@ router.get('/', async (req, res) => {
                 name,
                 phone,
                 user_type,
-                status,
-                created_at,
-                updated_at
+                status
             FROM public."User"
-            ORDER BY created_at DESC
+            ORDER BY user_id DESC
         `);
         
         res.json({
@@ -46,6 +42,9 @@ router.get('/', async (req, res) => {
     }
 });
 
+// ==========================================
+// GET USER BY ID
+// ==========================================
 router.get('/:id', async (req, res) => {
     try {
         const { id } = req.params;
@@ -57,9 +56,7 @@ router.get('/:id', async (req, res) => {
                 name,
                 phone,
                 user_type,
-                status,
-                created_at,
-                updated_at
+                status
             FROM public."User"
             WHERE user_id = $1
         `, [id]);
@@ -134,9 +131,8 @@ router.post('/', userValidationRules, async (req, res) => {
                 name,
                 phone,
                 user_type,
-                status,
-                created_at
-        `, [email, name, phone, user_type, status, password_hash]);
+                status
+        `, [email, name, phone || null, user_type, status, password_hash]);
 
         res.status(201).json({
             success: true,
@@ -210,8 +206,7 @@ router.put('/:id', userValidationRules, async (req, res) => {
                     phone = $3,
                     user_type = $4,
                     status = $5,
-                    password_hash = $6,
-                    updated_at = CURRENT_TIMESTAMP
+                    password_hash = $6
                 WHERE user_id = $7
                 RETURNING 
                     user_id,
@@ -219,11 +214,9 @@ router.put('/:id', userValidationRules, async (req, res) => {
                     name,
                     phone,
                     user_type,
-                    status,
-                    created_at,
-                    updated_at
+                    status
             `;
-            params = [email, name, phone, user_type, status, password_hash, id];
+            params = [email, name, phone || null, user_type, status, password_hash, id];
         } else {
             // Update without password
             query = `
@@ -232,8 +225,7 @@ router.put('/:id', userValidationRules, async (req, res) => {
                     name = $2,
                     phone = $3,
                     user_type = $4,
-                    status = $5,
-                    updated_at = CURRENT_TIMESTAMP
+                    status = $5
                 WHERE user_id = $6
                 RETURNING 
                     user_id,
@@ -241,11 +233,9 @@ router.put('/:id', userValidationRules, async (req, res) => {
                     name,
                     phone,
                     user_type,
-                    status,
-                    created_at,
-                    updated_at
+                    status
             `;
-            params = [email, name, phone, user_type, status, id];
+            params = [email, name, phone || null, user_type, status, id];
         }
 
         const result = await pool.query(query, params);
@@ -286,7 +276,7 @@ router.delete('/:id', async (req, res) => {
             });
         }
 
-        // Delete user (trigger will handle audit log)
+        // Delete user
         await pool.query(
             'DELETE FROM public."User" WHERE user_id = $1',
             [id]
@@ -312,7 +302,7 @@ router.delete('/:id', async (req, res) => {
 // ==========================================
 router.post('/bulk-import', async (req, res) => {
     try {
-        const { users } = req.body; // Array of users
+        const { users } = req.body;
 
         if (!Array.isArray(users) || users.length === 0) {
             return res.status(400).json({
@@ -354,7 +344,7 @@ router.post('/bulk-import', async (req, res) => {
                         email, name, phone, user_type, status, password_hash
                     ) VALUES ($1, $2, $3, $4, $5, $6)
                     RETURNING user_id, email, name
-                `, [email, name, phone, user_type, status, password_hash]);
+                `, [email, name, phone || null, user_type, status, password_hash]);
 
                 results.push(result.rows[0]);
             } catch (err) {
@@ -393,8 +383,7 @@ router.patch('/:id/toggle-status', async (req, res) => {
             SET status = CASE 
                 WHEN status = 'Active' THEN 'Inactive' 
                 ELSE 'Active' 
-            END,
-            updated_at = CURRENT_TIMESTAMP
+            END
             WHERE user_id = $1
             RETURNING user_id, status
         `, [id]);
@@ -476,14 +465,19 @@ router.post('/login', [
         // Remove password_hash from response
         delete user.password_hash;
 
-        // Here you would typically generate a JWT token
-        // const token = jwt.sign({ userId: user.user_id }, process.env.JWT_SECRET);
+        // Generate JWT token (you'll need to install jsonwebtoken)
+        // import jwt from 'jsonwebtoken';
+        // const token = jwt.sign(
+        //   { userId: user.user_id, userType: user.user_type }, 
+        //   process.env.JWT_SECRET, 
+        //   { expiresIn: '24h' }
+        // );
 
         res.json({
             success: true,
             message: 'Login successful',
             data: {
-                user,
+                user
                 // token: token
             }
         });

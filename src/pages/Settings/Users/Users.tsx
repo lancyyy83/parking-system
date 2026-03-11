@@ -47,7 +47,7 @@ const UsersPage = () => {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const response = await fetch('/api/users', {
+      const response = await fetch('/api/user', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}` // If using JWT
         }
@@ -116,7 +116,7 @@ const UsersPage = () => {
     }
 
     try {
-      const response = await fetch(`/api/users/${userId}`, {
+      const response = await fetch(`/api/user/${userId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -139,7 +139,7 @@ const UsersPage = () => {
 
   const handleToggleStatus = async (userId: number) => {
     try {
-      const response = await fetch(`/api/users/${userId}/toggle-status`, {
+      const response = await fetch(`/api/user/${userId}/toggle-status`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`,
