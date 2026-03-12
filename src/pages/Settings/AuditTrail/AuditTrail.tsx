@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Layout from '../../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
 import Modal from '../../../components/Modal'; 
@@ -12,9 +11,7 @@ import {
   Plus,
   Edit2,
   Trash2,
-  Database,
-  Shield,
-  AlertCircle
+  Database
 } from 'lucide-react';
 import {
   Breadcrumb,
@@ -25,7 +22,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-// Match this to your PostgreSQL View!
+// Strict typings to replace 'any'
 interface AuditLog {
   audit_id: number;
   changed_at: string;
@@ -33,13 +30,11 @@ interface AuditLog {
   operation: string;
   changed_by_name: string;
   user_role: string;
-  changed_from: any;
-  changed_to: any;
+  changed_from: Record<string, unknown> | null;
+  changed_to: Record<string, unknown> | null;
 }
 
 const AuditTrails = () => {
-  const navigate = useNavigate();
-  
   // --- FILTER STATES ---
   const [dateRange, setDateRange] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -206,7 +201,7 @@ const AuditTrails = () => {
             </div>
             <div>
               <h1 className="text-2xl font-semibold text-gray-800">Audit Trails</h1>
-              <p className="text-sm text-gray-500">Track all parking transactions and account activities</p>
+              <p className="text-sm text-gray-500">Track all database modifications and user activities</p>
             </div>
           </div>
           <button 
@@ -430,27 +425,6 @@ const AuditTrails = () => {
           )}
         </div>
 
-        {/* Recent Alerts (Commented out for now)
-        <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-          <div className="flex items-start">
-            <div className="flex-shrink-0">
-              <AlertCircle className="w-5 h-5 text-yellow-600" />
-            </div>
-            <div className="ml-3">
-              <h3 className="text-sm font-medium text-yellow-800">Attention Needed</h3>
-              <p className="text-sm text-yellow-700 mt-1">
-                3 vehicles have exceeded their parking time. Please check the parking map.
-              </p>
-            </div>
-            <button 
-              onClick={() => navigate('/parking-map')}
-              className="ml-auto bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1 rounded-md text-xs font-medium"
-            >
-              View
-            </button>
-          </div>
-        </div>
-        */}
       </div>
       </PageWrapper>
 
@@ -486,8 +460,8 @@ const AuditTrails = () => {
                 <div className="bg-red-100/50 px-4 py-2 border-b border-red-100">
                   <span className="text-xs font-bold text-red-800 uppercase tracking-wider">Old Values</span>
                 </div>
-                <div className="p-4">
-                  <pre className="text-xs text-red-900 font-mono whitespace-pre-wrap break-all">
+                <div className="p-4 overflow-x-auto">
+                  <pre className="text-xs text-red-900 font-mono whitespace-pre-wrap break-words">
                     {selectedLog.changed_from 
                       ? JSON.stringify(selectedLog.changed_from, null, 2) 
                       : 'None'}
@@ -500,8 +474,8 @@ const AuditTrails = () => {
                 <div className="bg-green-100/50 px-4 py-2 border-b border-green-100">
                   <span className="text-xs font-bold text-green-800 uppercase tracking-wider">New Values</span>
                 </div>
-                <div className="p-4">
-                  <pre className="text-xs text-green-900 font-mono whitespace-pre-wrap break-all">
+                <div className="p-4 overflow-x-auto">
+                  <pre className="text-xs text-green-900 font-mono whitespace-pre-wrap break-words">
                     {selectedLog.changed_to 
                       ? JSON.stringify(selectedLog.changed_to, null, 2) 
                       : 'None'}

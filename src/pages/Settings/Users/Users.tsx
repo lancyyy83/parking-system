@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useCallback } from 'react';
 import Layout from '../../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
 import { Users, Plus, Search, MoreVertical, Edit2, UserCheck, UserX, Shield, X, Save, Loader2, CheckCircle, AlertCircle, ToggleLeft, ToggleRight } from 'lucide-react';
@@ -22,11 +21,21 @@ interface User {
   status: 'Active' | 'Inactive';
 }
 
+// Strict interface for saving
+interface UserFormData {
+  name: string;
+  email: string;
+  phone: string;
+  user_type: 'Admin' | 'Cashier';
+  status: 'Active' | 'Inactive';
+  password?: string;
+}
+
 // Modal props interface
 interface UserModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (userData: any) => void;
+  onSave: (userData: UserFormData) => void;
   user?: User | null;
   loading: boolean;
 }
@@ -146,42 +155,50 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
 // Add/Edit User Modal Component
 const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, loading }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    user_type: 'Cashier',
+  // Strict internal state for the modal
+  interface ModalFormData {
+    name: string;
+    email: string;
+    phone: string;
+    user_type: 'Admin' | 'Cashier';
+    status: 'Active' | 'Inactive';
+    password?: string;
+    confirmPassword?: string;
+  }
+
+  const [formData, setFormData] = useState<ModalFormData>({
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    user_type: user?.user_type || 'Cashier',
     password: '',
     confirmPassword: '',
-    status: 'Active'
+    status: user?.status || 'Active'
   });
+  
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Reset form when user changes
-  useEffect(() => {
-    if (user) {
+  // FIX 1: We track previous props so we can reset state DURING the render phase.
+  // This is the official React pattern that prevents the "Cascading Render" ESLint error!
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  const [prevUserId, setPrevUserId] = useState(user?.user_id);
+
+  if (isOpen !== prevIsOpen || user?.user_id !== prevUserId) {
+    setPrevIsOpen(isOpen);
+    setPrevUserId(user?.user_id);
+    if (isOpen) {
       setFormData({
-        name: user.name || '',
-        email: user.email || '',
-        phone: user.phone || '',
-        user_type: user.user_type || 'Cashier',
+        name: user?.name || '',
+        email: user?.email || '',
+        phone: user?.phone || '',
+        user_type: user?.user_type || 'Cashier',
         password: '',
         confirmPassword: '',
-        status: user.status || 'Active'
+        status: user?.status || 'Active'
       });
-    } else {
-      setFormData({
-        name: '',
-        email: '',
-        phone: '',
-        user_type: 'Cashier',
-        password: '',
-        confirmPassword: '',
-        status: 'Active'
-      });
+      setErrors({});
     }
-    setErrors({});
-  }, [user, isOpen]);
+  }
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -208,7 +225,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
       newErrors.confirmPassword = 'Passwords do not match';
     }
 
-    // Phone validation (optional, but if provided must be numbers only)
     if (formData.phone && !/^\d*$/.test(formData.phone)) {
       newErrors.phone = 'Phone number must contain only numbers';
     }
@@ -220,11 +236,18 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validateForm()) {
-      const submitData = { ...formData };
-      if (!submitData.password) {
-        delete submitData.password;
+      const submitData: UserFormData = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        user_type: formData.user_type,
+        status: formData.status
+      };
+
+      if (formData.password) {
+        submitData.password = formData.password;
       }
-      delete submitData.confirmPassword;
+
       onSave(submitData);
     }
   };
@@ -247,7 +270,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Name Field */}
           <div>
             <label className="block text-base font-medium text-gray-700 mb-2">
               Full Name *
@@ -264,7 +286,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.name && <p className="text-red-500 text-sm mt-1">{errors.name}</p>}
           </div>
 
-          {/* Email Field */}
           <div>
             <label className="block text-base font-medium text-gray-700 mb-2">
               Email Address *
@@ -281,7 +302,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
           </div>
 
-          {/* Phone Field */}
           <div>
             <label className="block text-base font-medium text-gray-700 mb-2">
               Phone Number
@@ -302,14 +322,14 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
           </div>
 
-          {/* User Type Field */}
           <div>
             <label className="block text-base font-medium text-gray-700 mb-2">
               User Type *
             </label>
+            {/* FIX 2: Strict Type Casting on the onChange event */}
             <select
               value={formData.user_type}
-              onChange={(e) => setFormData({...formData, user_type: e.target.value})}
+              onChange={(e) => setFormData({...formData, user_type: e.target.value as 'Admin' | 'Cashier'})}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-black"
             >
               <option value="Cashier">Cashier</option>
@@ -317,15 +337,15 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             </select>
           </div>
 
-          {/* Status Field (only for edit) */}
           {user && (
             <div>
               <label className="block text-base font-medium text-gray-700 mb-2">
                 Status
               </label>
+              {/* FIX 3: Strict Type Casting on the onChange event */}
               <select
                 value={formData.status}
-                onChange={(e) => setFormData({...formData, status: e.target.value})}
+                onChange={(e) => setFormData({...formData, status: e.target.value as 'Active' | 'Inactive'})}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-black"
               >
                 <option value="Active">Active</option>
@@ -334,7 +354,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             </div>
           )}
 
-          {/* Password Field */}
           <div>
             <label className="block text-base font-medium text-gray-700 mb-2">
               {user ? 'New Password (leave blank to keep current)' : 'Password *'}
@@ -351,7 +370,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
           </div>
 
-          {/* Confirm Password Field */}
           <div>
             <label className="block text-base font-medium text-gray-700 mb-2">
               Confirm Password {!user && '*'}
@@ -368,7 +386,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
             {errors.confirmPassword && <p className="text-red-500 text-sm mt-1">{errors.confirmPassword}</p>}
           </div>
 
-          {/* Modal Actions */}
           <div className="flex justify-end space-x-4 pt-4">
             <button
               type="button"
@@ -402,7 +419,6 @@ const UserModal: React.FC<UserModalProps> = ({ isOpen, onClose, onSave, user, lo
 };
 
 const UsersPage = () => {
-  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -413,8 +429,7 @@ const UsersPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
- 
-  // Notification states
+  
   const [notification, setNotification] = useState<{
     isOpen: boolean;
     title: string;
@@ -427,7 +442,6 @@ const UsersPage = () => {
     type: 'success'
   });
 
-  // Toggle status confirmation modal
   const [confirmToggle, setConfirmToggle] = useState<{
     isOpen: boolean;
     userId: number | null;
@@ -447,29 +461,34 @@ const UsersPage = () => {
     admins: 0
   });
 
-  // Fetch users from API
-  useEffect(() => {
-    fetchUsers();
+  // Calculate statistics from users data
+  const calculateStats = useCallback((userData: User[]) => {
+    const total = userData.length;
+    const active = userData.filter(u => u.status === 'Active').length;
+    const inactive = userData.filter(u => u.status === 'Inactive').length;
+    const admins = userData.filter(u => u.user_type === 'Admin').length;
+    
+    setStats({ total, active, inactive, admins });
   }, []);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-     
+      
       const response = await fetch('http://localhost:5000/api/user', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json'
         }
       });
-     
+      
       if (!response.ok) {
         throw new Error('Failed to fetch users');
       }
-     
+      
       const data = await response.json();
-     
+      
       if (data.success) {
         setUsers(data.data);
         calculateStats(data.data);
@@ -482,39 +501,31 @@ const UsersPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [calculateStats]);
 
-  // Calculate statistics from users data
-  const calculateStats = (userData: User[]) => {
-    const total = userData.length;
-    const active = userData.filter(u => u.status === 'Active').length;
-    const inactive = userData.filter(u => u.status === 'Inactive').length;
-    const admins = userData.filter(u => u.user_type === 'Admin').length;
-   
-    setStats({ total, active, inactive, admins });
-  };
+  // Initial Fetch
+  React.useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
-  // Handle Add User
   const handleAddUser = () => {
     setSelectedUser(null);
     setIsModalOpen(true);
   };
 
-  // Handle Edit User
   const handleEditUser = (user: User) => {
     setSelectedUser(user);
     setIsModalOpen(true);
   };
 
-  // Handle Save User (Create or Update)
-  const handleSaveUser = async (userData: any) => {
+  const handleSaveUser = async (userData: UserFormData) => {
     try {
       setModalLoading(true);
       const token = localStorage.getItem('token');
       const url = selectedUser
         ? `http://localhost:5000/api/user/${selectedUser.user_id}`
         : 'http://localhost:5000/api/user';
-     
+      
       const response = await fetch(url, {
         method: selectedUser ? 'PUT' : 'POST',
         headers: {
@@ -530,7 +541,6 @@ const UsersPage = () => {
         await fetchUsers();
         setIsModalOpen(false);
         setSelectedUser(null);
-        // Show success notification
         setNotification({
           isOpen: true,
           title: selectedUser ? 'User Updated' : 'User Created',
@@ -540,7 +550,6 @@ const UsersPage = () => {
           type: 'success'
         });
       } else {
-        // Show error notification
         setNotification({
           isOpen: true,
           title: 'Error',
@@ -561,7 +570,6 @@ const UsersPage = () => {
     }
   };
 
-  // Handle Toggle Status (for toggling between Active/Inactive)
   const handleToggleClick = (user: User) => {
     const newStatus = user.status === 'Active' ? 'Inactive' : 'Active';
     setConfirmToggle({
@@ -578,7 +586,7 @@ const UsersPage = () => {
     try {
       setActionLoading(true);
       const token = localStorage.getItem('token');
-     
+      
       const response = await fetch(`http://localhost:5000/api/user/${confirmToggle.userId}/toggle-status`, {
         method: 'PATCH',
         headers: {
@@ -619,16 +627,15 @@ const UsersPage = () => {
     }
   };
 
-  // Filter users based on search, role, and status
   const filteredUsers = users.filter(user => {
     const matchesSearch =
       user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (user.phone && user.phone.includes(searchTerm));
-   
+    
     const matchesRole = roleFilter === 'all' || user.user_type.toLowerCase() === roleFilter;
     const matchesStatus = statusFilter === 'all' || user.status.toLowerCase() === statusFilter;
-   
+    
     return matchesSearch && matchesRole && matchesStatus;
   });
 
@@ -686,7 +693,6 @@ const UsersPage = () => {
 
   return (
   <Layout>
-    {/* Breadcrumb - Aligned with Settings page */}
       <Breadcrumb className="mb-4">
         <BreadcrumbList className="text-sm">
           <BreadcrumbItem>
@@ -697,9 +703,7 @@ const UsersPage = () => {
               Dashboard
             </BreadcrumbLink>
           </BreadcrumbItem>
-
           <BreadcrumbSeparator className="text-blue-600" />
-
           <BreadcrumbItem>
             <BreadcrumbLink 
               href="/settings"
@@ -708,9 +712,7 @@ const UsersPage = () => {
               Settings
             </BreadcrumbLink>
           </BreadcrumbItem>
-
           <BreadcrumbSeparator className="text-blue-600" />
-
           <BreadcrumbItem>
             <BreadcrumbPage className="font-medium text-blue-600">
               Users
@@ -831,7 +833,7 @@ const UsersPage = () => {
                       </td>
                       <td className="px-6 md:px-8 py-5">
                         <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${getRoleBadgeColor(user.user_type)}`}>
-                          <Shield className="w-4 h-4 mr-1.5 flex-shrink-0" />
+                          <Shield className="w-4 h-4 mr-1.5 shrink-0" />
                           {user.user_type}
                         </span>
                       </td>
@@ -840,7 +842,7 @@ const UsersPage = () => {
                       </td>
                       <td className="px-6 md:px-8 py-5">
                         <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${getStatusBadgeColor(user.status)}`}>
-                          {user.status === 'Active' ? <UserCheck className="w-4 h-4 mr-1.5 flex-shrink-0" /> : <UserX className="w-4 h-4 mr-1.5 flex-shrink-0" />}
+                          {user.status === 'Active' ? <UserCheck className="w-4 h-4 mr-1.5 shrink-0" /> : <UserX className="w-4 h-4 mr-1.5 shrink-0" />}
                           {user.status}
                         </span>
                       </td>
@@ -931,7 +933,7 @@ const UsersPage = () => {
           </button>
         </div>
       </PageWrapper>
-    </div> {/* This closes the main div that started at line 732 */}
+    </div> 
 
         {/* Modals - Place them outside PageWrapper but inside Layout */}
         <UserModal
