@@ -1,10 +1,11 @@
 import express from 'express'
 import pool from '../db.js'
+import { authenticateToken } from './authmiddleware.js'
 
 const router = express.Router()
 
 // Create a new zone: inserts into parkinglot (zone) then parkingspace (slots)
-router.post('/zone', async (req, res) => {
+router.post('/zone', authenticateToken, async (req, res) => {
   const {
     zone,           // e.g. "A", "B", "E" (zone letter/id)
     zoneName,       // e.g. "Zone A" (for parkinglot.name)
@@ -90,7 +91,7 @@ router.post('/zone', async (req, res) => {
 })
 
 // Fetch all parking lots (zones)
-router.get('/lots', async (req, res) => {
+router.get('/lots', authenticateToken, async (req, res) => {
   try {
     let result
     try {
@@ -116,7 +117,7 @@ router.get('/lots', async (req, res) => {
 })
 
 // (Optional) fetch spaces by lot_id
-router.get('/', async (req, res) => {
+router.get('/', authenticateToken, async (req, res) => {
   const { lot_id } = req.query
 
   try {
@@ -144,7 +145,7 @@ router.get('/', async (req, res) => {
 })
 
 // Update an existing zone (lot) and regenerate its spaces
-router.put('/zone/:lot_id', async (req, res) => {
+router.put('/zone/:lot_id', authenticateToken, async (req, res) => {
   const { lot_id } = req.params
   const {
     zone, // zone code used for space_code prefix (e.g. M1, C2)

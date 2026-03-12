@@ -1,11 +1,12 @@
 import express from 'express'
 import pool from '../db.js'
+import { authenticateToken } from './authmiddleware.js'
 
 const router = express.Router()
 
 // Create a reservation (inserts into public.reservation)
 // Schema: lot_id NOT NULL, space_id, start_at, end_at, status, name, plate_number, vehicle_type, brand, model, color, notes
-router.post('/', async (req, res) => {
+router.post('/', authenticateToken, async (req, res) => {
   const body = req.body || {}
   const {
     lot_id,
@@ -144,7 +145,7 @@ router.post('/', async (req, res) => {
 
 // Lookup an active reservation by plate number (for Check-In page autofill)
 // Example: GET /api/reservations/by-plate?plate=ABC123
-router.get('/by-plate', async (req, res) => {
+router.get('/by-plate', authenticateToken, async (req, res) => {
   const { plate } = req.query
   const rawPlate = typeof plate === 'string' ? plate.trim() : ''
 
@@ -193,7 +194,7 @@ router.get('/by-plate', async (req, res) => {
 
 // Get the active reservation for a given space (used by the "Reserved slot" modal).
 // Example: GET /api/reservations/active?space_code=C1-01
-router.get('/active', async (req, res) => {
+router.get('/active', authenticateToken, async (req, res) => {
   const { space_code, space_id } = req.query
 
   if (!space_code && !space_id) {
@@ -245,7 +246,7 @@ router.get('/active', async (req, res) => {
 })
 
 // Optional: list reservations (new schema: no clinic_id, appt_id)
-router.get('/', async (req, res) => {
+router.get('/', authenticateToken, async (req, res) => {
   const { lot_id, status } = req.query
   try {
     const where = []

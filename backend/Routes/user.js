@@ -2,7 +2,7 @@ import express from "express";
 import pool from "../db.js";
 import bcrypt from 'bcrypt';
 import { body, validationResult } from 'express-validator';
-import { authenticateToken } from '../authmiddleware.js'; 
+import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 

@@ -1,5 +1,6 @@
 import express from "express";
 import pool from "../db.js";
+import { authenticateToken } from './authmiddleware.js'
 
 const router = express.Router();
 
@@ -31,7 +32,7 @@ router.get("/", async (req, res) => {
 
 
 // UPDATE rate
-router.put("/:rate_id", async (req, res) => {
+router.put("/:rate_id", authenticateToken, async (req, res) => {
 
   const { rate_id } = req.params;
   const { base_rate, hourly_rate, overnight_rate } = req.body;
