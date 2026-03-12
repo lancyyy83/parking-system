@@ -685,252 +685,255 @@ const UsersPage = () => {
   }
 
   return (
-    <Layout>
+  <Layout>
+    {/* Breadcrumb - Aligned with Settings page */}
+      <Breadcrumb className="mb-4">
+        <BreadcrumbList className="text-sm">
+          <BreadcrumbItem>
+            <BreadcrumbLink 
+              href="/dashboard"
+              className="text-blue-500/80 hover:text-blue-600 transition-colors"
+            >
+              Dashboard
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+
+          <BreadcrumbSeparator className="text-blue-600" />
+
+          <BreadcrumbItem>
+            <BreadcrumbLink 
+              href="/settings"
+              className="text-blue-500/80 hover:text-blue-600 transition-colors"
+            >
+              Settings
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+
+          <BreadcrumbSeparator className="text-blue-600" />
+
+          <BreadcrumbItem>
+            <BreadcrumbPage className="font-medium text-blue-600">
+              Users
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+      
+    <div className="min-h-screen bg-gray-50 p-6 md:p-8">
+      
+
       <PageWrapper>
-        <div className="min-h-screen bg-gray-50 p-6 md:p-8">
-          {/* Breadcrumb - Aligned with Settings page */}
-          <Breadcrumb className="mb-4">
-            <BreadcrumbList className="text-sm">
-              <BreadcrumbItem>
-                <BreadcrumbLink 
-                  href="/dashboard"
-                  className="text-blue-500/80 hover:text-blue-600 transition-colors"
-                >
-                  Dashboard
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-
-              <BreadcrumbSeparator className="text-blue-600" />
-
-              <BreadcrumbItem>
-                <BreadcrumbLink 
-                  href="/settings"
-                  className="text-blue-500/80 hover:text-blue-600 transition-colors"
-                >
-                  Settings
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-
-              <BreadcrumbSeparator className="text-blue-600" />
-
-              <BreadcrumbItem>
-                <BreadcrumbPage className="font-medium text-blue-600">
-                  Users
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-
-          {/* Header */}
-          <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center space-x-4">
-              <div className="p-3 bg-purple-50 rounded-xl">
-                <Users className="w-8 h-8 text-purple-600" />
-              </div>
-              <div>
-                <h1 className="text-3xl font-semibold text-gray-800">Users</h1>
-                <p className="text-base text-gray-500">Manage system users and permissions</p>
-              </div>
+        {/* Header */}
+        <div className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-center space-x-4">
+            <div className="p-3 bg-purple-50 rounded-xl">
+              <Users className="w-8 h-8 text-purple-600" />
             </div>
-            <button
-              onClick={handleAddUser}
-              className="bg-black hover:bg-gray-800 text-white px-6 py-3 rounded-lg text-base font-medium inline-flex items-center justify-center sm:w-auto w-full transition-colors"
-            >
-              <Plus className="w-5 h-5 mr-2" />
-              Add New User
-            </button>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
-            <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
-              <p className="text-sm md:text-base text-gray-500">Total Users</p>
-              <p className="text-2xl md:text-3xl font-semibold text-gray-800 mt-1">{stats.total}</p>
-            </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
-              <p className="text-sm md:text-base text-gray-500">Active Users</p>
-              <p className="text-2xl md:text-3xl font-semibold text-green-600 mt-1">{stats.active}</p>
-            </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
-              <p className="text-sm md:text-base text-gray-500">Inactive Users</p>
-              <p className="text-2xl md:text-3xl font-semibold text-red-600 mt-1">{stats.inactive}</p>
-            </div>
-            <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
-              <p className="text-sm md:text-base text-gray-500">Admins</p>
-              <p className="text-2xl md:text-3xl font-semibold text-purple-600 mt-1">{stats.admins}</p>
+            <div>
+              <h1 className="text-3xl font-semibold text-gray-800">Users</h1>
+              <p className="text-base text-gray-500">Manage system users and permissions</p>
             </div>
           </div>
+          <button
+            onClick={handleAddUser}
+            className="bg-black hover:bg-gray-800 text-white px-6 py-3 rounded-lg text-base font-medium inline-flex items-center justify-center sm:w-auto w-full transition-colors"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Add New User
+          </button>
+        </div>
 
-          {/* Filters */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-8">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Search */}
-              <div className="relative">
-                <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search users..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-black"
-                />
-              </div>
-
-              {/* Role Filter */}
-              <div>
-                <select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-black"
-                >
-                  <option value="all">All Roles</option>
-                  <option value="admin">Admin</option>
-                  <option value="cashier">Cashier</option>
-                </select>
-              </div>
-
-              {/* Status Filter */}
-              <div>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-black"
-                >
-                  <option value="all">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-            </div>
+        {/* Stats Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
+          <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
+            <p className="text-sm md:text-base text-gray-500">Total Users</p>
+            <p className="text-2xl md:text-3xl font-semibold text-gray-800 mt-1">{stats.total}</p>
           </div>
-
-          {/* Users Table - Full width */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-2/5">User</th>
-                    <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Role</th>
-                    <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Phone</th>
-                    <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Status</th>
-                    <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {filteredUsers.length > 0 ? (
-                    filteredUsers.map((user) => (
-                      <tr key={user.user_id} className="hover:bg-gray-50">
-                        <td className="px-6 md:px-8 py-5">
-                          <div className="min-w-0">
-                            <p className="text-base font-medium text-gray-800 truncate">{user.name}</p>
-                            <p className="text-sm text-gray-500 truncate">{user.email}</p>
-                          </div>
-                        </td>
-                        <td className="px-6 md:px-8 py-5">
-                          <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${getRoleBadgeColor(user.user_type)}`}>
-                            <Shield className="w-4 h-4 mr-1.5 flex-shrink-0" />
-                            {user.user_type}
-                          </span>
-                        </td>
-                        <td className="px-6 md:px-8 py-5 text-base text-gray-600 truncate">
-                          {user.phone || 'N/A'}
-                        </td>
-                        <td className="px-6 md:px-8 py-5">
-                          <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${getStatusBadgeColor(user.status)}`}>
-                            {user.status === 'Active' ? <UserCheck className="w-4 h-4 mr-1.5 flex-shrink-0" /> : <UserX className="w-4 h-4 mr-1.5 flex-shrink-0" />}
-                            {user.status}
-                          </span>
-                        </td>
-                        <td className="px-6 md:px-8 py-5">
-                          <div className="flex items-center space-x-3">
-                            <button
-                              onClick={() => handleEditUser(user)}
-                              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                              title="Edit user"
-                            >
-                              <Edit2 className="w-5 h-5 text-gray-500 hover:text-black" />
-                            </button>
-                            <button
-                              onClick={() => handleToggleClick(user)}
-                              className={`p-2 hover:bg-gray-100 rounded-lg transition-colors`}
-                              title={user.status === 'Active' ? 'Deactivate user' : 'Activate user'}
-                            >
-                              {user.status === 'Active' ? (
-                                <ToggleLeft className="w-5 h-5 text-gray-500 hover:text-red-600" />
-                              ) : (
-                                <ToggleRight className="w-5 h-5 text-gray-500 hover:text-green-600" />
-                              )}
-                            </button>
-                            <button
-                              onClick={() => console.log('More options for user:', user.user_id)}
-                              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                              title="More options"
-                            >
-                              <MoreVertical className="w-5 h-5 text-gray-500" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={5} className="px-8 py-12 text-center text-gray-500">
-                        <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
-                        <p className="text-lg">No users found</p>
-                        {searchTerm || roleFilter !== 'all' || statusFilter !== 'all' ? (
-                          <p className="text-base mt-2">Try adjusting your filters</p>
-                        ) : (
-                          <button
-                            onClick={handleAddUser}
-                            className="mt-4 bg-black text-white px-6 py-3 rounded-lg text-base inline-flex items-center transition-colors hover:bg-gray-800"
-                          >
-                            <Plus className="w-5 h-5 mr-2" />
-                            Add your first user
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination */}
-            <div className="px-6 md:px-8 py-4 border-t border-gray-200 flex items-center justify-between">
-              <p className="text-sm text-gray-500">
-                Showing {filteredUsers.length} of {stats.total} users
-              </p>
-            </div>
+          <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
+            <p className="text-sm md:text-base text-gray-500">Active Users</p>
+            <p className="text-2xl md:text-3xl font-semibold text-green-600 mt-1">{stats.active}</p>
           </div>
-
-          {/* Quick Actions */}
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            <button
-              onClick={() => console.log('Bulk import clicked')}
-              className="bg-white border border-gray-200 rounded-xl p-6 text-left hover:shadow-lg transition-shadow"
-            >
-              <h3 className="text-base font-medium text-gray-800 mb-2">Bulk Import Users</h3>
-              <p className="text-sm text-gray-500">Import multiple users from CSV file</p>
-            </button>
-            <button
-              onClick={() => console.log('Export list clicked')}
-              className="bg-white border border-gray-200 rounded-xl p-6 text-left hover:shadow-lg transition-shadow"
-            >
-              <h3 className="text-base font-medium text-gray-800 mb-2">Export User List</h3>
-              <p className="text-sm text-gray-500">Download all users as CSV or Excel</p>
-            </button>
-            <button
-              onClick={() => console.log('Role permissions clicked')}
-              className="bg-white border border-gray-200 rounded-xl p-6 text-left hover:shadow-lg transition-shadow"
-            >
-              <h3 className="text-base font-medium text-gray-800 mb-2">Role Permissions</h3>
-              <p className="text-sm text-gray-500">Manage role-based access control</p>
-            </button>
+          <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
+            <p className="text-sm md:text-base text-gray-500">Inactive Users</p>
+            <p className="text-2xl md:text-3xl font-semibold text-red-600 mt-1">{stats.inactive}</p>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-200 p-5 md:p-6">
+            <p className="text-sm md:text-base text-gray-500">Admins</p>
+            <p className="text-2xl md:text-3xl font-semibold text-purple-600 mt-1">{stats.admins}</p>
           </div>
         </div>
 
-        {/* Add/Edit User Modal */}
+        {/* Filters */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search users..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-black"
+              />
+            </div>
+
+            {/* Role Filter */}
+            <div>
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-black"
+              >
+                <option value="all">All Roles</option>
+                <option value="admin">Admin</option>
+                <option value="cashier">Cashier</option>
+              </select>
+            </div>
+
+            {/* Status Filter */}
+            <div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-black"
+              >
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Users Table - Full width */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-2/5">User</th>
+                  <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Role</th>
+                  <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Phone</th>
+                  <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Status</th>
+                  <th className="px-6 md:px-8 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-1/5">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {filteredUsers.length > 0 ? (
+                  filteredUsers.map((user) => (
+                    <tr key={user.user_id} className="hover:bg-gray-50">
+                      <td className="px-6 md:px-8 py-5">
+                        <div className="min-w-0">
+                          <p className="text-base font-medium text-gray-800 truncate">{user.name}</p>
+                          <p className="text-sm text-gray-500 truncate">{user.email}</p>
+                        </div>
+                      </td>
+                      <td className="px-6 md:px-8 py-5">
+                        <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${getRoleBadgeColor(user.user_type)}`}>
+                          <Shield className="w-4 h-4 mr-1.5 flex-shrink-0" />
+                          {user.user_type}
+                        </span>
+                      </td>
+                      <td className="px-6 md:px-8 py-5 text-base text-gray-600 truncate">
+                        {user.phone || 'N/A'}
+                      </td>
+                      <td className="px-6 md:px-8 py-5">
+                        <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium whitespace-nowrap ${getStatusBadgeColor(user.status)}`}>
+                          {user.status === 'Active' ? <UserCheck className="w-4 h-4 mr-1.5 flex-shrink-0" /> : <UserX className="w-4 h-4 mr-1.5 flex-shrink-0" />}
+                          {user.status}
+                        </span>
+                      </td>
+                      <td className="px-6 md:px-8 py-5">
+                        <div className="flex items-center space-x-3">
+                          <button
+                            onClick={() => handleEditUser(user)}
+                            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                            title="Edit user"
+                          >
+                            <Edit2 className="w-5 h-5 text-gray-500 hover:text-black" />
+                          </button>
+                          <button
+                            onClick={() => handleToggleClick(user)}
+                            className={`p-2 hover:bg-gray-100 rounded-lg transition-colors`}
+                            title={user.status === 'Active' ? 'Deactivate user' : 'Activate user'}
+                          >
+                            {user.status === 'Active' ? (
+                              <ToggleLeft className="w-5 h-5 text-gray-500 hover:text-red-600" />
+                            ) : (
+                              <ToggleRight className="w-5 h-5 text-gray-500 hover:text-green-600" />
+                            )}
+                          </button>
+                          <button
+                            onClick={() => console.log('More options for user:', user.user_id)}
+                            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                            title="More options"
+                          >
+                            <MoreVertical className="w-5 h-5 text-gray-500" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} className="px-8 py-12 text-center text-gray-500">
+                      <Users className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                      <p className="text-lg">No users found</p>
+                      {searchTerm || roleFilter !== 'all' || statusFilter !== 'all' ? (
+                        <p className="text-base mt-2">Try adjusting your filters</p>
+                      ) : (
+                        <button
+                          onClick={handleAddUser}
+                          className="mt-4 bg-black text-white px-6 py-3 rounded-lg text-base inline-flex items-center transition-colors hover:bg-gray-800"
+                        >
+                          <Plus className="w-5 h-5 mr-2" />
+                          Add your first user
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          <div className="px-6 md:px-8 py-4 border-t border-gray-200 flex items-center justify-between">
+            <p className="text-sm text-gray-500">
+              Showing {filteredUsers.length} of {stats.total} users
+            </p>
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <button
+            onClick={() => console.log('Bulk import clicked')}
+            className="bg-white border border-gray-200 rounded-xl p-6 text-left hover:shadow-lg transition-shadow"
+          >
+            <h3 className="text-base font-medium text-gray-800 mb-2">Bulk Import Users</h3>
+            <p className="text-sm text-gray-500">Import multiple users from CSV file</p>
+          </button>
+          <button
+            onClick={() => console.log('Export list clicked')}
+            className="bg-white border border-gray-200 rounded-xl p-6 text-left hover:shadow-lg transition-shadow"
+          >
+            <h3 className="text-base font-medium text-gray-800 mb-2">Export User List</h3>
+            <p className="text-sm text-gray-500">Download all users as CSV or Excel</p>
+          </button>
+          <button
+            onClick={() => console.log('Role permissions clicked')}
+            className="bg-white border border-gray-200 rounded-xl p-6 text-left hover:shadow-lg transition-shadow"
+          >
+            <h3 className="text-base font-medium text-gray-800 mb-2">Role Permissions</h3>
+            <p className="text-sm text-gray-500">Manage role-based access control</p>
+          </button>
+        </div>
+      </PageWrapper>
+    </div> {/* This closes the main div that started at line 732 */}
+
+        {/* Modals - Place them outside PageWrapper but inside Layout */}
         <UserModal
           isOpen={isModalOpen}
           onClose={() => {
@@ -942,7 +945,6 @@ const UsersPage = () => {
           loading={modalLoading}
         />
 
-        {/* Toggle Status Confirmation Modal */}
         <ConfirmModal
           isOpen={confirmToggle.isOpen}
           onClose={() => setConfirmToggle({ isOpen: false, userId: null, userName: '', newStatus: 'Active' })}
@@ -954,7 +956,6 @@ const UsersPage = () => {
           confirmColor={confirmToggle.newStatus === 'Active' ? 'green' : 'red'}
         />
 
-        {/* Success/Error Notification Modal */}
         <NotificationModal
           isOpen={notification.isOpen}
           onClose={() => setNotification({ ...notification, isOpen: false })}
@@ -962,9 +963,8 @@ const UsersPage = () => {
           message={notification.message}
           type={notification.type}
         />
-      </PageWrapper>
-    </Layout>
-  );
+      </Layout>
+    );
 };
 
 export default UsersPage;
