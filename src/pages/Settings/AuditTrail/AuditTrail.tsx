@@ -11,7 +11,8 @@ import {
   Plus,
   Edit2,
   Trash2,
-  Database
+  Database,
+  ArrowRight
 } from 'lucide-react';
 import {
   Breadcrumb,
@@ -22,7 +23,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-// Strict typings to replace 'any'
+// --- Interfaces ---
 interface AuditLog {
   audit_id: number;
   changed_at: string;
@@ -35,7 +36,6 @@ interface AuditLog {
 }
 
 const AuditTrails = () => {
-  // --- FILTER STATES ---
   const [dateRange, setDateRange] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [moduleFilter, setModuleFilter] = useState('all');
@@ -46,7 +46,6 @@ const AuditTrails = () => {
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
 
-  // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -54,20 +53,18 @@ const AuditTrails = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      
       const response = await fetch('http://localhost:5000/api/audit/logs', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json'
         }
       });
-      
       if (response.ok) {
         const data = await response.json();
         setAuditLogs(data);
       }
     } catch (error) {
-      console.error("Error fetching audit logs:", error);
+      console.error("Error:", error);
     } finally {
       setLoading(false);
     }
@@ -77,18 +74,15 @@ const AuditTrails = () => {
     fetchAuditLogs();
   }, [fetchAuditLogs]);
 
-  // --- DYNAMIC DROPDOWN OPTIONS ---
   const uniqueModules = [...new Set(auditLogs.map(log => log.module))].filter(Boolean).sort();
   const uniqueOperations = [...new Set(auditLogs.map(log => log.operation))].filter(Boolean).sort();
   const uniqueRoles = [...new Set(auditLogs.map(log => log.user_role))].filter(Boolean).sort();
 
-  // --- MASTER FILTER LOGIC ---
   const filteredLogs = auditLogs.filter(log => {
     const matchesSearch = 
       log.changed_by_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       log.module?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       log.operation?.toLowerCase().includes(searchTerm.toLowerCase());
-    
     const matchesModule = moduleFilter === 'all' || log.module === moduleFilter;
     const matchesOperation = operationFilter === 'all' || log.operation === operationFilter;
     const matchesRole = roleFilter === 'all' || log.user_role === roleFilter;
@@ -97,30 +91,23 @@ const AuditTrails = () => {
     if (dateRange !== 'all') {
       const logDate = new Date(log.changed_at);
       const today = new Date();
-      
-      if (dateRange === 'today') {
-        matchesDate = logDate.toDateString() === today.toDateString();
-      } else if (dateRange === 'last7days') {
+      if (dateRange === 'today') matchesDate = logDate.toDateString() === today.toDateString();
+      else if (dateRange === 'last7days') {
         const sevenDaysAgo = new Date();
         sevenDaysAgo.setDate(today.getDate() - 7);
         matchesDate = logDate >= sevenDaysAgo;
       }
     }
-
     return matchesSearch && matchesModule && matchesOperation && matchesRole && matchesDate;
   });
 
-  // Pagination Logic
   const totalPages = Math.ceil(filteredLogs.length / itemsPerPage);
   const indexOfLastItem = currentPage * itemsPerPage;
   const indexOfFirstItem = indexOfLastItem - itemsPerPage;
   const currentItems = filteredLogs.slice(indexOfFirstItem, indexOfLastItem);
 
-  const handlePageChange = (pageNumber: number) => {
-    setCurrentPage(pageNumber);
-  };
+  const handlePageChange = (pageNumber: number) => setCurrentPage(pageNumber);
 
-  // UI Helpers (Styled to match original)
   const getActionIcon = (operation: string) => {
     switch(operation?.toUpperCase()) {
       case 'INSERT': return <Plus className="w-3 h-3 mr-1" />;
@@ -158,11 +145,8 @@ const AuditTrails = () => {
   const getChangesSummary = (log: AuditLog) => {
     if (log.operation === 'DELETE') return 'Record Removed';
     if (log.operation === 'INSERT') return 'New Record Created';
-    if (!log.changed_to || typeof log.changed_to !== 'object') return 'No changes detected';
-    
+    if (!log.changed_to) return 'No changes detected';
     const changedKeys = Object.keys(log.changed_to);
-    if (changedKeys.length === 0) return 'No visible changes';
-    
     return `Updated: ${changedKeys.join(', ')}`;
   };
 
@@ -171,21 +155,15 @@ const AuditTrails = () => {
       <Breadcrumb className="mb-4">
         <BreadcrumbList className="text-sm">
           <BreadcrumbItem>
-            <BreadcrumbLink href="/dashboard" className="text-blue-500/80 hover:text-blue-600 transition-colors">
-              Dashboard
-            </BreadcrumbLink>
+            <BreadcrumbLink href="/dashboard" className="text-blue-500/80 hover:text-blue-600 transition-colors">Dashboard</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="text-blue-600" />
           <BreadcrumbItem>
-            <BreadcrumbLink href="/settings" className="text-blue-500/80 hover:text-blue-600 transition-colors">
-              Settings
-            </BreadcrumbLink>
+            <BreadcrumbLink href="/settings" className="text-blue-500/80 hover:text-blue-600 transition-colors">Settings</BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="text-blue-600" />
           <BreadcrumbItem>
-            <BreadcrumbPage className="font-medium text-blue-600">
-              Audit Trails
-            </BreadcrumbPage>
+            <BreadcrumbPage className="font-medium text-blue-600">Audit Trails</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
@@ -204,10 +182,7 @@ const AuditTrails = () => {
               <p className="text-sm text-gray-500">Track all database modifications and user activities</p>
             </div>
           </div>
-          <button 
-            onClick={() => console.log('Exporting report...')}
-            className="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium inline-flex items-center"
-          >
+          <button className="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium inline-flex items-center">
             <Download className="w-4 h-4 mr-2" />
             Export Report
           </button>
@@ -221,88 +196,51 @@ const AuditTrails = () => {
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4">
             <p className="text-sm text-gray-500">Data Inserts</p>
-            <p className="text-2xl font-semibold text-gray-800">
-              {auditLogs.filter(l => l.operation === 'INSERT').length}
-            </p>
+            <p className="text-2xl font-semibold text-gray-800">{auditLogs.filter(l => l.operation === 'INSERT').length}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4">
             <p className="text-sm text-gray-500">Data Updates</p>
-            <p className="text-2xl font-semibold text-gray-800">
-              {auditLogs.filter(l => l.operation === 'UPDATE').length}
-            </p>
+            <p className="text-2xl font-semibold text-gray-800">{auditLogs.filter(l => l.operation === 'UPDATE').length}</p>
           </div>
           <div className="bg-white rounded-lg border border-gray-200 p-4">
             <p className="text-sm text-gray-500">Data Deletions</p>
-            <p className="text-2xl font-semibold text-gray-800">
-              {auditLogs.filter(l => l.operation === 'DELETE').length}
-            </p>
+            <p className="text-2xl font-semibold text-gray-800">{auditLogs.filter(l => l.operation === 'DELETE').length}</p>
           </div>
         </div>
 
         {/* Filters */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {/* Timeframe Filter */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Timeframe</label>
-              <select 
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
-              >
+              <select value={dateRange} onChange={(e) => setDateRange(e.target.value)} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black">
                 <option value="all">All Time</option>
                 <option value="today">Today</option>
                 <option value="last7days">Last 7 Days</option>
               </select>
             </div>
-
-            {/* Module Filter */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Module</label>
-              <select 
-                value={moduleFilter}
-                onChange={(e) => setModuleFilter(e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
-              >
+              <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black">
                 <option value="all">All Modules</option>
-                {uniqueModules.map(mod => (
-                  <option key={mod} value={mod}>{mod}</option>
-                ))}
+                {uniqueModules.map(mod => <option key={mod} value={mod}>{mod}</option>)}
               </select>
             </div>
-
-            {/* Action Type Filter */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Action Type</label>
-              <select 
-                value={operationFilter}
-                onChange={(e) => setOperationFilter(e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
-              >
+              <select value={operationFilter} onChange={(e) => setOperationFilter(e.target.value)} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black">
                 <option value="all">All Actions</option>
-                {uniqueOperations.map(op => (
-                  <option key={op} value={op}>{op}</option>
-                ))}
+                {uniqueOperations.map(op => <option key={op} value={op}>{op}</option>)}
               </select>
             </div>
-
-            {/* Role Filter */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">User Role</label>
-              <select 
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black"
-              >
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black">
                 <option value="all">All Roles</option>
-                {uniqueRoles.map(role => (
-                  <option key={role} value={role}>{role}</option>
-                ))}
+                {uniqueRoles.map(role => <option key={role} value={role}>{role}</option>)}
               </select>
             </div>
           </div>
-
-          {/* Search Bar */}
           <div className="mt-4 relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
@@ -315,7 +253,7 @@ const AuditTrails = () => {
           </div>
         </div>
 
-        {/* Audit Trails Table */}
+        {/* Table */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -332,45 +270,19 @@ const AuditTrails = () => {
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {loading ? (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-gray-500">Loading audit logs...</td>
-                  </tr>
+                  <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">Loading audit logs...</td></tr>
                 ) : currentItems.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-8 text-center text-gray-500">No matching audit logs found.</td>
-                  </tr>
+                  <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">No matching audit logs found.</td></tr>
                 ) : (
                   currentItems.map((log) => (
                     <tr key={log.audit_id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 text-sm text-gray-600">{formatDateTime(log.changed_at)}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center">
-                          <User className="w-4 h-4 text-gray-400 mr-2" />
-                          <span className="text-sm text-gray-800">{log.changed_by_name}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getRoleColor(log.user_role)}`}>
-                          {log.user_role}
-                        </span>
-                      </td>
+                      <td className="px-6 py-4"><div className="flex items-center text-sm text-gray-800"><User className="w-4 h-4 text-gray-400 mr-2" />{log.changed_by_name}</div></td>
+                      <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getRoleColor(log.user_role)}`}>{log.user_role}</span></td>
                       <td className="px-6 py-4 text-sm text-gray-600">{log.module}</td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getActionColor(log.operation)}`}>
-                          {getActionIcon(log.operation)}
-                          {log.operation}
-                        </span>
-                      </td>
+                      <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getActionColor(log.operation)}`}>{getActionIcon(log.operation)}{log.operation}</span></td>
                       <td className="px-6 py-4 text-sm text-gray-600 truncate max-w-xs">{getChangesSummary(log)}</td>
-                      <td className="px-6 py-4">
-                        <button 
-                          onClick={() => setSelectedLog(log)}
-                          className="text-gray-400 hover:text-black transition-colors" 
-                          title="View Details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                      </td>
+                      <td className="px-6 py-4"><button onClick={() => setSelectedLog(log)} className="text-gray-400 hover:text-black transition-colors"><Eye className="w-4 h-4" /></button></td>
                     </tr>
                   ))
                 )}
@@ -381,54 +293,21 @@ const AuditTrails = () => {
           {/* Pagination */}
           {!loading && filteredLogs.length > 0 && (
             <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
-              <p className="text-sm text-gray-500">
-                Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredLogs.length)} of {filteredLogs.length} entries
-              </p>
+              <p className="text-sm text-gray-500">Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredLogs.length)} of {filteredLogs.length} entries</p>
               <div className="flex items-center space-x-2">
-                <button 
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Previous
-                </button>
-                
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter(page => Math.abs(currentPage - page) <= 1 || page === 1 || page === totalPages)
-                  .map((page, index, array) => (
-                    <React.Fragment key={page}>
-                      {index > 0 && array[index - 1] !== page - 1 && (
-                        <span className="px-2 text-gray-400">...</span>
-                      )}
-                      <button 
-                        onClick={() => handlePageChange(page)}
-                        className={`px-3 py-1 rounded-md text-sm ${
-                          currentPage === page 
-                            ? 'bg-black text-white' 
-                            : 'border border-gray-300 text-gray-500 hover:bg-gray-50'
-                        }`}
-                      >
-                        {page}
-                      </button>
-                    </React.Fragment>
-                  ))}
-
-                <button 
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Next
-                </button>
+                <button onClick={() => handlePageChange(currentPage - 1)} disabled={currentPage === 1} className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50 disabled:opacity-50">Previous</button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                  <button key={page} onClick={() => handlePageChange(page)} className={`px-3 py-1 rounded-md text-sm ${currentPage === page ? 'bg-black text-white' : 'border border-gray-300 text-gray-500 hover:bg-gray-50'}`}>{page}</button>
+                ))}
+                <button onClick={() => handlePageChange(currentPage + 1)} disabled={currentPage === totalPages} className="px-3 py-1 border border-gray-300 rounded-md text-sm text-gray-500 hover:bg-gray-50 disabled:opacity-50">Next</button>
               </div>
             </div>
           )}
         </div>
-
       </div>
       </PageWrapper>
 
-      {/* JSON Diff Modal */}
+      {/* --- FIX: UPDATED USER-FRIENDLY MODAL --- */}
       <Modal isOpen={!!selectedLog} onClose={() => setSelectedLog(null)}>
         {selectedLog && (
           <div className="text-left w-full max-w-2xl">
@@ -455,31 +334,53 @@ const AuditTrails = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Old Data Box */}
-              <div className="bg-red-50 rounded-xl border border-red-100 overflow-hidden">
+              {/* Old Values Box */}
+              <div className="bg-red-50/50 rounded-xl border border-red-100 overflow-hidden">
                 <div className="bg-red-100/50 px-4 py-2 border-b border-red-100">
-                  <span className="text-xs font-bold text-red-800 uppercase tracking-wider">Old Values</span>
+                  <span className="text-xs font-bold text-red-800 uppercase tracking-wider">Previous State</span>
                 </div>
-                <div className="p-4 overflow-x-auto">
-                  <pre className="text-xs text-red-900 font-mono whitespace-pre-wrap break-words">
-                    {selectedLog.changed_from 
-                      ? JSON.stringify(selectedLog.changed_from, null, 2) 
-                      : 'None'}
-                  </pre>
+                <div className="p-4 max-h-64 overflow-y-auto">
+                  {selectedLog.changed_from ? (
+                    <dl className="space-y-3">
+                      {Object.entries(selectedLog.changed_from).map(([key, value]) => (
+                        <div key={key} className="border-b border-red-100/40 pb-2 last:border-0">
+                          <dt className="text-[10px] uppercase font-bold text-red-800/60">{key.replace(/_/g, ' ')}</dt>
+                          <dd className="text-sm text-red-900 font-medium break-all">{String(value || '—')}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : (
+                    <p className="text-sm text-red-400 italic py-4 text-center">No previous data (New Entry)</p>
+                  )}
                 </div>
               </div>
 
-              {/* New Data Box */}
-              <div className="bg-green-50 rounded-xl border border-green-100 overflow-hidden">
+              {/* New Values Box */}
+              <div className="bg-green-50/50 rounded-xl border border-green-100 overflow-hidden">
                 <div className="bg-green-100/50 px-4 py-2 border-b border-green-100">
-                  <span className="text-xs font-bold text-green-800 uppercase tracking-wider">New Values</span>
+                  <span className="text-xs font-bold text-green-800 uppercase tracking-wider">Updated State</span>
                 </div>
-                <div className="p-4 overflow-x-auto">
-                  <pre className="text-xs text-green-900 font-mono whitespace-pre-wrap break-words">
-                    {selectedLog.changed_to 
-                      ? JSON.stringify(selectedLog.changed_to, null, 2) 
-                      : 'None'}
-                  </pre>
+                <div className="p-4 max-h-64 overflow-y-auto">
+                  {selectedLog.changed_to ? (
+                    <dl className="space-y-3">
+                      {Object.entries(selectedLog.changed_to).map(([key, value]) => {
+                        const isChanged = selectedLog.changed_from && selectedLog.changed_from[key] !== value;
+                        return (
+                          <div key={key} className={`border-b border-green-100/40 pb-2 last:border-0 px-1 rounded transition-colors ${isChanged ? 'bg-yellow-100/40' : ''}`}>
+                            <dt className="text-[10px] uppercase font-bold text-green-800/60 flex justify-between">
+                              {key.replace(/_/g, ' ')}
+                              {isChanged && <ArrowRight size={10} className="text-yellow-600" />}
+                            </dt>
+                            <dd className={`text-sm break-all font-bold ${isChanged ? 'text-yellow-700' : 'text-green-900'}`}>
+                              {String(value || '—')}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  ) : (
+                    <p className="text-sm text-green-400 italic py-4 text-center">Record Purged</p>
+                  )}
                 </div>
               </div>
             </div>
