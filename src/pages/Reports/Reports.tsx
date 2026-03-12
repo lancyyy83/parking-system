@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
 import { DollarSign, TrendingUp, Car, Clock } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
@@ -46,45 +46,62 @@ const Reports = () => {
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [peakHours, setPeakHours] = useState([]);
 
+  // ─── Modern tabs setup (same as History.tsx) ─────────────────────────────
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
+
   useEffect(() => {
     // Trigger animation after component mounts
     setTimeout(() => setIsLoaded(true), 100);
   }, []);
 
+  // Update indicator when tab changes (same logic as History)
+  useEffect(() => {
+    const tabIndex = ['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].indexOf(activeTab);
+    const currentTab = tabsRef.current[tabIndex];
+
+    if (currentTab) {
+      setIndicatorStyle({
+        left: currentTab.offsetLeft,
+        width: currentTab.offsetWidth
+      });
+    }
+  }, [activeTab]);
+
   const [reportData, setReportData] = useState<any[]>([]);
   useEffect(() => {
-  const fetchReports = async () => {
-    try {
-      const res = await fetch("http://localhost:5000/api/reports");
+    const fetchReports = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/reports");
+        const data = await res.json();
+        setReportData(data);
+      } catch (err) {
+        console.error("Failed to load reports", err);
+      }
+    };
+    const fetchRevenue = async () => {
+      const res = await fetch("http://localhost:5000/api/reports/daily-revenue");
       const data = await res.json();
-      setReportData(data);
-    } catch (err) {
-      console.error("Failed to load reports", err);
-    }
-  };
-  const fetchRevenue = async () => {
-    const res = await fetch("http://localhost:5000/api/reports/daily-revenue");
-    const data = await res.json();
-    setDailyRevenue(data);
-  };
+      setDailyRevenue(data);
+    };
 
-  const fetchPayments = async () => {
-    const res = await fetch("http://localhost:5000/api/reports/payment-methods");
-    const data = await res.json();
-    setPaymentMethods(data);
-  };
+    const fetchPayments = async () => {
+      const res = await fetch("http://localhost:5000/api/reports/payment-methods");
+      const data = await res.json();
+      setPaymentMethods(data);
+    };
 
-  const fetchPeakHours = async () => {
-    const res = await fetch("http://localhost:5000/api/reports/peak-hours");
-    const data = await res.json();
-    setPeakHours(data);
-  };
+    const fetchPeakHours = async () => {
+      const res = await fetch("http://localhost:5000/api/reports/peak-hours");
+      const data = await res.json();
+      setPeakHours(data);
+    };
 
-  fetchRevenue();
-  fetchPayments();
-  fetchPeakHours();
-  fetchReports();
-}, []);
+    fetchRevenue();
+    fetchPayments();
+    fetchPeakHours();
+    fetchReports();
+  }, []);
 
 
  const stats = useMemo(() => {
@@ -418,31 +435,57 @@ const paymentPieOptions = {
           </div>
         </div>
 
-        {/* Tabs */}
+        {/* Modern Tabs – exact style from History.tsx */}
         <div
           className={`bg-white rounded-xl shadow-sm border border-gray-200 mb-6 transition-all duration-700 delay-500 ${
             isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
           }`}
         >
-          <div className="border-b border-gray-200">
-            <div className="flex gap-4 px-6">
-              {['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].map((tab) => (
+          <div className="relative inline-flex">
+
+            {['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].map((tab, idx) => {
+              const isSelected = activeTab === tab;
+              const label = tab;
+
+              const selectedTextColor =
+                tab === 'Revenue' ? 'text-gray-900' :
+                tab === 'Vehicle Types' ? 'text-blue-600' :
+                tab === 'Peak Hours' ? 'text-green-600' :
+                'text-purple-600';
+
+              return (
                 <button
                   key={tab}
+                  ref={(el) => (tabsRef.current[idx] = el)}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                    activeTab === tab
-                      ? 'border-gray-900 text-gray-900'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
+                  className={`relative z-10 px-5 py-2.5 text-sm font-medium transition-all
+                    ${isSelected
+                      ? '-translate-y-[1px] bg-white border-t border-l border-r border-gray-300 rounded-t-lg shadow-sm ' + selectedTextColor
+                      : 'bg-gray-100 text-gray-500 hover:text-gray-700 border-b border-gray-200 rounded-t-lg'
+                    }
+                  `}
                 >
-                  {tab}
+                  {label}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+
+            {/* Sliding Indicator – same positioning & width shrink as History */}
+            <span
+              className="absolute z-10 bottom-[1px] h-[3px] rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: indicatorStyle.width * 0.6,
+                left: indicatorStyle.left + (indicatorStyle.width - indicatorStyle.width * 0.6) / 2,
+                backgroundColor:
+                  activeTab === 'Revenue' ? '#111827' :
+                  activeTab === 'Vehicle Types' ? '#2563eb' :
+                  activeTab === 'Peak Hours' ? '#16a34a' :
+                  '#9333ea' // purple-600
+              }}
+            />
           </div>
 
-          {/* Tab Content */}
+          {/* Tab Content – completely unchanged */}
           <div className="p-6">
             {activeTab === 'Revenue' && (
               <div>
@@ -478,18 +521,17 @@ const paymentPieOptions = {
             )}
 
             {activeTab === 'Peak Hours' && (
-  <div>
-    <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
-    <div className="h-80 bg-white rounded-lg border border-gray-200 p-4">
-      {/* Make sure these names match exactly what you defined above */}
-      <Line data={peakHoursChartData} options={peakHoursOptions} />
-    </div>
-    <div className="flex items-center justify-center gap-2 mt-4 text-sm text-gray-600">
-      <div className="w-4 h-4 bg-green-500 rounded-full"></div>
-      <span>Sessions</span>
-    </div>
-  </div>
-)}
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
+                <div className="h-80 bg-white rounded-lg border border-gray-200 p-4">
+                  <Line data={peakHoursChartData} options={peakHoursOptions} />
+                </div>
+                <div className="flex items-center justify-center gap-2 mt-4 text-sm text-gray-600">
+                  <div className="w-4 h-4 bg-green-500 rounded-full"></div>
+                  <span>Sessions</span>
+                </div>
+              </div>
+            )}
 
             {activeTab === 'Vehicle Types' && (
               <div className="space-y-6">
@@ -527,27 +569,27 @@ const paymentPieOptions = {
             )}
 
             {activeTab === 'Payment Methods' && (
-  <div className="space-y-6">
-    <h2 className="text-xl font-bold text-gray-900">Payment Method Distribution</h2>
-    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
-      {/* Chart Container */}
-      <div className="h-64 mb-8">
-        <Pie data={paymentPieData} options={paymentPieOptions} />
-      </div>
+              <div className="space-y-6">
+                <h2 className="text-xl font-bold text-gray-900">Payment Method Distribution</h2>
+                <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                  {/* Chart Container */}
+                  <div className="h-64 mb-8">
+                    <Pie data={paymentPieData} options={paymentPieOptions} />
+                  </div>
 
-      {/* Simplified Legend */}
-      <div className="flex flex-wrap justify-center gap-8 border-t pt-6">
-        {paymentMethods.map((p: any) => (
-          <div key={p.payment_method} className="flex items-center gap-2">
-            <span className="text-gray-600 font-medium">{p.payment_method}:</span>
-            <span className="text-lg font-bold text-gray-900">{p.total_transactions}</span>
-            <span className="text-sm text-gray-400 ml-1">(₱{Number(p.revenue).toFixed(0)})</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-)}
+                  {/* Simplified Legend */}
+                  <div className="flex flex-wrap justify-center gap-8 border-t pt-6">
+                    {paymentMethods.map((p: any) => (
+                      <div key={p.payment_method} className="flex items-center gap-2">
+                        <span className="text-gray-600 font-medium">{p.payment_method}:</span>
+                        <span className="text-lg font-bold text-gray-900">{p.total_transactions}</span>
+                        <span className="text-sm text-gray-400 ml-1">(₱{Number(p.revenue).toFixed(0)})</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
