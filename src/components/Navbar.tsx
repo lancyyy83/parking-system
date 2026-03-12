@@ -1,4 +1,4 @@
-import { User, Bell, Search } from 'lucide-react';
+import { User, Bell} from 'lucide-react';
 
 const Navbar = () => {
   const user = JSON.parse(localStorage.getItem('user') || '{"name": "Admin User"}');
