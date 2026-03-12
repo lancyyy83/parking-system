@@ -413,68 +413,73 @@ const History = () => {
           </div>
 
           {/* Filters + Export */}
-          <div className="bg-gradient-to-br from-gray-50 to-white rounded-xl shadow-lg p-5 border border-gray-200 mb-6 flex flex-col md:flex-row gap-4 items-end md:items-center justify-between">
-            <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
-              {/* Search */}
-              <div className="relative w-242">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-500" size={20} />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="Search plate or slot..."
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-sm transition-all bg-white hover:border-gray-400"
-                />
-              </div>
-              {/* Month Filter */}
-              <div className="relative min-w-[160px]">
-                <select
-                  value={monthFilter}
-                  onChange={(e) => setMonthFilter(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all cursor-pointer"
-                >
+          <div className="bg-gradient-to-br from-gray-50 to-white rounded-xl shadow-lg p-5 border border-gray-200 mb-6">
+            <div className="flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
+              {/* Filter Group - Left side */}
+              <div className="flex flex-col sm:flex-row flex-wrap gap-3 flex-1">
+                {/* Search */}
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-500" size={20} />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder="Search plate or slot..."
+                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-sm transition-all bg-white hover:border-gray-400"
+                  />
+                </div>
+                
+                {/* Month Filter */}
+                <div className="relative min-w-[160px] w-full sm:w-auto">
+                  <select
+                    value={monthFilter}
+                    onChange={(e) => setMonthFilter(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all cursor-pointer"
+                  >
+                    {availableMonths.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
+                </div>
 
-                  {availableMonths.map(opt => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
+                {/* Vehicle Type Filter */}
+                <div className="relative min-w-[160px] w-full sm:w-auto">
+                  <select
+                    value={vehicleTypeFilter}
+                    onChange={e => setVehicleTypeFilter(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all cursor-pointer"
+                  >
+                    <option>All Types</option>
+                    <option>Car</option>
+                    <option>Motorcycle</option>
+                    <option>Van</option>
+                    <option>Truck</option>
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
                 </div>
               </div>
 
-              {/* Vehicle Type Filter */}
-              <div className="relative min-w-[160px]">
-                <select
-                  value={vehicleTypeFilter}
-                  onChange={e => setVehicleTypeFilter(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all cursor-pointer"
+              {/* Export Button - Right side */}
+              <div className="flex-shrink-0 w-full lg:w-auto">
+                <button
+                  onClick={handleExport}
+                  disabled={filteredHistory.length === 0}
+                  className="w-full lg:w-auto flex items-center justify-center gap-2 px-5 py-2 bg-gradient-to-r from-gray-900 to-gray-700 text-white rounded-lg hover:from-gray-800 hover:to-gray-600 transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transform hover:-translate-y-0.5"
                 >
-                  <option>All Types</option>
-                  <option>Car</option>
-                  <option>Motorcycle</option>
-                  <option>Van</option>
-                  <option>Truck</option>
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
+                  <Download size={18} />
+                  Export CSV
+                </button>
               </div>
             </div>
-
-            {/* Export Button */}
-            <button
-              onClick={handleExport}
-              disabled={filteredHistory.length === 0}
-              className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-gray-900 to-gray-700 text-white rounded-lg hover:from-gray-800 hover:to-gray-600 transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transform hover:-translate-y-0.5"
-            >
-              <Download size={18} />
-              Export CSV
-            </button>
           </div>
           
           {/* Modern Tabs */}
