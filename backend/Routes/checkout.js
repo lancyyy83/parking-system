@@ -1,13 +1,17 @@
 import express from 'express';
 import pool from '../db.js';
 
+// 1. 👇 IMPORT THE MIDDLEWARE
+import { authenticateToken } from "./authmiddleware.js";
+
 const router = express.Router();
 
 /**
  * GET: All vehicles currently in the lot
  * Optimized to fetch only what the UI needs for the list and live calculation.
  */
-router.get('/parked-vehicles', async (req, res) => {
+// 2. 👇 ADD MIDDLEWARE HERE
+router.get('/parked-vehicles', authenticateToken, async (req, res) => {
   try {
     const query = `
       SELECT 
@@ -46,12 +50,22 @@ router.get('/parked-vehicles', async (req, res) => {
  * POST: Process Checkout
  * Handled via a Transaction to ensure data integrity.
  */
-router.post('/process', async (req, res) => {
+// 3. 👇 ADD MIDDLEWARE HERE
+router.post('/process', authenticateToken, async (req, res) => {
   const { vehicleId, spaceId, sessionId, paymentMethod } = req.body;
+  
+  // 👇 Grab the ID safely from the token
+  const userId = req.user?.user_id || req.user?.id;
+  
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
+    
+    // 4. 👇 WHISPER THE ID TO POSTGRESQL FOR THE AUDIT LOG
+    if (userId) {
+        await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+    }
 
     // 1. Insert Exit Event (Trigger calculates total_fee here)
     const exitRes = await client.query(
@@ -63,10 +77,10 @@ router.post('/process', async (req, res) => {
 
     const { checkin_id, total_fee } = exitRes.rows[0];
 
-    // 2. Record Payment
+    // 2. Record Payment (👇 BONUS FIX: We are now saving the cashier_id!)
     await client.query(
-      `INSERT INTO payments (checkin_id, amount_paid, payment_method) VALUES ($1, $2, $3)`,
-      [checkin_id, total_fee, paymentMethod || 'Cash']
+      `INSERT INTO payments (checkin_id, amount_paid, payment_method, cashier_id) VALUES ($1, $2, $3, $4)`,
+      [checkin_id, total_fee, paymentMethod || 'Cash', userId || null]
     );
 
     // 3. Free the Space -- but if the space was part of a reservation that still has time remaining,

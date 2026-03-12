@@ -2,13 +2,16 @@ import express from 'express';
 import pool from '../db.js';
 import { randomUUID } from 'crypto';
 
+// 1. 👇 IMPORT THE MIDDLEWARE
+import { authenticateToken } from "./authmiddleware.js"; 
+
 const router = express.Router();
 
 /**
  * 1. VEHICLES
  * Get all vehicles or filter by plate number
  */
-router.get('/vehicles', async (req, res) => {
+router.get('/vehicles', authenticateToken, async (req, res) => {
   const { plate } = req.query;
   try {
     if (plate) {
@@ -27,13 +30,23 @@ router.get('/vehicles', async (req, res) => {
  * POST /entry
  * Lightweight endpoint to create an Entry event with a generated session_id.
  */
-router.post('/entry', async (req, res) => {
+// 2. 👇 ADD MIDDLEWARE HERE
+router.post('/entry', authenticateToken, async (req, res) => {
   const { vehicle_id, space_id } = req.body;
   if (!vehicle_id || !space_id) return res.status(400).json({ error: 'vehicle_id and space_id are required' });
+
+  // 👇 Grab the ID from the token
+  const userId = req.user?.user_id || req.user?.id; 
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    
+    // 3. 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
+    if (userId) {
+        await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+    }
+
     const sessionId = randomUUID();
 
     await client.query(
@@ -57,7 +70,7 @@ router.post('/entry', async (req, res) => {
 /**
  * 2. PARKING LOTS
  */
-router.get('/parkinglots', async (req, res) => {
+router.get('/parkinglots', authenticateToken, async (req, res) => {
   try {
     const lots = await pool.query('SELECT * FROM parkinglot ORDER BY lot_id');
     const spaces = await pool.query('SELECT * FROM parkingspace ORDER BY space_id');
@@ -77,7 +90,7 @@ router.get('/parkinglots', async (req, res) => {
 /**
  * 3. PARKING SPACES
  */
-router.get('/parkingspaces', async (req, res) => {
+router.get('/parkingspaces', authenticateToken, async (req, res) => {
   const { available, space_type } = req.query;
   try {
     let sql = 'SELECT * FROM parkingspace';
@@ -107,7 +120,8 @@ router.get('/parkingspaces', async (req, res) => {
 /**
  * 4. UPDATE SPACE STATUS
  */
-router.patch('/parkingspace/:id', async (req, res) => {
+// 4. 👇 ADD MIDDLEWARE HERE
+router.patch('/parkingspace/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
 
@@ -135,16 +149,25 @@ router.patch('/parkingspace/:id', async (req, res) => {
 /**
  * 5. CHECK-IN EVENT (Transaction with Strict Validation)
  */
-router.post('/checkinevent', async (req, res) => {
+// 5. 👇 ADD MIDDLEWARE HERE
+router.post('/checkinevent', authenticateToken, async (req, res) => {
   const { vehicle, space_id, event_type, reservation_id } = req.body; 
 
   if (!vehicle?.plate_number || !space_id) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
+  // 👇 Grab the ID from the token
+  const userId = req.user?.user_id || req.user?.id;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // 6. 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
+    if (userId) {
+        await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+    }
 
     // 1. GET SLOT STATUS AND ALLOWED TYPE
     const spaceCheck = await client.query(

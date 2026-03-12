@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom'; // --- FIX 1: ADDED THIS IMPORT
+import { useSearchParams } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import { 
   Search, 
@@ -56,7 +56,7 @@ const itemVariants: Variants = {
 
 const CheckOut = () => {
   const { refreshParkingData } = useParking();
-  const [searchParams, setSearchParams] = useSearchParams(); // --- FIX 2: INITIALIZED URL LISTENER
+  const [searchParams, setSearchParams] = useSearchParams();
   
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showReceiptModal, setShowReceiptModal] = useState(false);
@@ -70,26 +70,30 @@ const CheckOut = () => {
 
   const fetchParkedVehicles = useCallback(async () => {
     try {
-      const response = await fetch('http://localhost:5000/api/checkout/parked-vehicles');
+      // 👇 1. GRAB THE TOKEN FOR READING DATA
+      const token = localStorage.getItem('token');
+      
+      const response = await fetch('http://localhost:5000/api/checkout/parked-vehicles', {
+        headers: {
+          'Authorization': token ? `Bearer ${token}` : '',
+          'Content-Type': 'application/json'
+        }
+      });
       const data = await response.json();
       setParkedVehicles(data);
       
-      // --- FIX 3: THIS CONNECTS DASHBOARD CLICKS TO THE CHECKOUT AUTO-SELECT
       const plateFromUrl = searchParams.get('plate');
       
       if (plateFromUrl) {
-        // Find the vehicle that matches the URL parameter
         const autoSelect = data.find((v: ParkedVehicleData) => 
           v.plateNumber.toLowerCase() === plateFromUrl.toLowerCase()
         );
         
         if (autoSelect) {
           setSelectedVehicle(autoSelect);
-          // Optional: clear the URL so if they refresh, it doesn't stay locked
           setSearchParams({}, { replace: true });
         }
       } else if (selectedVehicle) {
-        // Normal behavior if no URL parameter
         const exists = data.find((v: ParkedVehicleData) => v.sessionId === selectedVehicle.sessionId);
         if (!exists) setSelectedVehicle(null);
       }
@@ -138,14 +142,22 @@ const CheckOut = () => {
     if (!selectedVehicle) return;
 
     try {
+      // 👇 2. GRAB THE TOKEN FOR THE CHECKOUT MODIFICATION (AUDIT FIX!)
+      const token = localStorage.getItem('token');
+
       const response = await fetch('http://localhost:5000/api/checkout/process', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : '' // TAPE IT TO THE REQUEST
+        },
         body: JSON.stringify({
           vehicleId: selectedVehicle.vehicleId,
           spaceId: selectedVehicle.spaceId,
           sessionId: selectedVehicle.sessionId,
           paymentMethod: paymentMethod,
+          // We don't strictly need cashierId here anymore since the backend 
+          // extracts it from the token, but leaving it won't hurt!
           cashierId: 1 
         }),
       });
@@ -234,7 +246,6 @@ const CheckOut = () => {
                   </div>
                 </div>
 
-                {/* --- FIX 4: ADDED .no-scrollbar TO THIS CONTAINER --- */}
                 <div className="flex-1 overflow-y-auto p-4 no-scrollbar">
                   {loading ? (
                     <div className="py-12 text-center text-gray-400">Loading parked vehicles...</div>
@@ -294,22 +305,48 @@ const CheckOut = () => {
                       <ReceiptText className="text-blue-600" /> Session Summary
                     </h2>
                     <div className="space-y-4">
+                      
                       <div className="flex justify-between items-center text-sm">
-                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Entry Timestamp</span>
-                        <span className="font-medium text-gray-900">{formatDateTime(selectedVehicle.entryTime)}</span>
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Plate Number</span>
+                        <span className="font-bold text-gray-900 uppercase tracking-wide">{selectedVehicle.plateNumber}</span>
                       </div>
+
                       <div className="flex justify-between items-center text-sm">
-                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Current Duration</span>
-                        <span className="font-bold text-blue-600">{calculateDuration(selectedVehicle.entryTime)}</span>
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Vehicle Type</span>
+                        <span className="font-medium text-gray-900">{selectedVehicle.vehicleType}</span>
                       </div>
+
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Parking Slot</span>
+                        <span className="font-medium text-gray-900">Slot {selectedVehicle.slot}</span>
+                      </div>
+
+                      <div className="border-t border-gray-100 pt-3 mt-1 space-y-4">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Entry Time</span>
+                          <span className="font-medium text-gray-900">{formatDateTime(selectedVehicle.entryTime)}</span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Exit Time</span>
+                          <span className="font-medium text-gray-900">{formatDateTime(currentTime.toISOString())}</span>
+                        </div>
+
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-gray-500 uppercase font-bold tracking-widest text-[10px]">Current Duration</span>
+                          <span className="font-bold text-blue-600">{calculateDuration(selectedVehicle.entryTime)}</span>
+                        </div>
+                      </div>
+
                       <div className="pt-4 border-t border-dashed border-gray-200">
-                         <div className="bg-gray-900 rounded-xl p-6 text-white text-center shadow-lg">
+                        <div className="bg-gray-900 rounded-xl p-6 text-white text-center shadow-lg">
                             <p className="text-gray-400 text-xs uppercase font-bold tracking-[0.2em] mb-1">Estimated Total</p>
                             <h3 className="text-4xl font-black">
                               ₱{calculateLiveFee(selectedVehicle).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                             </h3>
-                         </div>
+                        </div>
                       </div>
+                      
                     </div>
                   </div>
 
@@ -400,7 +437,6 @@ const CheckOut = () => {
 
       </PageWrapper>
 
-      {/* --- FIX 5: CSS TO HIDE THE SCROLLBAR --- */}
       <style>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
