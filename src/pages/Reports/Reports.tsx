@@ -135,12 +135,14 @@ const Reports = () => {
   }, [dailyRevenue]);
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const months = ['Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const month = months[date.getMonth()];
-    const day = date.getDate();
-    return `${month} ${day}`;
-  };
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return '—';
+
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[date.getMonth()];
+  const day = date.getDate();
+  return `${month} ${day}`;
+};
 
   const maxRevenue = Math.max(...revenueData.map((d) => d.revenue), 240);
 
