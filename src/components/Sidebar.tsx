@@ -18,7 +18,6 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
     { path: '/rates', label: 'Rates', icon: DollarSign },
     { path: '/history', label: 'History', icon: Clock },
     { path: '/reports', label: 'Reports', icon: BarChart3 },
-    { path: '/settings', label: 'Settings', icon: Settings },
   ];
 
   const isActive = (path: string) => location.pathname === path;
@@ -73,6 +72,18 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
 
       {/* FOOTER SECTION */}
       <div className="p-4 border-t border-gray-100">
+        {/* 2. SETTINGS ON TOP OF SIGN OUT */}
+        <Link
+          to="/settings"
+          className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all group ${
+            isActive('/settings')
+              ? 'bg-blue-50 text-blue-700'
+              : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+          }`}
+        >
+          <Settings size={22} className={`min-w-[22px] ${isActive('/settings') ? 'text-blue-700' : 'group-hover:text-gray-900'}`} />
+          {!isCollapsed && <span className="text-sm font-bold">Settings</span>}
+        </Link>
         <button
           onClick={() => navigate('/login')}
           className="w-full flex items-center gap-4 px-3 py-3 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
