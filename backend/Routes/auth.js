@@ -12,16 +12,17 @@ const accessPolicy = {
     roles: {
         Admin: {
             label: 'Admin',
-            routes: ['/dashboard', '/check-in', '/check-out', '/reports', '/history'],
+            routes: ['/dashboard', '/check-in', '/check-out', '/parking-map', '/rates', '/history', '/reports', '/settings'],
             actions: {
                 users: { canCreate: true, canEdit: true, canDeactivate: true },
-                transactions: { canView: true, canProcess: false },
+                transactions: { canView: true, canProcess: true },
                 reports: { canGenerate: true },
             },
         },
         Cashier: {
             label: 'Cashier',
-            routes: ['/dashboard'],
+            // Cashiers only get the core operational routes
+            routes: ['/dashboard', '/check-in', '/check-out', '/parking-map'], 
             actions: {
                 users: { canCreate: false, canEdit: false, canDeactivate: false },
                 transactions: { canView: true, canProcess: true },
@@ -31,16 +32,13 @@ const accessPolicy = {
     },
 };
 
-// Access Policy Endpoint
 router.get('/access-policy', (req, res) => {
     res.json(accessPolicy);
 });
 
-// POST /api/auth/login
 router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
-
         const userResult = await pool.query('SELECT * FROM public."User" WHERE email = $1', [email]);
         
         if (userResult.rows.length === 0) {
@@ -48,8 +46,8 @@ router.post('/login', async (req, res) => {
         }
 
         const user = userResult.rows[0];
-
         const validPassword = await bcrypt.compare(password, user.password_hash);
+        
         if (!validPassword) {
             return res.status(401).json({ message: "Invalid email or password" });
         }
@@ -58,15 +56,11 @@ router.post('/login', async (req, res) => {
             return res.status(403).json({ message: "Account is disabled" });
         }
 
-        // Generate JWT
+        // Generate JWT - Strictly 8 Hours
         const token = jwt.sign(
-            { 
-                id: user.user_id, 
-                role: user.user_type,
-                name: user.name
-            },
+            { id: user.user_id, role: user.user_type, name: user.name },
             process.env.JWT_SECRET,
-            { expiresIn: "8h" }
+            { expiresIn: "8h" } 
         );
 
         res.json({

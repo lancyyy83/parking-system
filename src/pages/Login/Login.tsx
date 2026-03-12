@@ -23,7 +23,7 @@ export default function LoginPage() {
   
   const navigate = useNavigate()
 
-  const handleLogin = async (e: React.FormEvent) => {
+const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
     setError("")
@@ -39,6 +39,15 @@ export default function LoginPage() {
       localStorage.setItem("userRole", user.role)
       localStorage.setItem("userName", user.name)
       if (user.id != null) localStorage.setItem("userId", String(user.id))
+
+      // 👇 ADD THE AUTO-LOGOUT TIMER HERE 👇
+      const EIGHT_HOURS = 8 * 60 * 60 * 1000; // 8 hours in milliseconds
+      setTimeout(() => {
+        alert("Your session has expired. Please log in again.");
+        localStorage.clear(); // Clears all saved user data
+        window.location.href = '/'; // Forces them back to the login page
+      }, EIGHT_HOURS);
+      // 👆 END TIMER 👆
 
       if (user.role === "Admin") navigate("/admin/dashboard")
       else if (user.role === "Cashier") navigate("/cashier/terminal")
