@@ -1,7 +1,9 @@
 import express from 'express';
 import pool from '../db.js';
 import { randomUUID } from 'crypto';
-import { authenticateToken } from './authmiddleware.js'
+
+// 1. 👇 IMPORT THE MIDDLEWARE
+import { authenticateToken } from "./authmiddleware.js"; 
 
 const router = express.Router();
 
@@ -28,13 +30,23 @@ router.get('/vehicles', authenticateToken, async (req, res) => {
  * POST /entry
  * Lightweight endpoint to create an Entry event with a generated session_id.
  */
+// 2. 👇 ADD MIDDLEWARE HERE
 router.post('/entry', authenticateToken, async (req, res) => {
   const { vehicle_id, space_id } = req.body;
   if (!vehicle_id || !space_id) return res.status(400).json({ error: 'vehicle_id and space_id are required' });
 
+  // 👇 Grab the ID from the token
+  const userId = req.user?.user_id || req.user?.id; 
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    
+    // 3. 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
+    if (userId) {
+        await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+    }
+
     const sessionId = randomUUID();
 
     await client.query(
@@ -108,6 +120,7 @@ router.get('/parkingspaces', authenticateToken, async (req, res) => {
 /**
  * 4. UPDATE SPACE STATUS
  */
+// 4. 👇 ADD MIDDLEWARE HERE
 router.patch('/parkingspace/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
@@ -136,6 +149,7 @@ router.patch('/parkingspace/:id', authenticateToken, async (req, res) => {
 /**
  * 5. CHECK-IN EVENT (Transaction with Strict Validation)
  */
+// 5. 👇 ADD MIDDLEWARE HERE
 router.post('/checkinevent', authenticateToken, async (req, res) => {
   const { vehicle, space_id, event_type, reservation_id } = req.body; 
 
@@ -143,9 +157,17 @@ router.post('/checkinevent', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
+  // 👇 Grab the ID from the token
+  const userId = req.user?.user_id || req.user?.id;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // 6. 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
+    if (userId) {
+        await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+    }
 
     // 1. GET SLOT STATUS AND ALLOWED TYPE
     const spaceCheck = await client.query(

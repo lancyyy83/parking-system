@@ -1,10 +1,13 @@
 import express from 'express'
 import pool from '../db.js'
-import { authenticateToken } from './authmiddleware.js'
+
+// 1. 👇 IMPORT THE MIDDLEWARE
+import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router()
 
 // Create a new zone: inserts into parkinglot (zone) then parkingspace (slots)
+// 2. 👇 ADD MIDDLEWARE
 router.post('/zone', authenticateToken, async (req, res) => {
   const {
     zone,           // e.g. "A", "B", "E" (zone letter/id)
@@ -23,6 +26,9 @@ router.post('/zone', authenticateToken, async (req, res) => {
     })
   }
 
+  // 👇 Grab the ID safely from the token
+  const userId = req.user?.user_id || req.user?.id;
+
   const name = zoneName || `Zone ${zone}`
   const capacity = rows * cols
 
@@ -30,6 +36,11 @@ router.post('/zone', authenticateToken, async (req, res) => {
 
   try {
     await client.query('BEGIN')
+    
+    // 3. 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
+    if (userId) {
+        await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+    }
 
     // 1. Insert into parkinglot (with vehicle_type, rows, cols if columns exist)
     let lotResult
@@ -44,6 +55,10 @@ router.post('/zone', authenticateToken, async (req, res) => {
       if (colErr?.code === '42703' || (colErr?.message && colErr.message.includes('column'))) {
         await client.query('ROLLBACK')
         await client.query('BEGIN')
+        
+        // Re-whisper the ID since we started a new BEGIN block!
+        if (userId) await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+
         lotResult = await client.query(
           `INSERT INTO public.parkinglot (name, address, capacity)
            VALUES ($1, $2, $3)
@@ -91,6 +106,7 @@ router.post('/zone', authenticateToken, async (req, res) => {
 })
 
 // Fetch all parking lots (zones)
+// 👇 PROTECT READ ROUTE
 router.get('/lots', authenticateToken, async (req, res) => {
   try {
     let result
@@ -117,6 +133,7 @@ router.get('/lots', authenticateToken, async (req, res) => {
 })
 
 // (Optional) fetch spaces by lot_id
+// 👇 PROTECT READ ROUTE
 router.get('/', authenticateToken, async (req, res) => {
   const { lot_id } = req.query
 
@@ -145,6 +162,7 @@ router.get('/', authenticateToken, async (req, res) => {
 })
 
 // Update an existing zone (lot) and regenerate its spaces
+// 👇 ADD MIDDLEWARE
 router.put('/zone/:lot_id', authenticateToken, async (req, res) => {
   const { lot_id } = req.params
   const {
@@ -164,11 +182,19 @@ router.put('/zone/:lot_id', authenticateToken, async (req, res) => {
     })
   }
 
+  // 👇 Grab the ID safely from the token
+  const userId = req.user?.user_id || req.user?.id;
+
   const name = zoneName || `Zone ${zone}`
 
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
+
+    // 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
+    if (userId) {
+        await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
+    }
 
     // Update lot (fallback if optional columns don't exist)
     try {
@@ -209,4 +235,3 @@ router.put('/zone/:lot_id', authenticateToken, async (req, res) => {
 })
 
 export default router
-
