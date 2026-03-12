@@ -380,47 +380,47 @@ const History = () => {
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-1">Parking History</h1>
+              <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent mb-1">Parking History</h1>
               <p className="text-gray-600">View all completed parking sessions</p>
-            </div>  
-            <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-lg border border-gray-200 shadow-sm">
+            </div>
+            <div className="flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
               <Clock className="text-blue-600" size={18} />
-              <span className="font-mono font-bold text-gray-800">{currentTime.toLocaleTimeString()}</span>
+              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{currentTime.toLocaleTimeString()}</span>
             </div>
           </div>
           
           {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1 font-medium uppercase tracking-tight">Total Sessions</p>
-              <p className="text-3xl font-bold text-gray-900">{pagination.total}</p>
+            <div className="bg-gradient-to-br from-blue-50 to-white rounded-xl shadow-md hover:shadow-lg p-6 border border-blue-100 transition-all duration-300 group">
+              <p className="text-sm text-blue-600/80 mb-1 font-semibold uppercase tracking-wide">Total Sessions</p>
+              <p className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{pagination.total}</p>
             </div>
-            <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1 font-medium uppercase tracking-tight">Total Revenue</p>
-              <p className="text-3xl font-bold text-gray-900">
+            <div className="bg-gradient-to-br from-emerald-50 to-white rounded-xl shadow-md hover:shadow-lg p-6 border border-emerald-100 transition-all duration-300 group">
+              <p className="text-sm text-emerald-600/80 mb-1 font-semibold uppercase tracking-wide">Total Revenue</p>
+              <p className="text-3xl font-bold bg-gradient-to-r from-emerald-600 to-emerald-800 bg-clip-text text-transparent">
                 ₱{fullStats.totalRevenue.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             </div>
-            <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
-              <p className="text-sm text-gray-600 mb-1 font-medium uppercase tracking-tight">Average Fee</p>
-              <p className="text-3xl font-bold text-gray-900">
+            <div className="bg-gradient-to-br from-purple-50 to-white rounded-xl shadow-md hover:shadow-lg p-6 border border-purple-100 transition-all duration-300 group">
+              <p className="text-sm text-purple-600/80 mb-1 font-semibold uppercase tracking-wide">Average Fee</p>
+              <p className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">
                 ₱{fullStats.averageFee.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
             </div>
           </div>
 
           {/* Filters + Export */}
-          <div className="bg-white rounded-xl shadow-md p-5 border border-gray-200 mb-6 flex flex-col md:flex-row gap-4 items-end md:items-center justify-between">
+          <div className="bg-gradient-to-br from-gray-50 to-white rounded-xl shadow-lg p-5 border border-gray-200 mb-6 flex flex-col md:flex-row gap-4 items-end md:items-center justify-between">
             <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
               {/* Search */}
-              <div className="relative w-245">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+              <div className="relative w-242">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-500" size={20} />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search plate or slot..."
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-0 focus:shadow-sm text-sm transition"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-sm transition-all bg-white hover:border-gray-400"
                 />
               </div>
               {/* Month Filter */}
@@ -428,14 +428,14 @@ const History = () => {
                 <select
                   value={monthFilter}
                   onChange={(e) => setMonthFilter(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:ring-0 focus:shadow-sm transition"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all cursor-pointer"
                 >
 
                   {availableMonths.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
@@ -447,7 +447,7 @@ const History = () => {
                 <select
                   value={vehicleTypeFilter}
                   onChange={e => setVehicleTypeFilter(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:ring-0 focus:shadow-sm transition"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 bg-white appearance-none hover:border-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all cursor-pointer"
                 >
                   <option>All Types</option>
                   <option>Car</option>
@@ -455,7 +455,7 @@ const History = () => {
                   <option>Van</option>
                   <option>Truck</option>
                 </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
@@ -467,7 +467,7 @@ const History = () => {
             <button
               onClick={handleExport}
               disabled={filteredHistory.length === 0}
-              className="flex items-center gap-2 px-5 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-gray-900 to-gray-700 text-white rounded-lg hover:from-gray-800 hover:to-gray-600 transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transform hover:-translate-y-0.5"
             >
               <Download size={18} />
               Export CSV
@@ -488,19 +488,19 @@ const History = () => {
                 'text-green-600';
 
               const badgeColor =
-                tab === 'all' ? 'bg-gray-900 text-white' :
-                tab === 'parked' ? 'bg-blue-600 text-white' :
-                'bg-green-600 text-white';
+                tab === 'all' ? 'bg-gradient-to-r from-gray-900 to-gray-700 text-white shadow-md' :
+                tab === 'parked' ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-md' :
+                'bg-gradient-to-r from-green-600 to-green-500 text-white shadow-md';
 
               return (
                 <button
                   key={tab}
                   ref={(el) => (tabsRef.current[idx] = el)}
                   onClick={() => setStatusTab(tab as any)}
-                  className={`relative z-10 px-5 py-2.5 text-sm font-medium transition-all
+                  className={`relative z-10 px-5 py-2.5 text-sm font-semibold transition-all
                     ${isSelected
-                      ? '-translate-y-[1px] bg-white border-t border-l border-r border-gray-300 rounded-t-lg shadow-sm ' + selectedTextColor
-                      : 'bg-gray-100 text-gray-500 hover:text-gray-700 border-b border-gray-200 rounded-t-lg'
+                      ? '-translate-y-[1px] bg-white border-t border-l border-r border-gray-300 rounded-t-lg shadow-md ' + selectedTextColor
+                      : 'bg-gradient-to-b from-gray-100 to-gray-50 text-gray-500 hover:text-gray-700 hover:from-gray-200 hover:to-gray-100 border-b border-gray-200 rounded-t-lg'
                     }
                   `}
                 >
@@ -516,7 +516,7 @@ const History = () => {
 
             {/* Sliding Indicator */}
             <span
-              className="absolute z-10 bottom-[1px] h-[3px] rounded-full transition-all duration-500 ease-out"
+              className="absolute z-10 bottom-[1px] h-[3px] rounded-full transition-all duration-500 ease-out shadow-lg"
               style={{
                 width: indicatorStyle.width * 0.6,
                 left: indicatorStyle.left + (indicatorStyle.width - indicatorStyle.width * 0.6) / 2,
@@ -525,23 +525,25 @@ const History = () => {
             />
           </div>
           {/* Table Section */}
-          <div className="bg-white rounded-tr-xl rounded-br-xl rounded-bl-xl shadow-sm border border-gray-200 border-t-0 overflow-hidden">                        
-            <div className="p-5 border-b border-gray-200">
-              <h2 className="text-xl font-bold text-gray-900">Session History</h2>
+          <div className="bg-white rounded-tr-xl rounded-br-xl rounded-bl-xl shadow-lg border border-gray-200 border-t-0 overflow-hidden">
+            <div className="p-5 border-b border-gray-200 bg-gradient-to-r from-gray-50 to-white">
+              <h2 className="text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent">Session History</h2>
             </div>
 
             {loading ? (
-              <div className="p-16 text-center text-gray-500 animate-pulse flex flex-col items-center gap-3">
-                <Loader2 size={32} className="animate-spin" />
-                Loading parking history...
+              <div className="p-16 text-center text-gray-500 flex flex-col items-center gap-3">
+                <Loader2 size={32} className="animate-spin text-blue-600" />
+                <p className="font-medium">Loading parking history...</p>
               </div>
             ) : error ? (
               <div className="p-16 text-center text-red-600 flex flex-col items-center gap-4">
-                <AlertCircle size={48} />
-                <p className="text-lg font-medium">{error}</p>
+                <div className="p-4 bg-red-50 rounded-full">
+                  <AlertCircle size={48} className="text-red-500" />
+                </div>
+                <p className="text-lg font-semibold">{error}</p>
                 <button
                   onClick={() => { setLoading(true); setError(null); }}
-                  className="px-6 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-700"
+                  className="px-6 py-2 bg-gradient-to-r from-gray-900 to-gray-700 text-white rounded-lg hover:from-gray-800 hover:to-gray-600 transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
                 >
                   Try Again
                 </button>
@@ -550,14 +552,14 @@ const History = () => {
               <>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-max">
-                    <thead className="bg-gray-50">
+                    <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vehicle</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Slot</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fee</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Date & Time</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Vehicle</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Slot</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Duration</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Fee</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
@@ -569,33 +571,33 @@ const History = () => {
                         </tr>
                       ) : (
                         filteredHistory.map((entry) => (
-                          <tr key={entry.session_id} className="hover:bg-gray-50">
+                          <tr key={entry.session_id} className="hover:bg-gradient-to-r hover:from-blue-50/50 hover:to-transparent transition-all duration-200">
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                               {formatDateTime(entry.entry_time)}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="flex items-center gap-3">
-                                <div className="text-gray-600">{getVehicleIcon(entry.vehicle_type)}</div>
+                                <div className="text-blue-600">{getVehicleIcon(entry.vehicle_type)}</div>
                                 <div>
-                                  <div className="font-medium text-gray-900">{entry.plate_number}</div>
+                                  <div className="font-semibold text-gray-900">{entry.plate_number}</div>
                                   <div className="text-xs text-gray-500">{entry.vehicle_type}</div>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                               {entry.slot || '—'}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                               {entry.status?.toLowerCase() === 'completed' || entry.exit_time
                                 ? formatDuration(entry.duration_minutes)
                                 : calculateDuration(entry.entry_time)}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-emerald-700">
                               ₱{Number(entry.total_fee || 0).toFixed(2)}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <span className={`px-3 py-1 text-xs font-medium rounded-full ${
-                                entry.status?.toLowerCase() === 'completed' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                              <span className={`px-3 py-1 text-xs font-semibold rounded-full shadow-sm ${
+                                entry.status?.toLowerCase() === 'completed' ? 'bg-gradient-to-r from-green-100 to-emerald-100 text-green-800' : 'bg-gradient-to-r from-gray-100 to-gray-200 text-gray-800'
                               }`}>
                                 {entry.status || 'Completed'}
                               </span>
