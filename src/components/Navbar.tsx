@@ -7,8 +7,6 @@ const Navbar = () => {
     <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 sticky top-0 z-30">
       {/* Left side spacer or search */}
       <div className="flex items-center text-gray-400">
-        <Search size={18} className="mr-2" />
-        <span className="text-sm hidden md:block">Search for tickets, plates...</span>
       </div>
       
       {/* Right side Profile */}

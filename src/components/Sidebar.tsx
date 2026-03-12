@@ -47,7 +47,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
       </div>
 
       {/* NAVIGATION - Using more vertical space (py-6) */}
-      <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto">
+      <nav className="flex-1 px-3 pt-13 pb-6 space-y-2 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.path);
