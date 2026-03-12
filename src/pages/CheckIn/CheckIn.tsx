@@ -141,16 +141,24 @@ const CheckIn = () => {
 
     if (matchingLot) {
       setSelectedLotId(Number(matchingLot.lot_id));
-      
+
       const allowedCategories = getAllowedSpaceTypes(vehicleInfo.vehicleType);
-      const filteredSpaces = (matchingLot.spaces || []).filter((s: any) => {
-        const status = String(s.status || '').toLowerCase();
-        const isAvailable = status === 'available';
-        const isReservedSelected = reservedSpaceId != null && Number(s.space_id) === Number(reservedSpaceId);
-        // Show the reserved space if it’s the one assigned to the reservation
-        return (isAvailable || isReservedSelected) && allowedCategories.includes(s.space_type);
-      });
-      
+      let filteredSpaces: any[] = [];
+
+      if (isReservedFlow) {
+        // only keep the reserved slot in the list so user can't switch
+        const reserved = (matchingLot.spaces || []).find(
+          (s: any) => Number(s.space_id) === Number(reservedSpaceId)
+        );
+        if (reserved) filteredSpaces = [reserved];
+      } else {
+        filteredSpaces = (matchingLot.spaces || []).filter((s: any) => {
+          const status = String(s.status || '').toLowerCase();
+          const isAvailable = status === 'available';
+          return isAvailable && allowedCategories.includes(s.space_type);
+        });
+      }
+
       setSpaces(filteredSpaces);
     } else {
       setSelectedLotId(null);
@@ -164,7 +172,9 @@ const CheckIn = () => {
       setSelectedSlotCode('');
       setSelectedSlot('');
     }
-  }, [vehicleInfo.vehicleType, parkingLots]);
+  }, [vehicleInfo.vehicleType, parkingLots, reservedSpaceId]);
+
+  const isReservedFlow = reservedReservationId != null && reservedSpaceId != null;
 
   const availableSlots = useMemo(() => {
     return spaces.map(s => ({
@@ -189,21 +199,28 @@ const CheckIn = () => {
         setShowErrorModal(true);
         return;
       }
+
+      // if a reservation was already fetched, pre-select its slot
+      if (reservedReservationId != null && reservedSpaceId != null) {
+        setSelectedSpaceId(reservedSpaceId);
+        setSelectedSlotCode(selectedSlotCode || '');
+        setSelectedSlot(selectedSlotCode || '');
+        // go to slot selection so user sees it, but lock it
+        setCurrentStep(2);
+        return;
+      }
+
+      // move on to slot selection and pick the first available by default
       setCurrentStep(2);
-      // auto-select first available slot for convenience
       if (!selectedSpaceId) {
-        const firstAvailable = availableSlots.find(s => (s.status || '').toLowerCase() === 'available');
+        const firstAvailable = availableSlots.find(
+          (s) => (s.status || '').toLowerCase() === 'available'
+        );
         if (firstAvailable) {
           setSelectedSpaceId(firstAvailable.id);
           setSelectedSlotCode(firstAvailable.code);
           setSelectedSlot(firstAvailable.code);
         }
-      }
-      // Reserved vehicle already has an assigned slot — skip slot selection.
-      if (reservedReservationId != null && reservedSpaceId != null && selectedSlotCode) {
-        setCurrentStep(3);
-      } else {
-        setCurrentStep(2);
       }
     } else if (currentStep === 2) {
       if (!selectedSpaceId) {
@@ -217,7 +234,7 @@ const CheckIn = () => {
 
   const handleBack = () => {
     if (currentStep > 1) {
-      if (currentStep === 2 && selectedSpaceId) {
+      if (currentStep === 2 && selectedSpaceId && !isReservedFlow) {
         // Just clear the visual selection. DO NOT touch the database!
         setSelectedSpaceId(null);
         setSelectedSlot('');
@@ -392,11 +409,49 @@ const CheckIn = () => {
                     const raw = e.target.value.toUpperCase();
                     const sanitized = raw.replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
                     setVehicleInfo({ ...vehicleInfo, plateNumber: sanitized });
+                    // clear reservation lookup if user edits plate
+                    if (reservedReservationId != null) {
+                      setReservedReservationId(null);
+                      setReservedSpaceId(null);
+                      setSelectedSlot('');
+                      setSelectedSlotCode('');
+                      setVehicleInfo((prev) => ({
+                        ...prev,
+                        brand: '',
+                        model: '',
+                        color: '',
+                      }));
+                    }
                     if (!sanitized) setPlateError('');
                     else if (!/\d/.test(sanitized)) setPlateError('Plate number must include at least one digit');
                     else setPlateError('');
                   }}
-                  onBlur={async () => { /* API logic */ }}
+                  onBlur={async () => {
+                    const plate = vehicleInfo.plateNumber.trim();
+                    if (!plate) return;
+                    try {
+                      const resp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`);
+                      if (!resp.ok) return;
+                      const body = await resp.json();
+                      const r = body?.reservation;
+                      if (r) {
+                        setVehicleInfo((prev) => ({
+                          ...prev,
+                          vehicleType: (r.vehicle_type as VehicleType) || prev.vehicleType,
+                          brand: r.brand || prev.brand,
+                          model: r.model || prev.model,
+                          color: r.color || prev.color,
+                        }));
+                            setReservedReservationId(r.reservation_id);
+                        setReservedSpaceId(r.space_id);
+                        setSelectedSpaceId(r.space_id);
+                        setSelectedSlotCode(r.space_code || '');
+                        setSelectedSlot(r.space_code || '');
+                      }
+                    } catch (e) {
+                      console.error('reservation lookup failed', e);
+                    }
+                  }}
                   placeholder="ABC 1234"
                   className="w-full px-5 py-4 text-lg border border-gray-300 rounded-2xl shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 placeholder-gray-400 transition-all"
                 />
@@ -517,6 +572,7 @@ const CheckIn = () => {
                         isSelected ? 'ring-4 ring-green-500' : ''
                       }`}
                       onClick={() => {
+                        if (isReservedFlow) return; // don't allow changing when reservation exists
                         if (!isAvailable) {
                           setErrorMessage(`You cannot park here. This space is currently ${slot.status.toLowerCase()}.`);
                           setShowErrorModal(true);
@@ -671,7 +727,20 @@ const CheckIn = () => {
       <div className="border-t border-dashed border-gray-300 mt-6 pt-4 no-print">
         <div className="flex gap-4">
           <button
-            onClick={() => { setSelectedSpaceId(null); setCurrentStep(2); }}
+            onClick={() => {
+              if (isReservedFlow) {
+                // abort check-in entirely
+                setSelectedSpaceId(null);
+                setSelectedSlot('');
+                setSelectedSlotCode('');
+                setReservedReservationId(null);
+                setReservedSpaceId(null);
+                setCurrentStep(1);
+              } else {
+                setSelectedSpaceId(null);
+                setCurrentStep(2);
+              }
+            }}
             className="flex-1 px-5 py-3 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 text-sm font-medium"
           >
             Cancel

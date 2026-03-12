@@ -47,6 +47,7 @@ router.post('/', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: 'end_at must be after start_at' })
   }
 
+
   try {
     let space_id = body_space_id != null ? body_space_id : null
     let resolved_lot_id = lot_id != null ? lot_id : null
@@ -178,8 +179,6 @@ router.get('/by-plate', authenticateToken, async (req, res) => {
       LEFT JOIN public.parkingspace ps ON ps.space_id = r.space_id
       WHERE r.plate_number ILIKE $1
         AND COALESCE(r.status, 'Active') = 'Active'
-        AND NOW() >= r.start_at
-        AND NOW() <= r.end_at
       ORDER BY r.created_at DESC
       LIMIT 1
       `,
@@ -231,8 +230,6 @@ router.get('/active', authenticateToken, async (req, res) => {
       LEFT JOIN public.parkingspace ps ON ps.space_id = r.space_id
       WHERE r.space_id = $1
         AND COALESCE(r.status, 'Active') = 'Active'
-        AND NOW() >= r.start_at
-        AND NOW() <= r.end_at
       ORDER BY r.created_at DESC
       LIMIT 1
       `,
@@ -247,7 +244,7 @@ router.get('/active', authenticateToken, async (req, res) => {
 
 // Optional: list reservations (new schema: no clinic_id, appt_id)
 router.get('/', authenticateToken, async (req, res) => {
-  const { lot_id, status } = req.query
+  const { lot_id, status, space_code, space_id } = req.query
   try {
     const where = []
     const params = []
@@ -259,6 +256,8 @@ router.get('/', authenticateToken, async (req, res) => {
 
     if (lot_id) add('r.lot_id = $?', lot_id)
     if (status) add('r.status = $?', status)
+    if (space_id) add('r.space_id = $?', space_id)
+    if (space_code) add('ps.space_code = $?', space_code)
 
     const query = `
       SELECT r.reservation_id,

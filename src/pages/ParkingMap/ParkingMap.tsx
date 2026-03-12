@@ -62,11 +62,13 @@ const ParkingMap = () => {
       // ensure start/end values exist and are valid
       const startValue = reserveForm.start ? new Date(reserveForm.start) : null;
       const endValue = reserveForm.end ? new Date(reserveForm.end) : null;
-      if (!startValue || !endValue || isNaN(startValue.getTime()) || isNaN(endValue.getTime()) || endValue <= startValue) {
-        alert('Please provide a valid start and end datetime (end must be after start).');
+      const now = new Date();
+      if (!startValue || !endValue || isNaN(startValue.getTime()) || isNaN(endValue.getTime())) {
+        alert('Please provide a valid start and end datetime.');
         updateSlotStatus(reserveSlot.id, 'available');
         return;
       }
+
 
       const payload: Record<string, unknown> = {
         space_code: reserveSlot.id,
@@ -190,6 +192,21 @@ const ParkingMap = () => {
     return parkedVehicles.find((v) => v.slot === slotId);
   };
 
+  // keep the reserve form end-time at least one hour past the start
+  useEffect(() => {
+    if (reserveForm.start) {
+      const startDt = new Date(reserveForm.start);
+      const minEnd = new Date(startDt.getTime() + 60 * 60 * 1000);
+      const curEnd = reserveForm.end ? new Date(reserveForm.end) : null;
+      if (!curEnd || curEnd.getTime() < minEnd.getTime()) {
+        setReserveForm((prev) => ({
+          ...prev,
+          end: minEnd.toISOString().slice(0, 16),
+        }));
+      }
+    }
+  }, [reserveForm.start]);
+
   const handleSlotClick = (slot: any) => {
     // 🟥 Occupied → show vehicle modal (with fallback API fetch)
     if (slot.status === 'occupied') {
@@ -226,7 +243,7 @@ const ParkingMap = () => {
         setShowReservationModal(true);
       };
 
-      // Prefer backend so the modal works after refresh; fallback to memory.
+      // first try the "active" endpoint (current time within window)
       fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
@@ -247,8 +264,36 @@ const ParkingMap = () => {
               slotId: rr.space_code || slot.id,
             });
           }
-          const local = reservations.find(r => r.slotId === slot.id);
-          show(local || null);
+
+          // no active reservation, attempt to retrieve any reservation for this slot
+          return fetch(`/api/reservations?space_code=${encodeURIComponent(slot.id)}`)
+            .then((r2) => (r2.ok ? r2.json() : []))
+            .then((list: any[]) => {
+              const r2 = list && list.length ? list[0] : null;
+              if (r2) {
+                const notesText = r2.notes || '';
+                show({
+                  id: String(r2.reservation_id),
+                  name: r2.name || '',
+                  plateNumber: r2.plate_number || '',
+                  vehicleType: r2.vehicle_type || 'Car',
+                  brand: r2.brand || '',
+                  model: r2.model || '',
+                  color: r2.color || '',
+                  schedule: notesText,
+                  start: r2.start_at,
+                  end: r2.end_at,
+                  slotId: r2.space_code || slot.id,
+                });
+              } else {
+                const local = reservations.find(r => r.slotId === slot.id);
+                show(local || null);
+              }
+            })
+            .catch(() => {
+              const local = reservations.find(r => r.slotId === slot.id);
+              show(local || null);
+            });
         })
         .catch(() => {
           const local = reservations.find(r => r.slotId === slot.id);
@@ -786,6 +831,7 @@ const ParkingMap = () => {
                   <input
                     type="datetime-local"
                     value={reserveForm.start}
+                    min={new Date().toISOString().slice(0,16)}
                     onChange={(e) =>
                       setReserveForm({ ...reserveForm, start: e.target.value })
                     }
@@ -799,6 +845,13 @@ const ParkingMap = () => {
                   <input
                     type="datetime-local"
                     value={reserveForm.end}
+                    min={
+                      reserveForm.start
+                        ? new Date(new Date(reserveForm.start).getTime() + 60 * 60 * 1000)
+                            .toISOString()
+                            .slice(0,16)
+                        : new Date().toISOString().slice(0,16)
+                    }
                     onChange={(e) =>
                       setReserveForm({ ...reserveForm, end: e.target.value })
                     }
