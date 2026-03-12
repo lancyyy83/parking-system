@@ -1,5 +1,6 @@
 import express from 'express';
 import pool from '../db.js';
+import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
@@ -7,7 +8,7 @@ const router = express.Router();
  * GET: All vehicles currently in the lot
  * Optimized to fetch only what the UI needs for the list and live calculation.
  */
-router.get('/parked-vehicles', async (req, res) => {
+router.get('/parked-vehicles',authenticateToken, async (req, res) => {
   try {
     const query = `
       SELECT 
@@ -46,7 +47,7 @@ router.get('/parked-vehicles', async (req, res) => {
  * POST: Process Checkout
  * Handled via a Transaction to ensure data integrity.
  */
-router.post('/process', async (req, res) => {
+router.post('/process', authenticateToken, async (req, res) => {
   const { vehicleId, spaceId, sessionId, paymentMethod } = req.body;
   const client = await pool.connect();
 
