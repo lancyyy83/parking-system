@@ -79,7 +79,7 @@ const Rates = () => {
       const token = localStorage.getItem('token');
 
       // 1️⃣ Update the rate in the DB
-      await fetch(`http://localhost:5000/api/rates/${rate.rate_id}`, {
+      await fetch(`/api/rates/${rate.rate_id}`, {
         method: 'PUT',
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
@@ -93,7 +93,7 @@ const Rates = () => {
       });
 
       // 2️⃣ Log to audit trail
-      await fetch('http://localhost:5000/api/audit-trail', {
+      await fetch('/api/audit-trail', {
         method: 'POST',
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',

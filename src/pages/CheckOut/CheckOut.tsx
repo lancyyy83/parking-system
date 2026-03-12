@@ -94,7 +94,7 @@ const CheckOut = () => {
   const fetchParkedVehicles = useCallback(async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/checkout/parked-vehicles', {
+      const response = await fetch('/api/checkout/parked-vehicles', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json'
@@ -176,7 +176,7 @@ const CheckOut = () => {
     if (!selectedVehicle) return;
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/checkout/process', {
+      const response = await fetch('/api/checkout/process', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',

@@ -53,7 +53,7 @@ const AuditTrails = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('token');
-      const response = await fetch('http://localhost:5000/api/audit/logs', {
+      const response = await fetch('/api/audit/logs', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json'

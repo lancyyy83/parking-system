@@ -71,7 +71,7 @@ const CheckIn = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const API_BASE = "http://localhost:5000/api";
+  const API_BASE = "/api";
 
   const vehicleTypes: { type: VehicleType; icon: typeof Car; label: string }[] = [
     { type: 'Motorcycle', icon: Motorbike, label: 'Motorcycle' },

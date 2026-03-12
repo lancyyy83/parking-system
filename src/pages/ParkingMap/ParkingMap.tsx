@@ -130,7 +130,7 @@ const ParkingMap = () => {
       }
       if (userId != null && userId !== '') payload.user_id = Number(userId);
 
-      const res = await fetch('http://localhost:5000/api/reservations', {
+      const res = await fetch('/api/reservations', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -170,7 +170,7 @@ const ParkingMap = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`http://localhost:5000/api/reservations/${selectedReservation.id}/cancel`, {
+      const res = await fetch(`/reservations/${selectedReservation.id}/cancel`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -260,7 +260,7 @@ const ParkingMap = () => {
         return;
       }
 
-      fetch('http://localhost:5000/api/checkout/parked-vehicles', {
+      fetch('/api/checkout/parked-vehicles', {
         headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
       })
         .then((r) => (r.ok ? r.json() : []))
@@ -278,7 +278,7 @@ const ParkingMap = () => {
         setShowReservationModal(true);
       };
 
-      fetch(`http://localhost:5000/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, {
+      fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, {
         headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -301,7 +301,7 @@ const ParkingMap = () => {
             });
           }
 
-          return fetch(`http://localhost:5000/api/reservations?space_code=${encodeURIComponent(slot.id)}`, {
+          return fetch(`/api/reservations?space_code=${encodeURIComponent(slot.id)}`, {
             headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
           })
             .then((r2) => (r2.ok ? r2.json() : []))

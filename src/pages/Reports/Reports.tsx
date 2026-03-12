@@ -62,7 +62,7 @@ const Reports = () => {
   useEffect(() => {
     const fetchReports = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/reports");
+        const res = await fetch("/api/reports");
         const data = await res.json();
         setReportData(data);
       } catch (err) {
@@ -71,7 +71,7 @@ const Reports = () => {
     };
     const fetchRevenue = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/reports/daily-revenue");
+        const res = await fetch("/api/reports/daily-revenue");
         const data = await res.json();
         setDailyRevenue(data);
       } catch (err) {
@@ -81,7 +81,7 @@ const Reports = () => {
 
     const fetchPayments = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/reports/payment-methods");
+        const res = await fetch("/api/reports/payment-methods");
         const data = await res.json();
         setPaymentMethods(data);
       } catch (err) {
@@ -91,7 +91,7 @@ const Reports = () => {
 
     const fetchPeakHours = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/reports/peak-hours");
+        const res = await fetch("/api/reports/peak-hours");
         const data = await res.json();
         setPeakHours(data);
       } catch (err) {

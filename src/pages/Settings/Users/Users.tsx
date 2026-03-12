@@ -476,7 +476,7 @@ const UsersPage = () => {
       setLoading(true);
       const token = localStorage.getItem('token');
       
-      const response = await fetch('http://localhost:5000/api/user', {
+      const response = await fetch('/api/user', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json'
@@ -523,8 +523,8 @@ const UsersPage = () => {
       setModalLoading(true);
       const token = localStorage.getItem('token');
       const url = selectedUser
-        ? `http://localhost:5000/api/user/${selectedUser.user_id}`
-        : 'http://localhost:5000/api/user';
+        ? `/api/user/${selectedUser.user_id}`
+        : '/api/user';
       
       const response = await fetch(url, {
         method: selectedUser ? 'PUT' : 'POST',
@@ -587,7 +587,7 @@ const UsersPage = () => {
       setActionLoading(true);
       const token = localStorage.getItem('token');
       
-      const response = await fetch(`http://localhost:5000/api/user/${confirmToggle.userId}/toggle-status`, {
+      const response = await fetch(`/api/user/${confirmToggle.userId}/toggle-status`, {
         method: 'PATCH',
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',

@@ -121,7 +121,7 @@ const History = () => {
     }
     const fetchMonths = async () => {
       try {
-        const res = await fetch('http://localhost:5000/api/parking-history/months');
+        const res = await fetch('/api/parking-history/months');
         const json = await res.json();
         if (json.success) {
           setAvailableMonths([{ label: 'All Time', value: 'All Time' }, ...json.months]);
@@ -152,7 +152,7 @@ const History = () => {
           params.set('month', month);
         }
 
-        const url = `http://localhost:5000/api/parking-history?${params.toString()}`;
+        const url = `/api/parking-history?${params.toString()}`;
         const response = await fetch(url, {
           headers: { 'Accept': 'application/json' },
         });
