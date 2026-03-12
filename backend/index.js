@@ -15,6 +15,7 @@ import parkingSpaceRoutes from "./Routes/parkingSpace.js";
 import ratesRoutes from "./Routes/rates.js";
 import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
+import auditRoutes from "./Routes/audit.js";
 
 dotenv.config();
 
@@ -26,23 +27,30 @@ app.use(cors());
 app.use(express.json());
 
 // ==========================================
-// 💡 THE MAGIC HAPPENS HERE
+// 1. PUBLIC ROUTES (No token required!)
 // ==========================================
+app.use("/api/auth", authRoutes); 
 
-// 2. Wrap the request in the Audit Bubble
+// Health Check Endpoint (Also fine to be public)
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+
+// ==========================================
+// 2. THE SECURITY GATE (Everything below requires a token)
+// ==========================================
+app.use(authenticateToken); 
+
+// ==========================================
+// 3. THE AUDIT BUBBLE
+// ==========================================
 app.use((req, res, next) => {
   auditContext.run(req, () => {
     next();
   });
 });
 
-// 3. Scan EVERY incoming request for a JWT token
-app.use(authenticateToken); 
-
 // ==========================================
-
-// Routes (Now you don't need to put authenticateToken inside these files!)
-app.use("/api/auth", authRoutes);
+// 4. PROTECTED ROUTES
+// ==========================================
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reservations", reservationRoutes);
 app.use("/api/parking-spaces", parkingSpaceRoutes);
@@ -52,9 +60,7 @@ app.use('/api/parking-history', parkingHistoryRoutes);
 app.use("/api/reports", reportsRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/rates", ratesRoutes);
-
-// Health Check Endpoint
-app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.use("/api/audit", auditRoutes);
 
 // Start the server
 app.listen(PORT, () => {
