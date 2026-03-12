@@ -69,7 +69,29 @@ const Dashboard = () => {
   const [parkedVehicles, setParkedVehicles] = useState<ParkedVehicle[]>([]);
   const [lotOccupancy, setLotOccupancy] = useState<LotOccupancy[]>([]);
   const [loading, setLoading] = useState(true);
+  const tips = [
+    "Click any parked car to instantly process their checkout payment.",
+    "Hover over a slot to see vehicle type and status before selecting.",
+    "Use the search bar to quickly find a plate number in the system.",
+    "Reserved slots are highlighted in orange for easy identification.",
+    "You can print receipts directly from the check-in confirmation panel."
+  ];
 
+  const [currentTipIndex, setCurrentTipIndex] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTipIndex((prev) => (prev + 1) % tips.length);
+    }, 5000); // Change tip every 5 seconds
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const fadeVariants = {
+    initial: { opacity: 0, y: 5 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: -5 },
+  };
   // --- PAGINATION STATE ---
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
@@ -318,10 +340,27 @@ const Dashboard = () => {
 
                 <div className="bg-gray-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group shrink-0">
                   <div className="relative z-10">
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Quick Tip</p>
-                    <h4 className="text-sm font-bold mb-4 leading-relaxed">Click any parked car to instantly process their checkout payment.</h4>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+                      Quick Tip
+                    </p>
+                    <AnimatePresence mode="wait">
+                      <motion.h4
+                        key={currentTipIndex} // important for AnimatePresence to detect changes
+                        variants={fadeVariants}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        transition={{ duration: 0.5, ease: "easeInOut" }}
+                        className="text-sm font-bold mb-4 leading-relaxed min-h-[3rem]" // keep height consistent
+                      >
+                        {tips[currentTipIndex]}
+                      </motion.h4>
+                    </AnimatePresence>
                   </div>
-                  <Activity className="absolute -right-6 -bottom-6 text-white/5 group-hover:text-white/10 transition-colors" size={120} />
+                  <Activity
+                    className="absolute -right-6 -bottom-6 text-white/5 group-hover:text-white/10 transition-colors"
+                    size={120}
+                  />
                 </div>
 
               </div>
