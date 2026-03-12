@@ -76,6 +76,15 @@ const itemVariants: Variants = {
   }
 };
 
+//  1.HELPER FUNCTION  
+const parseServerDate = (dateString: string) => {
+  let formattedString = dateString;
+  if (!dateString.includes('Z') && !dateString.includes('+')) {
+    formattedString = dateString.replace(' ', 'T') + 'Z';
+  }
+  return new Date(formattedString);
+};
+
 const CheckOut = () => {
   const { refreshParkingData } = useParking();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -141,10 +150,13 @@ const CheckOut = () => {
     });
   }, [parkedVehicles, searchQuery, activeTab]);
 
+  // ... your filteredVehicles useMemo is right above this ...
+
+  //  2. getFeeDetails 
   const getFeeDetails = (vehicle: ParkedVehicleData | null) => {
     if (!vehicle || !vehicle.entryTime) return { base: 0, hourly: 0, penalty: 0, total: 0 };
     
-    const start = new Date(vehicle.entryTime).getTime();
+    const start = parseServerDate(vehicle.entryTime).getTime();
     const now = currentTime.getTime(); 
     const diffMs = Math.max(0, now - start);
     const totalHours = Math.ceil(diffMs / (1000 * 60 * 60));
@@ -163,14 +175,16 @@ const CheckOut = () => {
     };
   };
 
+  //  3.  calculateDuration 
   const calculateDuration = (entryTime: string) => {
-    const start = new Date(entryTime);
+    const start = parseServerDate(entryTime);
     const diff = Math.max(0, currentTime.getTime() - start.getTime());
     const minutes = Math.floor(diff / 60000);
     const hours = Math.floor(minutes / 60);
     const remainingMinutes = minutes % 60;
     return hours > 0 ? `${hours}h ${remainingMinutes}m` : `${minutes}m`;
   };
+
 
   const confirmCheckOut = async () => {
     if (!selectedVehicle) return;
@@ -232,7 +246,7 @@ const CheckOut = () => {
             <div className="flex items-center gap-4">
               
               {/* Icon */}
-              <div className="p-3 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl shadow-md">
+              <div className="p-3 bg-linear-to-r from-red-500 to-pink-600 rounded-xl shadow-md">
                 <LogOut className="w-8 h-8 text-white" />
               </div>
 
@@ -245,9 +259,9 @@ const CheckOut = () => {
             </div>
 
             {/* Clock */}
-            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
+            <div className="ml-auto flex items-center gap-3 bg-linear-to-r from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
               <Clock className="text-blue-600" size={18} />
-              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
+              <span className="font-mono font-bold bg-linear-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
                 {currentTime.toLocaleTimeString()}
               </span>
             </div>
