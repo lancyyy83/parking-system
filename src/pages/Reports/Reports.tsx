@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
 import { DollarSign, TrendingUp, Car, Clock } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
@@ -16,7 +16,7 @@ import {
 } from 'chart.js';
 import { Line, Pie } from 'react-chartjs-2';
 
-//breadcrumbs
+// breadcrumbs
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -24,8 +24,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import PageWrapper from '@/components/PageWrapper';
+} from "@/components/ui/breadcrumb";
 
 // Register Chart.js components
 ChartJS.register(
@@ -39,95 +38,101 @@ ChartJS.register(
 );
 
 const Reports = () => {
-  
   const [activeTab, setActiveTab] = useState('Revenue');
   const [isLoaded, setIsLoaded] = useState(false);
   const [dailyRevenue, setDailyRevenue] = useState([]);
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [peakHours, setPeakHours] = useState([]);
 
+  // Modern tabs setup (same as History.tsx)
+  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
+
   useEffect(() => {
-    // Trigger animation after component mounts
     setTimeout(() => setIsLoaded(true), 100);
   }, []);
 
   const [reportData, setReportData] = useState<any[]>([]);
   useEffect(() => {
-  const fetchReports = async () => {
-    try {
-      const res = await fetch("http://localhost:5000/api/reports");
-      const data = await res.json();
-      setReportData(data);
-    } catch (err) {
-      console.error("Failed to load reports", err);
+    const fetchReports = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/reports");
+        const data = await res.json();
+        setReportData(data);
+      } catch (err) {
+        console.error("Failed to load reports", err);
+      }
+    };
+    const fetchRevenue = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/reports/daily-revenue");
+        const data = await res.json();
+        setDailyRevenue(data);
+      } catch (err) {
+        console.error("Failed to load daily revenue", err);
+      }
+    };
+
+    const fetchPayments = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/reports/payment-methods");
+        const data = await res.json();
+        setPaymentMethods(data);
+      } catch (err) {
+        console.error("Failed to load payment methods", err);
+      }
+    };
+
+    const fetchPeakHours = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/reports/peak-hours");
+        const data = await res.json();
+        setPeakHours(data);
+      } catch (err) {
+        console.error("Failed to load peak hours", err);
+      }
+    };
+
+    fetchRevenue();
+    fetchPayments();
+    fetchPeakHours();
+    fetchReports();
+  }, []);
+
+  // Update indicator position
+  useEffect(() => {
+    const tabIndex = ['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].indexOf(activeTab);
+    const currentTab = tabsRef.current[tabIndex];
+    if (currentTab) {
+      setIndicatorStyle({
+        left: currentTab.offsetLeft,
+        width: currentTab.offsetWidth,
+      });
     }
-  };
-  const fetchRevenue = async () => {
-    const res = await fetch("http://localhost:5000/api/reports/daily-revenue");
-    const data = await res.json();
-    setDailyRevenue(data);
-  };
+  }, [activeTab]);
 
-  const fetchPayments = async () => {
-    const res = await fetch("http://localhost:5000/api/reports/payment-methods");
-    const data = await res.json();
-    setPaymentMethods(data);
-  };
-
-  const fetchPeakHours = async () => {
-    const res = await fetch("http://localhost:5000/api/reports/peak-hours");
-    const data = await res.json();
-    setPeakHours(data);
-  };
-
-  fetchRevenue();
-  fetchPayments();
-  fetchPeakHours();
-  fetchReports();
-}, []);
-
-
- const stats = useMemo(() => {
-
-  const totalSessions = reportData.reduce(
-    (sum, v) => sum + Number(v.total_visits || 0),
-    0
-  );
-
-  const totalRevenue = reportData.reduce(
-    (sum, v) => sum + Number(v.revenue || 0),
-    0
-  );
-
-  const avgRevenue =
-    totalSessions > 0 ? totalRevenue / totalSessions : 0;
-
-  const avgDuration =
-    reportData.length > 0
-      ? reportData.reduce(
-          (sum, v) => sum + Number(v.avg_duration_mins || 0),
-          0
-        ) / reportData.length
+  const stats = useMemo(() => {
+    const totalSessions = reportData.reduce((sum, v) => sum + Number(v.total_visits || 0), 0);
+    const totalRevenue = reportData.reduce((sum, v) => sum + Number(v.revenue || 0), 0);
+    const avgRevenue = totalSessions > 0 ? totalRevenue / totalSessions : 0;
+    const avgDuration = reportData.length > 0
+      ? reportData.reduce((sum, v) => sum + Number(v.avg_duration_mins || 0), 0) / reportData.length
       : 0;
 
-  return {
-    totalRevenue,
-    avgRevenue,
-    totalSessions,
-    avgDuration: Math.round(avgDuration),
-  };
+    return {
+      totalRevenue,
+      avgRevenue,
+      totalSessions,
+      avgDuration: Math.round(avgDuration),
+    };
+  }, [reportData]);
 
-}, [reportData]);
-
-  // ────────────────────────────────────────────────
-  // Last 7 days revenue (dynamic from history)
-  // ────────────────────────────────────────────────
   const revenueData = useMemo(() => {
-  return dailyRevenue.map((d: any) => ({
-    date: d.day,
-    revenue: Number(d.revenue)
-  }));
-}, [dailyRevenue]);
+    return dailyRevenue.map((d: any) => ({
+      date: d.day,
+      revenue: Number(d.revenue)
+    }));
+  }, [dailyRevenue]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -139,93 +144,71 @@ const Reports = () => {
 
   const maxRevenue = Math.max(...revenueData.map((d) => d.revenue), 240);
 
- // ────────────────────────────────────────────────
-// Peak Hours Chart (Safety Fix)
-// ────────────────────────────────────────────────
+  const peakHoursChartData = useMemo(() => {
+    const dataMap = new Map((peakHours || []).map((item: any) => [item.hour, item.sessions]));
+    const fullDay = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      sessions: dataMap.get(hour) || 0
+    }));
+    return {
+      labels: fullDay.map(d => `${String(d.hour).padStart(2, '0')}:00`),
+      datasets: [
+        {
+          label: "Sessions",
+          data: fullDay.map(d => d.sessions),
+          borderColor: "#22c55e",
+          backgroundColor: "rgba(34, 197, 94, 0.2)",
+          fill: true,
+          tension: 0.4,
+          borderWidth: 2,
+          pointRadius: 4,
+          pointBackgroundColor: "#22c55e",
+        },
+      ],
+    };
+  }, [peakHours]);
 
-
-const peakHoursChartData = useMemo(() => {
-  // 1. Create a map of the data we actually have
-  const dataMap = new Map((peakHours || []).map((item: any) => [item.hour, item.sessions]));
-
-  // 2. Generate a full 24-hour array (0 to 23)
-  const fullDay = Array.from({ length: 24 }, (_, hour) => ({
-    hour,
-    sessions: dataMap.get(hour) || 0 // Use 0 if no data for that hour
-  }));
-
-  return {
-    labels: fullDay.map(d => `${String(d.hour).padStart(2, '0')}:00`),
-    datasets: [
-      {
-        label: "Sessions",
-        data: fullDay.map(d => d.sessions),
-        borderColor: "#22c55e",
-        backgroundColor: "rgba(34, 197, 94, 0.2)",
-        fill: true,
-        tension: 0.4,
-        borderWidth: 2,
-        pointRadius: 4,
-        pointBackgroundColor: "#22c55e",
+  const peakHoursOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: "rgba(0,0,0,0.75)",
+        titleFont: { size: 13 },
+        bodyFont: { size: 12 },
+        padding: 10,
+        callbacks: {
+          label: (context: any) => `Sessions: ${context.parsed.y}`,
+        },
       },
-    ],
+    },
+    scales: {
+      x: {
+        grid: { color: "#e5e7eb", drawBorder: false },
+        ticks: { color: "#6b7280", font: { size: 11 } },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: { stepSize: 1, color: "#6b7280", font: { size: 11 } },
+        grid: { color: "#e5e7eb", drawBorder: false },
+      },
+    },
   };
-}, [peakHours]);
 
-const peakHoursOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: "rgba(0,0,0,0.75)",
-      titleFont: { size: 13 },
-      bodyFont: { size: 12 },
-      padding: 10,
-      callbacks: {
-        label: (context: any) =>
-          `Sessions: ${context.parsed.y}`,
-      },
-    },
-  },
-  scales: {
-    x: {
-      grid: { color: "#e5e7eb", drawBorder: false },
-      ticks: {
-        color: "#6b7280",
-        font: { size: 11 },
-      },
-    },
-    y: {
-      beginAtZero: true,
-      ticks: {
-        stepSize: 1,
-        color: "#6b7280",
-        font: { size: 11 },
-      },
-      grid: { color: "#e5e7eb", drawBorder: false },
-    },
-  },
-};
-
-  // ────────────────────────────────────────────────
-  // Vehicle Types pie chart
-  // ────────────────────────────────────────────────
   const vehicleTypeData = useMemo(() => {
+    const car = reportData.find(v => v.vehicle_type === "Car");
+    const motorcycle = reportData.find(v => v.vehicle_type === "Motorcycle");
+    const van = reportData.find(v => v.vehicle_type === "Van");
+    const truck = reportData.find(v => v.vehicle_type === "Truck");
 
-  const car = reportData.find(v => v.vehicle_type === "Car");
-  const motorcycle = reportData.find(v => v.vehicle_type === "Motorcycle");
-  const van = reportData.find(v => v.vehicle_type === "Van");
-  const truck = reportData.find(v => v.vehicle_type === "Truck");
-
-  return {
-    car: Number(car?.total_visits || 0),
-    motorcycle: Number(motorcycle?.total_visits || 0),
-    van: Number(van?.total_visits || 0),
-    truck: Number(truck?.total_visits || 0),
-  };
-
-}, [reportData]);
+    return {
+      car: Number(car?.total_visits || 0),
+      motorcycle: Number(motorcycle?.total_visits || 0),
+      van: Number(van?.total_visits || 0),
+      truck: Number(truck?.total_visits || 0),
+    };
+  }, [reportData]);
 
   const pieData = {
     labels: ['Car', 'Motorcycle', 'Van', 'Truck'],
@@ -234,10 +217,10 @@ const peakHoursOptions = {
         label: 'Revenue',
         data: [vehicleTypeData.car, vehicleTypeData.motorcycle, vehicleTypeData.van, vehicleTypeData.truck],
         backgroundColor: [
-          'rgba(59, 130, 246, 0.8)',   // blue for Car
-          'rgba(168, 85, 247, 0.8)',   // purple for Motorcycle
-          'rgba(250, 109, 8, 0.8)',    // orange for Van
-          'rgba(241, 26, 26, 0.8)',     // red for Truck
+          'rgba(59, 130, 246, 0.8)',
+          'rgba(168, 85, 247, 0.8)',
+          'rgba(250, 109, 8, 0.8)',
+          'rgba(241, 26, 26, 0.8)',
         ],
         borderColor: [
           'rgb(59, 130, 246)',
@@ -250,46 +233,43 @@ const peakHoursOptions = {
     ],
   };
 
-  // ────────────────────────────────────────────────
-// Payment Methods pie chart (static)
-// ────────────────────────────────────────────────
-const paymentPieData = {
-  labels: paymentMethods.map((p: any) => p.payment_method),
-  datasets: [
-    {
-      label: "Payments",
-      data: paymentMethods.map((p: any) => Number(p.total_transactions)),
-      backgroundColor: [
-        'rgba(34,197,94,0.8)',
-        'rgba(59,130,246,0.8)',
-        'rgba(168,85,247,0.8)',
-      ]
-    }
-  ]
-};
+  const paymentPieData = {
+    labels: paymentMethods.map((p: any) => p.payment_method),
+    datasets: [
+      {
+        label: "Payments",
+        data: paymentMethods.map((p: any) => Number(p.total_transactions)),
+        backgroundColor: [
+          'rgba(34,197,94,0.8)',
+          'rgba(59,130,246,0.8)',
+          'rgba(168,85,247,0.8)',
+        ]
+      }
+    ]
+  };
 
-const paymentPieOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      position: 'bottom' as const,
-      labels: {
-        font: { size: 14 },
-        padding: 20,
+  const paymentPieOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom' as const,
+        labels: {
+          font: { size: 14 },
+          padding: 20,
+        },
       },
-    },
-    tooltip: {
-      callbacks: {
-        label: (context: any) => {
-          const label = context.label || '';
-          const value = context.parsed || 0;
-          return `${label}: ${value} payments`;
+      tooltip: {
+        callbacks: {
+          label: (context: any) => {
+            const label = context.label || '';
+            const value = context.parsed || 0;
+            return `${label}: ${value} payments`;
+          },
         },
       },
     },
-  },
-};
+  };
 
   const pieOptions = {
     responsive: true,
@@ -337,6 +317,7 @@ const paymentPieOptions = {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
+
         {/* Header */}
         <div
           className={`mb-8 transition-all duration-700 ${
@@ -418,32 +399,54 @@ const paymentPieOptions = {
           </div>
         </div>
 
-        {/* Tabs */}
+        {/* Tabs – now outside, attached to content below */}
+        <div className="relative inline-flex border-b border-gray-200 mb-0">
+          {['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].map((tab, idx) => {
+            const isSelected = activeTab === tab;
+            const selectedTextColor =
+              tab === 'Revenue' ? 'text-gray-900' :
+              tab === 'Vehicle Types' ? 'text-blue-600' :
+              tab === 'Peak Hours' ? 'text-green-600' :
+              'text-purple-600';
+
+            return (
+              <button
+                key={tab}
+                ref={(el) => (tabsRef.current[idx] = el)}
+                onClick={() => setActiveTab(tab)}
+                className={`relative z-10 px-5 py-2.5 text-sm font-medium transition-all
+                  ${isSelected
+                    ? '-translate-y-[1px] bg-white border-t border-l border-r border-gray-300 rounded-t-lg shadow-sm ' + selectedTextColor
+                    : 'bg-gray-100 text-gray-500 hover:text-gray-700 border-b border-gray-200 rounded-t-lg'
+                  }`}
+              >
+                {tab}
+              </button>
+            );
+          })}
+
+          {/* Sliding indicator */}
+          <span
+            className="absolute z-10 bottom-[1px] h-[3px] rounded-full transition-all duration-500 ease-out"
+            style={{
+              width: indicatorStyle.width * 0.6,
+              left: indicatorStyle.left + (indicatorStyle.width - indicatorStyle.width * 0.6) / 2,
+              backgroundColor:
+                activeTab === 'Revenue' ? '#111827' :
+                activeTab === 'Vehicle Types' ? '#2563eb' :
+                activeTab === 'Peak Hours' ? '#16a34a' :
+                '#9333ea',
+            }}
+          />
+        </div>
+
+        {/* Content Area – attached directly below tabs */}
         <div
-          className={`bg-white rounded-xl shadow-sm border border-gray-200 mb-6 transition-all duration-700 delay-500 ${
+          className={`bg-white rounded-xl rounded-t-none shadow-sm border border-gray-200 border-t-0 transition-all duration-700 ${
             isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
           }`}
         >
-          <div className="border-b border-gray-200">
-            <div className="flex gap-4 px-6">
-              {['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-3 font-medium border-b-2 transition-colors ${
-                    activeTab === tab
-                      ? 'border-gray-900 text-gray-900'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Tab Content */}
-          <div className="p-6">
+          <div className="p-6 pt-4">
             {activeTab === 'Revenue' && (
               <div>
                 <h2 className="text-xl font-bold text-gray-900 mb-6">Daily Revenue (Last 7 Days)</h2>
@@ -478,31 +481,25 @@ const paymentPieOptions = {
             )}
 
             {activeTab === 'Peak Hours' && (
-  <div>
-    <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
-    <div className="h-80 bg-white rounded-lg border border-gray-200 p-4">
-      {/* Make sure these names match exactly what you defined above */}
-      <Line data={peakHoursChartData} options={peakHoursOptions} />
-    </div>
-    <div className="flex items-center justify-center gap-2 mt-4 text-sm text-gray-600">
-      <div className="w-4 h-4 bg-green-500 rounded-full"></div>
-      <span>Sessions</span>
-    </div>
-  </div>
-)}
+              <div>
+                <h2 className="text-xl font-bold text-gray-900 mb-6">Sessions by Hour</h2>
+                <div className="h-80 bg-white rounded-lg border border-gray-200 p-4">
+                  <Line data={peakHoursChartData} options={peakHoursOptions} />
+                </div>
+                <div className="flex items-center justify-center gap-2 mt-4 text-sm text-gray-600">
+                  <div className="w-4 h-4 bg-green-500 rounded-full"></div>
+                  <span>Sessions</span>
+                </div>
+              </div>
+            )}
 
             {activeTab === 'Vehicle Types' && (
               <div className="space-y-6">
                 <h2 className="text-xl font-bold text-gray-900">Revenue by Vehicle Type</h2>
-
                 <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
                   <div className="h-80">
-                    <Pie data={pieData} options={pieOptions}/>
-                    
+                    <Pie data={pieData} options={pieOptions} />
                   </div>
-                  
-
-                  {/* Legend / Summary below chart */}
                   <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-center">
                     <div>
                       <div className="inline-block w-4 h-4 rounded-full bg-blue-500 mr-2"></div>
@@ -520,34 +517,30 @@ const paymentPieOptions = {
                       <div className="inline-block w-4 h-4 rounded-full bg-red-500 mr-2"></div>
                       <span className="font-medium">Truck:</span> {vehicleTypeData.truck.toFixed(0)}
                     </div>
-                    
                   </div>
                 </div>
               </div>
             )}
 
             {activeTab === 'Payment Methods' && (
-  <div className="space-y-6">
-    <h2 className="text-xl font-bold text-gray-900">Payment Method Distribution</h2>
-    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
-      {/* Chart Container */}
-      <div className="h-64 mb-8">
-        <Pie data={paymentPieData} options={paymentPieOptions} />
-      </div>
-
-      {/* Simplified Legend */}
-      <div className="flex flex-wrap justify-center gap-8 border-t pt-6">
-        {paymentMethods.map((p: any) => (
-          <div key={p.payment_method} className="flex items-center gap-2">
-            <span className="text-gray-600 font-medium">{p.payment_method}:</span>
-            <span className="text-lg font-bold text-gray-900">{p.total_transactions}</span>
-            <span className="text-sm text-gray-400 ml-1">(₱{Number(p.revenue).toFixed(0)})</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-)}
+              <div className="space-y-6">
+                <h2 className="text-xl font-bold text-gray-900">Payment Method Distribution</h2>
+                <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm">
+                  <div className="h-64 mb-8">
+                    <Pie data={paymentPieData} options={paymentPieOptions} />
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-8 border-t pt-6">
+                    {paymentMethods.map((p: any) => (
+                      <div key={p.payment_method} className="flex items-center gap-2">
+                        <span className="text-gray-600 font-medium">{p.payment_method}:</span>
+                        <span className="text-lg font-bold text-gray-900">{p.total_transactions}</span>
+                        <span className="text-sm text-gray-400 ml-1">(₱{Number(p.revenue).toFixed(0)})</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
