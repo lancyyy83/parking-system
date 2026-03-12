@@ -13,6 +13,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { motion, type Variants } from "framer-motion";
 
 const iconMap: any = {
   Motorcycle: Bike,
@@ -360,19 +361,31 @@ const Rates = () => {
 
         {/* Success Modal */}
         <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)}>
-          <div className="text-center space-y-4 relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-500 to-emerald-600"></div>
-            <div className="flex items-center justify-center w-24 h-24 mx-auto mb-4 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full shadow-2xl shadow-emerald-200">
-              <Check size={48} className="text-white" strokeWidth={3} />
-            </div>
-            <h2 className="text-3xl font-black text-gray-900 mb-2 tracking-tight">Rates Updated!</h2>
-            <p className="text-gray-600 text-lg">
+          <div className="text-center py-8">
+            {/* Animated Icon */}
+            <motion.div
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="w-24 h-24 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner"
+            >
+              <Check size={56} className="text-white" strokeWidth={3} />
+            </motion.div>
+
+            {/* Header */}
+            <h2 className="text-3xl font-black text-gray-900 mb-3 tracking-tight">
+              Rates Updated!
+            </h2>
+
+            {/* Description */}
+            <p className="text-gray-600 text-lg mb-6">
               Parking rates have been successfully updated in the system.
             </p>
+
+            {/* Continue Button */}
             <Button
               variant="modalButton"
               size="xl"
-              className="w-full px-8 py-4 bg-gradient-to-r from-primary to-primary/90 text-white rounded-xl hover:from-primary/90 hover:to-primary font-bold shadow-lg hover:shadow-xl transition-all duration-200"
+              className="w-full py-4 bg-gradient-to-r from-primary to-primary/90 text-white rounded-2xl font-bold text-lg shadow-lg hover:text-white hover:shadow-xl transition-all duration-200"
               onClick={() => setShowSuccessModal(false)}
             >
               Continue
