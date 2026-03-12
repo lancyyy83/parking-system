@@ -83,8 +83,48 @@ router.post('/process', authenticateToken, async (req, res) => {
       [checkin_id, total_fee, paymentMethod || 'Cash', userId || null]
     );
 
-    // 3. Free the Space
-    await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Available', spaceId]);
+    // 3. Free the Space -- but if the space was part of a reservation that still has time remaining,
+    // keep it "Reserved" instead of making it Available and also restore the reservation status.
+    // We look up the original entry event by session_id to know which reservation (if any) was used.
+    const entryLookup = await client.query(
+      `SELECT reservation_id FROM public.checkinevent
+       WHERE session_id = $1 AND event_type = 'Entry' LIMIT 1`,
+      [sessionId]
+    );
+
+    const reservationId = entryLookup.rows[0]?.reservation_id;
+    if (reservationId) {
+      // fetch the reservation end time so we can compare with now
+      const resInfo = await client.query(
+        `SELECT end_at FROM public.reservation WHERE reservation_id = $1 LIMIT 1`,
+        [reservationId]
+      );
+
+      const now = new Date();
+      const endsAt = resInfo.rows.length ? new Date(resInfo.rows[0].end_at) : null;
+
+      if (endsAt && endsAt > now) {
+        // reservation is still in its window – keep slot reserved and reset status
+        await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Reserved', spaceId]);
+        await client.query(
+          `UPDATE public.reservation SET status = 'Active' WHERE reservation_id = $1`,
+          [reservationId]
+        );
+      } else {
+        // reservation has expired (or we couldn't fetch it) – mark space available
+        await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Available', spaceId]);
+        // mark the reservation complete so it won't be considered active again
+        if (reservationId) {
+          await client.query(
+            `UPDATE public.reservation SET status = 'Completed' WHERE reservation_id = $1`,
+            [reservationId]
+          );
+        }
+      }
+    } else {
+      // not tied to a reservation – just free the space
+      await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Available', spaceId]);
+    }
 
     await client.query('COMMIT');
     res.json({ success: true, fee: total_fee });

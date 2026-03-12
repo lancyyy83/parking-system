@@ -39,7 +39,9 @@ const ParkingMap = () => {
     brand: '',
     model: '',
     color: '',
-    schedule: '',
+    schedule: '', // user notes
+    start: '',      // ISO-local string for datetime-local input
+    end: '',
   };
 
   const [showReservationModal, setShowReservationModal] = useState(false);
@@ -57,12 +59,19 @@ const ParkingMap = () => {
 
     // Persist reservation to backend
     try {
-      const now = new Date();
-      const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
+      // ensure start/end values exist and are valid
+      const startValue = reserveForm.start ? new Date(reserveForm.start) : null;
+      const endValue = reserveForm.end ? new Date(reserveForm.end) : null;
+      if (!startValue || !endValue || isNaN(startValue.getTime()) || isNaN(endValue.getTime()) || endValue <= startValue) {
+        alert('Please provide a valid start and end datetime (end must be after start).');
+        updateSlotStatus(reserveSlot.id, 'available');
+        return;
+      }
+
       const payload: Record<string, unknown> = {
         space_code: reserveSlot.id,
-        start_at: now.toISOString(),
-        end_at: oneHourLater.toISOString(),
+        start_at: startValue.toISOString(),
+        end_at: endValue.toISOString(),
         status: 'Active',
         name: reserveForm.name || null,
         plate_number: reserveForm.plateNumber || null,
@@ -105,6 +114,9 @@ const ParkingMap = () => {
       const r = data?.reservation;
 
       // Keep in-memory reservations in sync (modal uses this as a fallback)
+      // notes from the user or from backend
+      const notesText = r?.notes ?? reserveForm.schedule ?? '';
+
       addReservation({
         id: String(r?.reservation_id ?? Date.now()),
         name: String(r?.name ?? reserveForm.name ?? ''),
@@ -113,7 +125,9 @@ const ParkingMap = () => {
         brand: String(r?.brand ?? reserveForm.brand ?? ''),
         model: String(r?.model ?? reserveForm.model ?? ''),
         color: String(r?.color ?? reserveForm.color ?? ''),
-        schedule: String(r?.notes ?? reserveForm.schedule ?? ''),
+        schedule: notesText,
+        start: r?.start_at ?? reserveForm.start,
+        end: r?.end_at ?? reserveForm.end,
         slotId: String(reserveSlot.id),
       } as any);
     } catch (err) {
@@ -218,6 +232,7 @@ const ParkingMap = () => {
         .then((data) => {
           const rr = data?.reservation;
           if (rr) {
+            const notesText = rr.notes || '';
             return show({
               id: String(rr.reservation_id),
               name: rr.name || '',
@@ -226,7 +241,9 @@ const ParkingMap = () => {
               brand: rr.brand || '',
               model: rr.model || '',
               color: rr.color || '',
-              schedule: rr.notes || '',
+              schedule: notesText,
+              start: rr.start_at,
+              end: rr.end_at,
               slotId: rr.space_code || slot.id,
             });
           }
@@ -243,8 +260,17 @@ const ParkingMap = () => {
     // 🟢 Available → open reserve modal
     if (slot.status === 'available') {
       setReserveSlot(slot);
+      // set default start/end times when modal opens
+      const now = new Date();
+      const start = now.toISOString().slice(0,16); // datetime-local format
+      const end = new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0,16);
       // Keep vehicle type fixed based on the zone/slot specification
-      setReserveForm({ ...defaultReserveForm, vehicleType: slot.vehicleType || defaultReserveForm.vehicleType });
+      setReserveForm({
+        ...defaultReserveForm,
+        vehicleType: slot.vehicleType || defaultReserveForm.vehicleType,
+        start,
+        end,
+      });
       setShowReserveModal(true);
     }
   };
@@ -752,6 +778,35 @@ const ParkingMap = () => {
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
 
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Start
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={reserveForm.start}
+                    onChange={(e) =>
+                      setReserveForm({ ...reserveForm, start: e.target.value })
+                    }
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    End
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={reserveForm.end}
+                    onChange={(e) =>
+                      setReserveForm({ ...reserveForm, end: e.target.value })
+                    }
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+              </div>
+
               <input
                 type="text"
                 placeholder="Schedule / Notes (e.g. 2:00 PM - 4:00 PM)"
@@ -814,7 +869,19 @@ const ParkingMap = () => {
                 </div>
 
                 <div className="flex justify-between border-b border-orange-200 pb-2">
-                  <span className="text-gray-600 font-medium">Schedule</span>
+                  <span className="text-gray-600 font-medium">Start</span>
+                  <span className="font-bold text-gray-900">
+                    {selectedReservation.start ? new Date(selectedReservation.start).toLocaleString() : '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-orange-200 pb-2">
+                  <span className="text-gray-600 font-medium">End</span>
+                  <span className="font-bold text-gray-900">
+                    {selectedReservation.end ? new Date(selectedReservation.end).toLocaleString() : '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-orange-200 pb-2">
+                  <span className="text-gray-600 font-medium">Notes</span>
                   <span className="font-bold text-gray-900">{selectedReservation.schedule}</span>
                 </div>
 

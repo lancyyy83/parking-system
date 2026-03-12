@@ -33,6 +33,9 @@ export interface Reservation {
   color: string;
   schedule: string;
   slotId: string;
+  // optional raw times (ISO) if needed elsewhere
+  start?: string;
+  end?: string;
 }
 
 export interface ParkedVehicle {
@@ -380,7 +383,14 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
 
     setHistory(prev => [historyEntry, ...prev]);
     setParkedVehicles(prev => prev.filter(v => v.id !== vehicleId));
-    setSlots(prev => prev.map(s => s.id === vehicle.slot ? { ...s, status: 'available' } : s));
+
+    // if there is still an active reservation for this slot keep it reserved
+    const hasRes = reservations.some(r => r.slotId === vehicle.slot);
+    setSlots(prev => prev.map(s =>
+      s.id === vehicle.slot
+        ? { ...s, status: hasRes ? 'reserved' : 'available' }
+        : s
+    ));
   };
 
   return (
