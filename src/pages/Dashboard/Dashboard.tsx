@@ -8,7 +8,9 @@ import {
   Motorbike, 
   LayoutGrid, 
   Activity, 
-  ChevronRight, 
+  ChevronRight,
+  Clock,
+  AlertTriangle 
 } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
 import { motion, type Variants, AnimatePresence } from "framer-motion";
@@ -39,6 +41,8 @@ interface ParkedVehicle {
   model: string;
   vehicleType: string;
   slot: string;
+  isOverextended: boolean; // Added
+  isOvernight: boolean;    // Added
 }
 
 // --- Animation Variants ---
@@ -172,7 +176,6 @@ const Dashboard = () => {
                   </div>
                 </div>
 
-                {/* --- FIX 1: Set back to overflow-y-auto but add invisible-scroll class --- */}
                 <div className="flex-1 overflow-y-auto invisible-scroll p-6">
                   <AnimatePresence mode='popLayout'>
                     {parkedVehicles.length === 0 ? (
@@ -188,14 +191,42 @@ const Dashboard = () => {
                             variants={itemVariants} 
                             layout
                             onClick={() => handleCheckoutRedirect(vehicle.plateNumber)}
-                            className="group flex items-center justify-between p-5 bg-white border border-gray-100 rounded-2xl hover:border-blue-400 hover:shadow-lg transition-all cursor-pointer active:scale-[0.98]"
+                            className={`group flex items-center justify-between p-5 border rounded-2xl transition-all cursor-pointer active:scale-[0.98] hover:shadow-lg ${
+                              vehicle.isOvernight 
+                                ? 'bg-red-50/40 border-red-200 hover:border-red-400' 
+                                : vehicle.isOverextended 
+                                  ? 'bg-yellow-50/40 border-yellow-200 hover:border-yellow-400' 
+                                  : 'bg-white border-gray-100 hover:border-blue-400'
+                            }`}
                           >
                             <div className="flex items-center gap-5">
-                              <div className="p-3.5 bg-gray-900 text-white rounded-xl group-hover:bg-blue-600 transition-colors shadow-sm">
+                              {/* Dynamic Icon Background */}
+                              <div className={`p-3.5 rounded-xl transition-colors shadow-sm ${
+                                vehicle.isOvernight 
+                                  ? 'bg-red-600 text-white' 
+                                  : vehicle.isOverextended 
+                                    ? 'bg-yellow-500 text-white' 
+                                    : 'bg-gray-900 text-white group-hover:bg-blue-600'
+                              }`}>
                                 {getVehicleIcon(vehicle.vehicleType)}
                               </div>
+
                               <div>
-                                <p className="font-bold text-gray-900 text-xl tracking-tight leading-none uppercase">{vehicle.plateNumber}</p>
+                                <div className="flex items-center gap-3">
+                                  <p className="font-bold text-gray-900 text-xl tracking-tight leading-none uppercase">{vehicle.plateNumber}</p>
+                                  
+                                  {/* Status Badges */}
+                                  {vehicle.isOvernight && (
+                                    <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-red-100 text-red-600 uppercase tracking-tighter border border-red-200">
+                                      <AlertTriangle size={10} /> Overnight
+                                    </span>
+                                  )}
+                                  {vehicle.isOverextended && !vehicle.isOvernight && (
+                                    <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-yellow-100 text-yellow-700 uppercase tracking-tighter border border-yellow-200">
+                                      <Clock size={10} /> Overstay
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-xs text-gray-500 font-semibold mt-2 uppercase tracking-wide">
                                   {vehicle.brand} {vehicle.model} <span className="mx-2 text-gray-300">|</span> {vehicle.vehicleType}
                                 </p>
@@ -245,10 +276,8 @@ const Dashboard = () => {
                 <LayoutGrid size={16} className="text-gray-400" /> Zone Utilization
               </h2>
               
-              {/* --- FIX: We use flex-col here to manage the inner layout --- */}
               <div className="flex flex-col flex-1 overflow-hidden">
                 
-                {/* This is the SCROLLABLE area just for the cards */}
                 <div className="overflow-y-auto invisible-scroll space-y-4 pb-4">
                   {lotOccupancy.map((lot, index) => {
                     const occupancyVal = Number(lot.occupancy_percentage) || 0;
@@ -287,8 +316,6 @@ const Dashboard = () => {
                   })}
                 </div>
 
-                {/* --- FIX: The Quick Tip is OUTSIDE the scroll area, but INSIDE the flex column --- */}
-                {/* No mt-auto here. It will naturally sit under the scrollable div. */}
                 <div className="bg-gray-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group shrink-0">
                   <div className="relative z-10">
                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Quick Tip</p>
@@ -304,16 +331,13 @@ const Dashboard = () => {
         </PageWrapper>
       </div>
 
-      {/* --- FIX 4: The magic CSS to hide the scrollbar everywhere --- */}
       <style>{`
-        /* Hide scrollbar for Chrome, Safari and Opera */
         .invisible-scroll::-webkit-scrollbar {
           display: none;
         }
-        /* Hide scrollbar for IE, Edge and Firefox */
         .invisible-scroll {
-          -ms-overflow-style: none;  /* IE and Edge */
-          scrollbar-width: none;  /* Firefox */
+          -ms-overflow-style: none;
+          scrollbar-width: none;
         }
       `}</style>
 

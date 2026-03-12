@@ -1,8 +1,8 @@
-import { DollarSign, Car, Truck, Clock, Bike, Check } from 'lucide-react';
+import { DollarSign, Car, Truck, Clock, Bike, Check, Info, Edit2, X, Sparkles } from 'lucide-react';
 import Layout from '../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
 import { useState, useEffect, useRef } from 'react';
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
 import axios from "axios";
 import Modal from "@/components/Modal";
 import {
@@ -12,23 +12,31 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
+} from "@/components/ui/breadcrumb";
 
 const iconMap: any = {
   Motorcycle: Bike,
   Car: Car,
-  Van: Car,
+  Van: Truck,
   Truck: Truck
 };
 
 const colorMap: any = {
+  Motorcycle: "from-blue-500 to-blue-600",
+  Car: "from-emerald-500 to-emerald-600",
+  Van: "from-purple-500 to-purple-600",
+  Truck: "from-rose-500 to-rose-600"
+};
+
+const borderColorMap: any = {
   Motorcycle: "border-blue-500",
-  Car: "border-green-500",
+  Car: "border-emerald-500",
   Van: "border-purple-500",
-  Truck: "border-red-500"
+  Truck: "border-rose-500"
 };
 
 const Rates = () => {
+  const [currentTime, setCurrentTime] = useState(new Date());
   const [rates, setRates] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -47,6 +55,12 @@ const Rates = () => {
       console.error("Failed to load rates", err);
     }
   };
+
+  // 🔹 Current time for header
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // 🔹 Update form values
   const handleChange = (index: number, field: string, value: any) => {
@@ -92,149 +106,244 @@ const Rates = () => {
 
   return (
     <Layout>
-        <Breadcrumb className="mb-4">
-          <BreadcrumbList className="text-sm">
-            <BreadcrumbItem>
-              <BreadcrumbLink 
-                href="/dashboard"
-                className="text-blue-500/80 hover:text-blue-600 transition-colors"
-              >
-                Dashboard
-              </BreadcrumbLink>
-            </BreadcrumbItem>
+      <Breadcrumb className="mb-4">
+        <BreadcrumbList className="text-sm">
+          <BreadcrumbItem>
+            <BreadcrumbLink 
+              href="/dashboard"
+              className="text-blue-500/80 hover:text-blue-600 transition-colors"
+            >
+              Dashboard
+            </BreadcrumbLink>
+          </BreadcrumbItem>
 
-            <BreadcrumbSeparator className="text-blue-600" />
+          <BreadcrumbSeparator className="text-blue-600" />
 
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium text-blue-600">
-                Parking Rates
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
+          <BreadcrumbItem>
+            <BreadcrumbPage className="font-medium text-blue-600">
+              Parking Rates
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+
       <PageWrapper>
-        <div className="w-full-6xl mx-auto">
+        <div className="w-full-7xl mx-auto">
 
         {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center">
-              <DollarSign className="text-white" size={28} />
-            </div>
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Parking Rates</h1>
-              <p className="text-gray-600 mt-1">
-                Effective March 2026 – Subject to change without prior notice
-              </p>
+              <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent mb-1">Parking Rates</h1>
+              <p className="text-gray-600">Subject to change without prior notice</p>
+            </div>
+            <div className="flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
+              <Clock className="text-blue-600" size={18} />
+              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{currentTime.toLocaleTimeString()}</span>
             </div>
           </div>
-        </div>
 
-        {/* Rates Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
-          {rates.map((rate, index) => {
-            const Icon = iconMap[rate.vehicle_type] || Car;
-            const borderColor = colorMap[rate.vehicle_type] || "border-gray-400";
+          {/* Rates Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+            {rates.map((rate, index) => {
+              const Icon = iconMap[rate.vehicle_type] || Car;
+              const gradientColor = colorMap[rate.vehicle_type] || "from-gray-400 to-gray-500";
+              const borderColor = borderColorMap[rate.vehicle_type] || "border-gray-400";
+              const isEditing = editingId === rate.rate_id;
 
-            return (
-              <div
-                key={rate.rate_id}
-                ref={(el) => {
-                  if (el) cardRefs.current.set(rate.rate_id, el);
-                  else cardRefs.current.delete(rate.rate_id);
-                }}
-                onClick={() => setEditingId(rate.rate_id)}
-                className={`bg-white p-6 rounded-xl shadow-sm border-l-4 ${borderColor} cursor-pointer hover:shadow-md transition`}
-              >
+              return (
+                <div
+                  key={rate.rate_id}
+                  ref={(el) => {
+                    if (el) cardRefs.current.set(rate.rate_id, el);
+                    else cardRefs.current.delete(rate.rate_id);
+                  }}
+                  className={`group relative bg-white rounded-3xl shadow-lg border-2 transition-all duration-300 overflow-hidden ${
+                    isEditing 
+                      ? `${borderColor} shadow-2xl scale-[1.02]` 
+                      : 'border-gray-100 hover:border-gray-200 hover:shadow-xl'
+                  }`}
+                >
+                  {/* Gradient Header Bar */}
+                  <div className={`absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${gradientColor}`}></div>
+                  
+                  {/* Decorative Corner */}
+                  <div className={`absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl ${gradientColor} opacity-5 rounded-bl-full`}></div>
 
-                <div className="flex items-center gap-3 mb-4">
-                  <Icon size={24} className="text-gray-700" />
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    {rate.vehicle_type}
-                  </h3>
+                  <div className="relative p-8">
+                    {/* Header Section */}
+                    <div className="flex items-center justify-between mb-6">
+                      <div className="flex items-center gap-4">
+                        <div className={`w-14 h-14 bg-gradient-to-br ${gradientColor} rounded-2xl flex items-center justify-center shadow-lg`}>
+                          <Icon size={28} className="text-white" strokeWidth={2} />
+                        </div>
+                        <div>
+                          <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                            {rate.vehicle_type}
+                          </h3>
+                          <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">
+                            Vehicle Type
+                          </p>
+                        </div>
+                      </div>
+
+                      {!isEditing && (
+                        <button
+                          onClick={() => setEditingId(rate.rate_id)}
+                          className="w-10 h-10 bg-gray-100 hover:bg-primary hover:text-white rounded-xl flex items-center justify-center transition-all duration-200 group-hover:scale-110"
+                        >
+                          <Edit2 size={18} />
+                        </button>
+                      )}
+
+                      {isEditing && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setEditingId(null); }}
+                          className="w-10 h-10 bg-gray-100 hover:bg-red-500 hover:text-white rounded-xl flex items-center justify-center transition-all duration-200"
+                        >
+                          <X size={18} />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Rate Details */}
+                    {isEditing ? (
+                      <div className="space-y-5">
+                        {["base_rate", "hourly_rate", "overnight_rate"].map((field, idx) => {
+                          const labelMap: any = {
+                            base_rate: "Base Hourly Rate (max. 4 hours)",
+                            hourly_rate: "Extended Hourly Rate",
+                            overnight_rate: "Overnight Rate"
+                          };
+                          return (
+                            <div key={idx}>
+                              <label className="block text-xs font-bold text-gray-500 mb-2 uppercase tracking-widest">
+                                {labelMap[field]}
+                              </label>
+                              <div className="relative">
+                                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-lg">₱</span>
+                                <input
+                                  type="number"
+                                  className="w-full pl-10 pr-4 py-4 text-lg font-bold border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                                  value={rate[field] || ""}
+                                  onChange={(e) => handleChange(index, field, e.target.value)}
+                                  onClick={(e) => e.stopPropagation()}
+                                  placeholder={field === "overnight_rate" ? "N/A" : ""}
+                                />
+                              </div>
+                            </div>
+                          )
+                        })}
+
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleSave(rate); }}
+                          className="w-full px-6 py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl hover:from-emerald-700 hover:to-emerald-800 font-bold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2"
+                        >
+                          <Check size={20} />
+                          Save Changes
+                        </button>
+                      </div>
+                    ) : (
+                      <div onClick={() => setEditingId(rate.rate_id)} className="space-y-5 cursor-pointer">
+                        <div className="bg-gradient-to-br from-gray-50 to-white rounded-2xl p-5 border-2 border-gray-100">
+                          <div className="flex items-baseline justify-between mb-2">
+                            <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Base Rate</span>
+                            <span className="text-xs font-medium text-gray-400">max. 4 hours</span>
+                          </div>
+                          <p className="text-4xl font-black text-gray-900">₱{rate.base_rate}</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="bg-gradient-to-br from-blue-50 to-white rounded-xl p-4 border border-blue-100">
+                            <span className="text-xs font-bold text-blue-600 uppercase tracking-wider block mb-2">Extended</span>
+                            <p className="text-xl font-black text-gray-900">₱{rate.hourly_rate}</p>
+                            <p className="text-xs text-gray-500 mt-1">per hour</p>
+                          </div>
+
+                          <div className="bg-gradient-to-br from-purple-50 to-white rounded-xl p-4 border border-purple-100">
+                            <span className="text-xs font-bold text-purple-600 uppercase tracking-wider block mb-2">Overnight</span>
+                            <p className="text-xl font-black text-gray-900">{rate.overnight_rate ? `₱${rate.overnight_rate}` : "N/A"}</p>
+                            <p className="text-xs text-gray-500 mt-1">flat rate</p>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-gray-100">
+                          <p className="text-xs text-gray-400 text-center font-medium flex items-center justify-center gap-2">
+                            <Edit2 size={14} />
+                            Click card to edit rates
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
+              );
+            })}
+          </div>
 
-                {editingId === rate.rate_id ? (
-                  <div className="space-y-3">
-                    <span className="font-medium">Base Hourly Rate (max. 4 hours):</span>
-                    <input
-                      className="w-full border p-2 rounded"
-                      value={rate.base_rate}
-                      onChange={(e) => handleChange(index, "base_rate", e.target.value)}
-                    />
-                    <span className="font-medium">Extended Hourly Rate:</span>
-                    <input
-                      className="w-full border p-2 rounded"
-                      value={rate.hourly_rate}
-                      onChange={(e) => handleChange(index, "hourly_rate", e.target.value)}
-                    />
-                    <span className="font-medium">Overnight Rate:</span>
-                    <input
-                      className="w-full border p-2 rounded"
-                      value={rate.overnight_rate || ""}
-                      onChange={(e) => handleChange(index, "overnight_rate", e.target.value)}
-                    />
-                    <Button
-                      type="button"
-                      variant="modalButton"
-                      size="xl"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSave(rate);
-                      }}
-                    >
-                      Save
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-3 text-gray-700">
-                    <div>
-                      <span className="font-medium">Base Hourly Rate (max. 4 hours):</span>
-                      <p className="text-xl font-bold">₱{rate.base_rate}</p>
-                    </div>
-                    <div>
-                      <span className="font-medium">Extended Hourly Rate:</span>
-                      <p>₱{rate.hourly_rate} / hr</p>
-                    </div>
-                    <div>
-                      <span className="font-medium">Overnight Rate:</span>
-                      <p>{rate.overnight_rate ? `₱${rate.overnight_rate}` : "N/A"}</p>
-                    </div>
-                  </div>
-                )}
+          {/* Important Information */}
+          <div className="bg-white rounded-3xl shadow-xl border-2 border-gray-100 p-8 mb-8 relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-bl from-primary/5 to-transparent rounded-bl-full"></div>
+            
+            <div className="relative">
+              <div className="flex items-center gap-4 mb-6">
+                <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl flex items-center justify-center shadow-lg">
+                  <Info size={28} className="text-white" strokeWidth={2} />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-gray-900 tracking-tight">Important Information</h2>
+                  <p className="text-sm text-gray-500">Please read carefully before parking</p>
+                </div>
               </div>
-            )
-          })}
-        </div>
 
-        {/* Notes */}
-        <div className="mt-10 bg-white p-6 rounded-xl shadow-sm border">
-          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-            <Clock size={20} className="text-gray-600" />
-            Important Information
-          </h2>
-          <ul className="space-y-2 text-gray-700">
-            <li>• 15-minute grace period for quick drop-off/pick-up</li>
-            <li>• Lost ticket fee: ₱1,000 or maximum daily rate</li>
-            <li>• Overnight parking encouraged in designated areas only</li>
-            <li>• Trucks / commercial vehicles require admin approval</li>
-            <li>• Rates may vary during special events</li>
-          </ul>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  { icon: Clock, text: "15-minute grace period for quick drop-off/pick-up", color: "from-blue-500 to-blue-600" },
+                  { icon: DollarSign, text: "Lost ticket fee: ₱1,000 or maximum daily rate", color: "from-rose-500 to-rose-600" },
+                  { icon: Sparkles, text: "Overnight parking encouraged in designated areas only", color: "from-purple-500 to-purple-600" },
+                  { icon: Truck, text: "Trucks / commercial vehicles require admin approval", color: "from-emerald-500 to-emerald-600" },
+                  { icon: Info, text: "Rates may vary during special events", color: "from-amber-500 to-amber-600" },
+                ].map((item, idx) => {
+                  const IconComponent = item.icon;
+                  return (
+                    <div key={idx} className="flex items-start gap-4 bg-gradient-to-br from-gray-50 to-white p-5 rounded-2xl border border-gray-100">
+                      <div className={`w-10 h-10 bg-gradient-to-br ${item.color} rounded-xl flex items-center justify-center flex-shrink-0 shadow-md`}>
+                        <IconComponent size={20} className="text-white" strokeWidth={2} />
+                      </div>
+                      <p className="text-sm font-medium text-gray-700 leading-relaxed pt-1.5">
+                        {item.text}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
         </div>
 
         {/* Success Modal */}
         <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)}>
-          <div className="text-center space-y-2">
-            <div className="flex items-center justify-center w-16 h-16 mx-auto bg-green-100 rounded-full">
-              <Check size={32} className="text-green-600" />
+          <div className="text-center space-y-4 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-500 to-emerald-600"></div>
+            <div className="flex items-center justify-center w-24 h-24 mx-auto mb-4 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full shadow-2xl shadow-emerald-200">
+              <Check size={48} className="text-white" strokeWidth={3} />
             </div>
-            <h2 className="text-lg font-bold text-green-600">RATES UPDATED</h2>
-            <p className="text-gray-600">Parking rates have been successfully updated.</p>
-            <Button variant="modalButton" size="xl" onClick={() => setShowSuccessModal(false)}>OK</Button>
+            <h2 className="text-3xl font-black text-gray-900 mb-2 tracking-tight">Rates Updated!</h2>
+            <p className="text-gray-600 text-lg">
+              Parking rates have been successfully updated in the system.
+            </p>
+            <Button
+              variant="modalButton"
+              size="xl"
+              className="w-full px-8 py-4 bg-gradient-to-r from-primary to-primary/90 text-white rounded-xl hover:from-primary/90 hover:to-primary font-bold shadow-lg hover:shadow-xl transition-all duration-200"
+              onClick={() => setShowSuccessModal(false)}
+            >
+              Continue
+            </Button>
           </div>
         </Modal>
 
-        </div>
       </PageWrapper>
     </Layout>
   );
