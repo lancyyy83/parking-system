@@ -99,9 +99,9 @@ const Dashboard = () => {
   const fetchData = async () => {
     try {
       const [statsRes, vehiclesRes, occupancyRes] = await Promise.all([
-        fetch('http://localhost:5000/api/dashboard/stats'),
-        fetch('http://localhost:5000/api/checkout/parked-vehicles'),
-        fetch('http://localhost:5000/api/dashboard/occupancy')
+        fetch('/api/dashboard/stats'),
+        fetch('/api/checkout/parked-vehicles'),
+        fetch('/api/dashboard/occupancy')
       ]);
       
       setDbStats(await statsRes.json());

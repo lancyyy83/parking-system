@@ -11,9 +11,12 @@ export default defineConfig({
     },
   },
   server: {
+    host: '0.0.0.0', // <--- This lets you see the site from your laptop browser
+    port: 5173,      // Make sure this port is open in your VM/Cloud firewall
     proxy: {
       "/api": {
-        target: "http://localhost:5000",
+        // Change 'localhost' to '127.0.0.1' or the VM's internal IP
+        target: "http://127.0.0.1:5000", 
         changeOrigin: true,
       },
     },
