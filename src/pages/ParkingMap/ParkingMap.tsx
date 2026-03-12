@@ -170,7 +170,8 @@ const ParkingMap = () => {
 
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`/reservations/${selectedReservation.id}/cancel`, {
+      // ADD "/api" TO THE BEGINNING OF THE URL BELOW
+      const res = await fetch(`/api/reservations/${selectedReservation.id}/cancel`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -178,7 +179,8 @@ const ParkingMap = () => {
       });
 
       if (!res.ok) {
-        const err = await res.json();
+        // It's safer to check if the response is actually JSON before parsing
+        const err = await res.json().catch(() => ({ error: 'Server error' }));
         displayError(`Failed to cancel: ${err.error}`);
         setShowCancelConfirmModal(false);
         return;
