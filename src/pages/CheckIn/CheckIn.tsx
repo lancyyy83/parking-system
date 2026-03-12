@@ -57,18 +57,20 @@ const CheckIn = () => {
   const [plateError, setPlateError] = useState('');
   const isPlateValid = vehicleInfo.plateNumber.trim().length > 0 && !plateError;
   const isDetailsFilled = vehicleInfo.brand.trim().length > 0 && vehicleInfo.model.trim().length > 0 && vehicleInfo.color.trim().length > 0;
+  
+  // Reservation specific states
   const [reservedReservationId, setReservedReservationId] = useState<number | null>(null);
   const [reservedSpaceId, setReservedSpaceId] = useState<number | null>(null);
+  
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
   
-    //real-time clock update for header
-    useEffect(() => {
-      const interval = setInterval(() => setCurrentTime(new Date()), 1000);
-      return () => clearInterval(interval);
-    }, []);
+  //real-time clock update for header
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
-  // Port changed from 3000 to 5000 to match backend
   const API_BASE = "http://localhost:5000/api";
 
   const vehicleTypes: { type: VehicleType; icon: typeof Car; label: string }[] = [
@@ -118,18 +120,20 @@ const CheckIn = () => {
     }
   };
 
- // 1. Add these state variables
   const [printStatus, setPrintStatus] = useState<'printing' | 'success'>('printing');
 
-  // 2. Update handlePrintReceipt
   const handlePrintReceipt = () => {
     setShowPrintModal(true);
   };
+
   // 1. Fetch parking lots (with nested spaces)
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch(`${API_BASE}/parkinglots`);
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${API_BASE}/parkinglots`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
         const data = await res.json();
         setParkingLots(data || []);
         setSpaces([]);
@@ -257,7 +261,7 @@ const CheckIn = () => {
 
   const confirmCheckIn = async () => {
     try {
-      const token = localStorage.getItem('token'); // ✅ get token from localStorage
+      const token = localStorage.getItem('token'); 
 
       const payload = {
         vehicle: {
@@ -278,7 +282,7 @@ const CheckIn = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': token ? `Bearer ${token}` : '', // ✅ send token
+          'Authorization': token ? `Bearer ${token}` : '', 
         },
         body: JSON.stringify(payload),
       });
@@ -436,19 +440,22 @@ const CheckIn = () => {
                     const raw = e.target.value.toUpperCase();
                     const sanitized = raw.replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
                     setVehicleInfo({ ...vehicleInfo, plateNumber: sanitized });
-                    // clear reservation lookup if user edits plate
+                    
+                    // clear reservation/vehicle data if user edits plate
                     if (reservedReservationId != null) {
                       setReservedReservationId(null);
                       setReservedSpaceId(null);
                       setSelectedSlot('');
                       setSelectedSlotCode('');
-                      setVehicleInfo((prev) => ({
-                        ...prev,
-                        brand: '',
-                        model: '',
-                        color: '',
-                      }));
                     }
+                    // Reset vehicle details while typing so it can re-fetch correctly
+                    setVehicleInfo((prev) => ({
+                      ...prev,
+                      brand: '',
+                      model: '',
+                      color: '',
+                    }));
+
                     if (!sanitized) setPlateError('');
                     else if (!/\d/.test(sanitized)) setPlateError('Plate number must include at least one digit');
                     else setPlateError('');
@@ -457,26 +464,51 @@ const CheckIn = () => {
                     const plate = vehicleInfo.plateNumber.trim();
                     if (!plate) return;
                     try {
-                      const resp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`);
-                      if (!resp.ok) return;
-                      const body = await resp.json();
-                      const r = body?.reservation;
-                      if (r) {
-                        setVehicleInfo((prev) => ({
-                          ...prev,
-                          vehicleType: (r.vehicle_type as VehicleType) || prev.vehicleType,
-                          brand: r.brand || prev.brand,
-                          model: r.model || prev.model,
-                          color: r.color || prev.color,
-                        }));
-                            setReservedReservationId(r.reservation_id);
-                        setReservedSpaceId(r.space_id);
-                        setSelectedSpaceId(r.space_id);
-                        setSelectedSlotCode(r.space_code || '');
-                        setSelectedSlot(r.space_code || '');
+                      const token = localStorage.getItem('token');
+                      const headers = { 'Authorization': `Bearer ${token}` };
+
+                      // 1. FIRST: Check for an active reservation
+                      const resResp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
+                      if (resResp.ok) {
+                        const body = await resResp.json();
+                        const r = body?.reservation;
+                        if (r) {
+                          // Reservation found! Auto-fill everything including the slot.
+                          setVehicleInfo((prev) => ({
+                            ...prev,
+                            vehicleType: (r.vehicle_type as VehicleType) || prev.vehicleType,
+                            brand: r.brand || prev.brand,
+                            model: r.model || prev.model,
+                            color: r.color || prev.color,
+                          }));
+                          setReservedReservationId(r.reservation_id);
+                          setReservedSpaceId(r.space_id);
+                          setSelectedSpaceId(r.space_id);
+                          setSelectedSlotCode(r.space_code || '');
+                          setSelectedSlot(r.space_code || '');
+                          return; // Stop here, we don't need to do the vehicle lookup
+                        }
                       }
+
+                      // 2. SECOND: If no reservation, check if vehicle just exists in DB (Returning Walk-in)
+                      const vehResp = await fetch(`${API_BASE}/checkin/vehicles?plate=${encodeURIComponent(plate)}`, { headers });
+                      if (vehResp.ok) {
+                        const vehData = await vehResp.json();
+                        if (vehData && vehData.length > 0) {
+                          const v = vehData[0]; // Get the matching vehicle
+                          // Auto-fill just the vehicle details (leave slot empty for manual selection)
+                          setVehicleInfo((prev) => ({
+                            ...prev,
+                            vehicleType: (v.vehicle_type as VehicleType) || prev.vehicleType,
+                            brand: v.brand || prev.brand,
+                            model: v.model || prev.model,
+                            color: v.color || prev.color,
+                          }));
+                        }
+                      }
+                      
                     } catch (e) {
-                      console.error('reservation lookup failed', e);
+                      console.error('Lookup failed', e);
                     }
                   }}
                   placeholder="ABC 1234"
@@ -580,19 +612,10 @@ const CheckIn = () => {
                     maintenance: 'bg-gray-200 text-gray-700',
                   };
 
-                  const icons: Record<string, JSX.Element> = {
-                    Motorcycle: <Motorbike size={32} className="text-gray-700" />,
-                    Car: <Car size={32} className="text-gray-700" />,
-                    Van: <Truck size={32} className="text-gray-700" />,
-                    Reserved: <Van size={32} className="text-gray-700" />,
-                    EV: <Car size={32} className="text-gray-700" />,
-                    General: <Car size={32} className="text-gray-700" />,
-                  };
-
                   return (
                     <motion.div
                       key={slot.id}
-                      variants={slotVariants} // <--- add the animation here
+                      variants={slotVariants}
                       whileHover={{ scale: isAvailable ? 1.05 : 1, y: isAvailable ? -3 : 0 }}
                       whileTap={{ scale: isAvailable ? 0.95 : 1 }}
                       className={`relative flex flex-col items-center justify-center p-6 rounded-2xl shadow-lg cursor-pointer transition-all duration-200 bg-white ${
@@ -639,8 +662,6 @@ const CheckIn = () => {
             )}
           </div>
         )}
-
-          
 
           <div className="flex items-center justify-end gap-4 mt-8">
             {currentStep < 3 ? (

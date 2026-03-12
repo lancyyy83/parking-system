@@ -1,15 +1,12 @@
 import express from 'express';
 import pool from '../db.js';
 import { randomUUID } from 'crypto';
-
-// 1. 👇 IMPORT THE MIDDLEWARE
 import { authenticateToken } from "./authmiddleware.js"; 
 
 const router = express.Router();
 
 /**
  * 1. VEHICLES
- * Get all vehicles or filter by plate number
  */
 router.get('/vehicles', authenticateToken, async (req, res) => {
   const { plate } = req.query;
@@ -30,19 +27,16 @@ router.get('/vehicles', authenticateToken, async (req, res) => {
  * POST /entry
  * Lightweight endpoint to create an Entry event with a generated session_id.
  */
-// 2. 👇 ADD MIDDLEWARE HERE
 router.post('/entry', authenticateToken, async (req, res) => {
   const { vehicle_id, space_id } = req.body;
   if (!vehicle_id || !space_id) return res.status(400).json({ error: 'vehicle_id and space_id are required' });
 
-  // 👇 Grab the ID from the token
   const userId = req.user?.user_id || req.user?.id; 
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     
-    // 3. 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
     if (userId) {
         await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
     }
@@ -120,7 +114,6 @@ router.get('/parkingspaces', authenticateToken, async (req, res) => {
 /**
  * 4. UPDATE SPACE STATUS
  */
-// 4. 👇 ADD MIDDLEWARE HERE
 router.patch('/parkingspace/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
@@ -149,22 +142,19 @@ router.patch('/parkingspace/:id', authenticateToken, async (req, res) => {
 /**
  * 5. CHECK-IN EVENT (Transaction with Strict Validation)
  */
-// 5. 👇 ADD MIDDLEWARE HERE
 router.post('/checkinevent', authenticateToken, async (req, res) => {
   const { vehicle, space_id, event_type, reservation_id } = req.body; 
 
   if (!vehicle?.plate_number || !space_id) {
-    return res.status(400).json({ error: 'Missing required fields' });
+    return res.status(400).json({ error: 'Missing required fields: plate_number and space_id' });
   }
 
-  // 👇 Grab the ID from the token
   const userId = req.user?.user_id || req.user?.id;
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    // 6. 👇 WHISPER THE ID TO POSTGRESQL FOR THIS TRANSACTION
     if (userId) {
         await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
     }
@@ -185,19 +175,19 @@ router.post('/checkinevent', authenticateToken, async (req, res) => {
 
     const { status, allowed_type } = spaceCheck.rows[0];
 
-    if (status !== 'Available' && status !== 'Reserved') {
+    // Allow check-in if space is Available OR if it's Reserved specifically for this transaction
+    if (status !== 'Available' && !(status === 'Reserved' && reservation_id)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: `You cannot park here. Space is already ${status.toLowerCase()}.` });
     }
 
-    // 2. FIND TRUE VEHICLE TYPE FROM DB (The Security Fix)
+    // 2. FIND TRUE VEHICLE TYPE FROM DB OR CREATE NEW
     const vehicleRes = await client.query('SELECT vehicle_id, vehicle_type FROM public.vehicle WHERE plate_number = $1', [vehicle.plate_number]);
     
     let vehicle_id;
     let actualVehicleType;
 
     if (vehicleRes.rows.length > 0) {
-      // Vehicle exists: Ignore the frontend, use the DB's truth
       vehicle_id = vehicleRes.rows[0].vehicle_id;
       actualVehicleType = vehicleRes.rows[0].vehicle_type;
 
@@ -214,9 +204,14 @@ router.post('/checkinevent', authenticateToken, async (req, res) => {
         return res.status(400).json({ error: `Action Denied: Vehicle ${vehicle.plate_number} is already parked inside.` });
       }
 
+      // Optional: Update existing vehicle details if they changed
+      await client.query(
+          `UPDATE public.vehicle SET brand = COALESCE($1, brand), model = COALESCE($2, model), color = COALESCE($3, color) WHERE vehicle_id = $4`,
+          [vehicle.brand || null, vehicle.model || null, vehicle.color || null, vehicle_id]
+      );
+
     } else {
-      // New Vehicle: Use the frontend's provided type and insert it
-      actualVehicleType = vehicle.vehicle_type;
+      actualVehicleType = vehicle.vehicle_type || 'Car';
       
       const insertV = await client.query(
         'INSERT INTO public.vehicle (plate_number, brand, model, color, vehicle_type) VALUES ($1,$2,$3,$4,$5) RETURNING vehicle_id',
@@ -225,7 +220,7 @@ router.post('/checkinevent', authenticateToken, async (req, res) => {
       vehicle_id = insertV.rows[0].vehicle_id;
     }
 
-    // 3. STRICT TYPE VALIDATION (Using the actualVehicleType we verified above)
+    // 3. STRICT TYPE VALIDATION
     const normalizedAllowed = String(allowed_type).trim().toLowerCase();
     const normalizedInput = String(actualVehicleType).trim().toLowerCase();
 
@@ -244,16 +239,15 @@ router.post('/checkinevent', authenticateToken, async (req, res) => {
       [reservation_id ?? null, vehicle_id, space_id, sessionId]
     );
 
-    // If this check-in is tied to a reservation, mark it as checked in.
+    // 5. PROCESS RESERVATION
     if (reservation_id != null) {
       await client.query(
-        `UPDATE public.reservation
-         SET status = 'CheckedIn'
-         WHERE reservation_id = $1`,
+        `UPDATE public.reservation SET status = 'CheckedIn' WHERE reservation_id = $1`,
         [reservation_id]
-      )
+      );
     }
 
+    // 6. FINALIZE SLOT STATUS
     await client.query('UPDATE public.parkingspace SET status = $1 WHERE space_id = $2', ['Occupied', space_id]);
 
     await client.query('COMMIT');
@@ -262,7 +256,7 @@ router.post('/checkinevent', authenticateToken, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Check-in error:', err);
-    res.status(500).json({ error: 'Server error during check-in.' });
+    res.status(500).json({ error: err.message || 'Server error during check-in.' });
   } finally {
     client.release();
   }

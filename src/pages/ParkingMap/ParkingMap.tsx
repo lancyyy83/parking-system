@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
-import { Car, Motorbike, Truck, Van, Plus, Settings2, Map, Clock } from 'lucide-react';
+import { Car, Motorbike, Truck, Van, Plus, Settings2, Map, Clock, AlertCircle } from 'lucide-react';
 import { useParking, type VehicleType } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
 import Modal from '../../components/Modal';
+import { Button } from "@/components/ui/button";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -39,8 +40,8 @@ const ParkingMap = () => {
     brand: '',
     model: '',
     color: '',
-    schedule: '', // user notes
-    start: '',      // ISO-local string for datetime-local input
+    schedule: '', 
+    start: '',      
     end: '',
   };
 
@@ -51,30 +52,54 @@ const ParkingMap = () => {
   const [reserveForm, setReserveForm] = useState(defaultReserveForm);
   const [currentTime, setCurrentTime] = useState(new Date());
 
-  //real-time clock update for header
+  // Error Modal State
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  // Cancel Confirmation Modal State
+  const [showCancelConfirmModal, setShowCancelConfirmModal] = useState(false);
+
+  const displayError = (msg: string) => {
+    setErrorMessage(msg);
+    setShowErrorModal(true);
+  };
+
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
 
+  const {
+    slots,
+    zones,
+    parkedVehicles,
+    createZone,
+    updateZone,
+    updateSlotStatus,
+    reservations,
+    refreshParkingData
+  } = useParking();
+
   const handleReserve = async () => {
     if (!reserveSlot) return;
 
-    // Optimistic UI update; if backend fails we revert.
+    if (!reserveForm.plateNumber.trim()) {
+      displayError("Plate Number is required to make a reservation.");
+      return;
+    }
+
+    // Optimistic UI update
     updateSlotStatus(reserveSlot.id, 'reserved');
 
-    // Persist reservation to backend
     try {
-      // ensure start/end values exist and are valid
       const startValue = reserveForm.start ? new Date(reserveForm.start) : null;
       const endValue = reserveForm.end ? new Date(reserveForm.end) : null;
-      const now = new Date();
+      
       if (!startValue || !endValue || isNaN(startValue.getTime()) || isNaN(endValue.getTime())) {
-        alert('Please provide a valid start and end datetime.');
+        displayError('Please provide a valid start and end datetime.');
         updateSlotStatus(reserveSlot.id, 'available');
         return;
       }
-
 
       const payload: Record<string, unknown> = {
         space_code: reserveSlot.id,
@@ -82,8 +107,8 @@ const ParkingMap = () => {
         end_at: endValue.toISOString(),
         status: 'Active',
         name: reserveForm.name || null,
-        plate_number: reserveForm.plateNumber || null,
-        vehicle_type: reserveForm.vehicleType || null,
+        plate_number: reserveForm.plateNumber,
+        vehicle_type: reserveForm.vehicleType || 'Car',
         brand: reserveForm.brand || null,
         model: reserveForm.model || null,
         color: reserveForm.color || null,
@@ -105,61 +130,71 @@ const ParkingMap = () => {
       }
       if (userId != null && userId !== '') payload.user_id = Number(userId);
 
-      const res = await fetch('/api/reservations', {
+      const res = await fetch('http://localhost:5000/api/reservations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         console.error('Reservation save failed:', err);
-        updateSlotStatus(reserveSlot.id, 'available');
+        displayError(`Reservation failed: ${err.error || 'Unknown error'}`);
+        updateSlotStatus(reserveSlot.id, 'available'); // Revert optimism
         return;
       }
 
-      const data = await res.json().catch(() => null);
-      const r = data?.reservation;
+      refreshParkingData();
 
-      // Keep in-memory reservations in sync (modal uses this as a fallback)
-      // notes from the user or from backend
-      const notesText = r?.notes ?? reserveForm.schedule ?? '';
-
-      addReservation({
-        id: String(r?.reservation_id ?? Date.now()),
-        name: String(r?.name ?? reserveForm.name ?? ''),
-        plateNumber: String(r?.plate_number ?? reserveForm.plateNumber ?? ''),
-        vehicleType: (r?.vehicle_type ?? reserveForm.vehicleType ?? 'Car'),
-        brand: String(r?.brand ?? reserveForm.brand ?? ''),
-        model: String(r?.model ?? reserveForm.model ?? ''),
-        color: String(r?.color ?? reserveForm.color ?? ''),
-        schedule: notesText,
-        start: r?.start_at ?? reserveForm.start,
-        end: r?.end_at ?? reserveForm.end,
-        slotId: String(reserveSlot.id),
-      } as any);
     } catch (err) {
       console.error('Failed to save reservation to backend:', err);
+      displayError('Network error occurred while saving reservation.');
       updateSlotStatus(reserveSlot.id, 'available');
       return;
     }
 
     setShowReserveModal(false);
     setReserveSlot(null);
-    setReserveForm(defaultReserveForm); // Extra safety reset
+    setReserveForm(defaultReserveForm);
   };
 
-  const {
-    slots,
-    zones,
-    parkedVehicles,
-    createZone,
-    updateZone,
-    updateSlotStatus,
-    reservations,
-    addReservation
-  , refreshParkingData
-  } = useParking();
+  const handleCancelClick = () => {
+    setShowCancelConfirmModal(true);
+  };
+
+  const confirmCancelReservation = async () => {
+    if (!selectedReservation || !selectedReservation.id) return;
+
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`http://localhost:5000/api/reservations/${selectedReservation.id}/cancel`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        displayError(`Failed to cancel: ${err.error}`);
+        setShowCancelConfirmModal(false);
+        return;
+      }
+
+      setShowCancelConfirmModal(false);
+      setShowReservationModal(false);
+      setSelectedReservation(null);
+      refreshParkingData(); 
+      
+    } catch (err) {
+      console.error('Failed to cancel reservation', err);
+      displayError('A network error occurred while trying to cancel.');
+      setShowCancelConfirmModal(false);
+    }
+  };
 
   const [editingZone, setEditingZone] = useState<any | null>(null);
   const [filterVehicle, setFilterVehicle] = useState("All");
@@ -168,24 +203,20 @@ const ParkingMap = () => {
   const [selectedSlotInfo, setSelectedSlotInfo] = useState<any | null>(null);
   const [showSlotModal, setShowSlotModal] = useState(false);
 
-  // Poll backend for changes so the map auto-updates when slots change
   useEffect(() => {
-    // Initial refresh to ensure fresh state
     try { refreshParkingData(); } catch { /* ignore */ }
 
     const id = setInterval(() => {
       try {
         refreshParkingData();
       } catch (e) {
-        // swallow errors from refresh to avoid noisy logs
-        // errors are handled inside the context loader
+        // swallow errors
       }
     }, 5000);
 
     return () => clearInterval(id);
   }, [refreshParkingData]);
 
-  // ─── Create Zone Modal State ───
   const [showCreateZoneModal, setShowCreateZoneModal] = useState(false);
   const [newZone, setNewZone] = useState({
     name: '',
@@ -198,7 +229,6 @@ const ParkingMap = () => {
     return parkedVehicles.find((v) => v.slot === slotId);
   };
 
-  // keep the reserve form end-time at least one hour past the start
   useEffect(() => {
     if (reserveForm.start) {
       const startDt = new Date(reserveForm.start);
@@ -214,7 +244,6 @@ const ParkingMap = () => {
   }, [reserveForm.start]);
 
   const handleSlotClick = (slot: any) => {
-    // 🟥 Occupied → show vehicle modal (with fallback API fetch)
     if (slot.status === 'occupied') {
       const vehicle = getVehicleBySlot(slot.id);
 
@@ -231,8 +260,9 @@ const ParkingMap = () => {
         return;
       }
 
-      // No vehicle in memory context – fallback fetch from backend
-      fetch('/api/checkout/parked-vehicles')
+      fetch('http://localhost:5000/api/checkout/parked-vehicles', {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      })
         .then((r) => (r.ok ? r.json() : []))
         .then((list: any[]) => {
           const v = list.find((x: any) => x.slot === slot.id);
@@ -242,15 +272,15 @@ const ParkingMap = () => {
       return;
     }
 
-    // 🟠 Reserved → show reservation info
     if (slot.status === 'reserved') {
       const show = (r: any | null) => {
         setSelectedReservation(r || null);
         setShowReservationModal(true);
       };
 
-      // first try the "active" endpoint (current time within window)
-      fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`)
+      fetch(`http://localhost:5000/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, {
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+      })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           const rr = data?.reservation;
@@ -271,8 +301,9 @@ const ParkingMap = () => {
             });
           }
 
-          // no active reservation, attempt to retrieve any reservation for this slot
-          return fetch(`/api/reservations?space_code=${encodeURIComponent(slot.id)}`)
+          return fetch(`http://localhost:5000/api/reservations?space_code=${encodeURIComponent(slot.id)}`, {
+            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+          })
             .then((r2) => (r2.ok ? r2.json() : []))
             .then((list: any[]) => {
               const r2 = list && list.length ? list[0] : null;
@@ -308,14 +339,12 @@ const ParkingMap = () => {
       return;
     }
 
-    // 🟢 Available → open reserve modal
     if (slot.status === 'available') {
       setReserveSlot(slot);
-      // set default start/end times when modal opens
       const now = new Date();
-      const start = now.toISOString().slice(0,16); // datetime-local format
+      const start = now.toISOString().slice(0,16); 
       const end = new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0,16);
-      // Keep vehicle type fixed based on the zone/slot specification
+      
       setReserveForm({
         ...defaultReserveForm,
         vehicleType: slot.vehicleType || defaultReserveForm.vehicleType,
@@ -358,7 +387,6 @@ const ParkingMap = () => {
 
   const handleSaveZone = () => {
     if (editingZone) {
-      // Safely update existing zone
       updateZone(
         editingZone.id,
         newZone.vehicleType as VehicleType,
@@ -373,7 +401,6 @@ const ParkingMap = () => {
       return;
     }
 
-    // SAFE ID GENERATOR: Prevents duplicate zone IDs based on Vehicle Type
     const typeLetterMap: Record<VehicleType, string> = {
       Motorcycle: 'M',
       Car: 'C',
@@ -382,7 +409,6 @@ const ParkingMap = () => {
     };
     const typeLetter = typeLetterMap[newZone.vehicleType as VehicleType] || 'Z';
     
-    // Find the highest existing number for this vehicle letter
     const existingNums = zones
       .map((z) => String(z.id))
       .map((id) => id.match(new RegExp(`^${typeLetter}(\\d+)$`, 'i'))?.[1])
@@ -392,7 +418,6 @@ const ParkingMap = () => {
     const nextNum = (existingNums.length ? Math.max(...existingNums) : 0) + 1;
     const safeZoneId = `${typeLetter}${nextNum}`.toUpperCase();
 
-    // Create new zone using context
     createZone(
       safeZoneId,
       newZone.vehicleType as VehicleType,
@@ -401,7 +426,6 @@ const ParkingMap = () => {
       newZone.name.trim() || `Zone ${safeZoneId}`
     );
 
-    // Reset modal state
     setShowCreateZoneModal(false);
     setEditingZone(null);
     setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
@@ -545,7 +569,6 @@ const ParkingMap = () => {
               const occupied = zoneSlots.filter((s) => s.status === 'occupied').length;
               const total = zoneSlots.length;
 
-              // Hide zone if the filter excludes all of its slots
               if (zoneSlots.length === 0) return null;
               
               return (
@@ -669,13 +692,6 @@ const ParkingMap = () => {
                     </span>
                   </div>
                 )}
-
-                {selectedSlotInfo.vehicle?.additionalInfo && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Additional Info</span>
-                    <span className="font-medium">{selectedSlotInfo.vehicle.additionalInfo}</span>
-                  </div>
-                )}
               </div>
 
               <div className="mt-8">
@@ -732,9 +748,7 @@ const ParkingMap = () => {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Rows
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Rows</label>
                   <input
                     type="number"
                     min="1"
@@ -744,9 +758,7 @@ const ParkingMap = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Columns
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Columns</label>
                   <input
                     type="number"
                     min="1"
@@ -788,9 +800,7 @@ const ParkingMap = () => {
                 type="text"
                 placeholder="Driver Name"
                 value={reserveForm.name}
-                onChange={(e) =>
-                  setReserveForm({ ...reserveForm, name: e.target.value })
-                }
+                onChange={(e) => setReserveForm({ ...reserveForm, name: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
 
@@ -798,9 +808,7 @@ const ParkingMap = () => {
                 type="text"
                 placeholder="Plate Number"
                 value={reserveForm.plateNumber}
-                onChange={(e) =>
-                  setReserveForm({ ...reserveForm, plateNumber: e.target.value })
-                }
+                onChange={(e) => setReserveForm({ ...reserveForm, plateNumber: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
 
@@ -821,18 +829,14 @@ const ParkingMap = () => {
                   type="text"
                   placeholder="Brand"
                   value={reserveForm.brand}
-                  onChange={(e) =>
-                    setReserveForm({ ...reserveForm, brand: e.target.value })
-                  }
+                  onChange={(e) => setReserveForm({ ...reserveForm, brand: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
                 <input
                   type="text"
                   placeholder="Model"
                   value={reserveForm.model}
-                  onChange={(e) =>
-                    setReserveForm({ ...reserveForm, model: e.target.value })
-                  }
+                  onChange={(e) => setReserveForm({ ...reserveForm, model: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
@@ -841,44 +845,32 @@ const ParkingMap = () => {
                 type="text"
                 placeholder="Color"
                 value={reserveForm.color}
-                onChange={(e) =>
-                  setReserveForm({ ...reserveForm, color: e.target.value })
-                }
+                onChange={(e) => setReserveForm({ ...reserveForm, color: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Start
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Start</label>
                   <input
                     type="datetime-local"
                     value={reserveForm.start}
                     min={new Date().toISOString().slice(0,16)}
-                    onChange={(e) =>
-                      setReserveForm({ ...reserveForm, start: e.target.value })
-                    }
+                    onChange={(e) => setReserveForm({ ...reserveForm, start: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    End
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">End</label>
                   <input
                     type="datetime-local"
                     value={reserveForm.end}
                     min={
                       reserveForm.start
-                        ? new Date(new Date(reserveForm.start).getTime() + 60 * 60 * 1000)
-                            .toISOString()
-                            .slice(0,16)
+                        ? new Date(new Date(reserveForm.start).getTime() + 60 * 60 * 1000).toISOString().slice(0,16)
                         : new Date().toISOString().slice(0,16)
                     }
-                    onChange={(e) =>
-                      setReserveForm({ ...reserveForm, end: e.target.value })
-                    }
+                    onChange={(e) => setReserveForm({ ...reserveForm, end: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
@@ -888,9 +880,7 @@ const ParkingMap = () => {
                 type="text"
                 placeholder="Schedule / Notes (e.g. 2:00 PM - 4:00 PM)"
                 value={reserveForm.schedule}
-                onChange={(e) =>
-                  setReserveForm({ ...reserveForm, schedule: e.target.value })
-                }
+                onChange={(e) => setReserveForm({ ...reserveForm, schedule: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
@@ -914,10 +904,7 @@ const ParkingMap = () => {
         </Modal>
 
         {/* Reservation Info Modal */}
-        <Modal
-          isOpen={showReservationModal}
-          onClose={() => setShowReservationModal(false)}
-        >
+        <Modal isOpen={showReservationModal} onClose={() => setShowReservationModal(false)}>
           {selectedReservation ? (
             <div className="p-6">
               <h2 className="text-xl font-bold text-orange-600 mb-6 text-center">
@@ -929,22 +916,18 @@ const ParkingMap = () => {
                   <span className="text-gray-600 font-medium">Name</span>
                   <span className="font-bold text-gray-900">{selectedReservation.name}</span>
                 </div>
-
                 <div className="flex justify-between border-b border-orange-200 pb-2">
                   <span className="text-gray-600 font-medium">Plate Number</span>
                   <span className="font-bold text-gray-900 uppercase">{selectedReservation.plateNumber}</span>
                 </div>
-
                 <div className="flex justify-between border-b border-orange-200 pb-2">
                   <span className="text-gray-600 font-medium">Vehicle Type</span>
                   <span className="font-bold text-gray-900">{selectedReservation.vehicleType}</span>
                 </div>
-
                 <div className="flex justify-between border-b border-orange-200 pb-2">
                   <span className="text-gray-600 font-medium">Vehicle Specs</span>
                   <span className="font-bold text-gray-900">{selectedReservation.brand} {selectedReservation.model} ({selectedReservation.color})</span>
                 </div>
-
                 <div className="flex justify-between border-b border-orange-200 pb-2">
                   <span className="text-gray-600 font-medium">Start</span>
                   <span className="font-bold text-gray-900">
@@ -961,17 +944,22 @@ const ParkingMap = () => {
                   <span className="text-gray-600 font-medium">Notes</span>
                   <span className="font-bold text-gray-900">{selectedReservation.schedule}</span>
                 </div>
-
                 <div className="flex justify-between pt-1">
                   <span className="text-gray-600 font-medium">Assigned Slot</span>
                   <span className="font-black text-orange-600 text-base">{selectedReservation.slotId}</span>
                 </div>
               </div>
 
-              <div className="mt-8">
+              <div className="mt-8 flex gap-4">
+                <button
+                  onClick={handleCancelClick}
+                  className="flex-1 px-4 py-3 bg-red-50 text-red-600 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium shadow-sm"
+                >
+                  Cancel Reservation
+                </button>
                 <button
                   onClick={() => setShowReservationModal(false)}
-                  className="w-full px-4 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors font-medium shadow-sm"
+                  className="flex-1 px-4 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors font-medium shadow-sm"
                 >
                   Close Window
                 </button>
@@ -983,6 +971,46 @@ const ParkingMap = () => {
             </div>
           )}
         </Modal>
+
+        {/* Cancel Confirmation Modal */}
+        <Modal isOpen={showCancelConfirmModal} onClose={() => setShowCancelConfirmModal(false)}>
+          <div className="text-center p-4">
+            <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-orange-100 rounded-full">
+              <AlertCircle className="text-orange-600" size={32} />
+            </div>
+            <h2 className="text-xl font-bold mb-2 text-gray-900">Cancel Reservation?</h2>
+            <p className="text-gray-600 mb-6">Are you sure you want to cancel this reservation? The slot will become available immediately.</p>
+            <div className="flex gap-4">
+              <button
+                onClick={() => setShowCancelConfirmModal(false)}
+                className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+              >
+                Nevermind
+              </button>
+              <button
+                onClick={confirmCancelReservation}
+                className="flex-1 px-4 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium shadow-sm"
+              >
+                Yes, Cancel
+              </button>
+            </div>
+          </div>
+        </Modal>
+
+        {/* Global Error Modal */}
+        <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)}>
+          <div className="text-center p-4">
+            <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
+              <AlertCircle className="text-red-600" size={32} />
+            </div>
+            <h2 className="text-xl font-bold mb-2 text-gray-900">Error</h2>
+            <p className="text-gray-600 mb-6">{errorMessage}</p>
+            <Button onClick={() => setShowErrorModal(false)} variant="modalButton" size="xl">
+              Acknowledge
+            </Button>
+          </div>
+        </Modal>
+
       </PageWrapper>
     </Layout>
   );
