@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
-import { DollarSign, TrendingUp, Car, Clock } from 'lucide-react';
+import { DollarSign, TrendingUp, Car, Clock, ChartColumnStacked } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 
 // Chart.js + react-chartjs-2 imports
@@ -38,6 +38,7 @@ ChartJS.register(
 );
 
 const Reports = () => {
+  const [currentTime, setCurrentTime] = useState(new Date());
   const [activeTab, setActiveTab] = useState('Revenue');
   const [isLoaded, setIsLoaded] = useState(false);
   const [dailyRevenue, setDailyRevenue] = useState([]);
@@ -50,6 +51,11 @@ const Reports = () => {
 
   useEffect(() => {
     setTimeout(() => setIsLoaded(true), 100);
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(interval);
   }, []);
 
   const [reportData, setReportData] = useState<any[]>([]);
@@ -209,6 +215,7 @@ const Reports = () => {
       truck: Number(truck?.total_visits || 0),
     };
   }, [reportData]);
+  
 
   const pieData = {
     labels: ['Car', 'Motorcycle', 'Van', 'Truck'],
@@ -324,8 +331,28 @@ const Reports = () => {
             isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'
           }`}
         >
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Reports & Analytics</h1>
-          <p className="text-gray-600">Comprehensive parking operation insights</p>
+          <div className="flex items-center gap-4">
+
+            {/* Icon */}
+            <div className="p-3 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl shadow-md">
+              <ChartColumnStacked className="w-8 h-8 text-white" />
+            </div>
+
+            {/* Title */}
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-1">Reports & Analytics</h1>
+              <p className="text-gray-600">Comprehensive parking operation insights</p>
+            </div>
+
+            {/* Clock (right side) */}
+            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
+              <Clock className="text-blue-600" size={18} />
+              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
+                {currentTime.toLocaleTimeString()}
+              </span>
+            </div>
+
+          </div>
         </div>
 
         {/* KPI Cards */}

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
-import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight, LogIn, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
@@ -60,6 +60,13 @@ const CheckIn = () => {
   const [reservedReservationId, setReservedReservationId] = useState<number | null>(null);
   const [reservedSpaceId, setReservedSpaceId] = useState<number | null>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
+  
+    //real-time clock update for header
+    useEffect(() => {
+      const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+      return () => clearInterval(interval);
+    }, []);
 
   // Port changed from 3000 to 5000 to match backend
   const API_BASE = "http://localhost:5000/api";
@@ -233,6 +240,8 @@ const CheckIn = () => {
 
   const confirmCheckIn = async () => {
     try {
+      const token = localStorage.getItem('token'); // ✅ get token from localStorage
+
       const payload = {
         vehicle: {
           plate_number: vehicleInfo.plateNumber,
@@ -245,15 +254,18 @@ const CheckIn = () => {
         event_type: 'Entry',
         occurred_at: new Date().toISOString(),
         reservation_id: reservedReservationId,
+        remarks: remarks || null,
       };
 
       const res = await fetch(`${API_BASE}/checkinevent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': token ? `Bearer ${token}` : '', // ✅ send token
+        },
         body: JSON.stringify(payload),
       });
 
-      // Safely parse the response
       let data;
       try {
         data = await res.json();
@@ -262,8 +274,7 @@ const CheckIn = () => {
       }
 
       if (!res.ok) {
-        // Throw the exact error sent by Express (e.g., "Vehicle is already parked")
-        throw new Error(data.error || 'Failed to save checkin');
+        throw new Error(data.error || 'Failed to save check-in');
       }
 
       // --- SUCCESS LOGIC ---
@@ -274,7 +285,7 @@ const CheckIn = () => {
       setSelectedSlotCode('');
       setReservedReservationId(null);
       setReservedSpaceId(null);
-      
+
       setVehicleInfo({
         vehicleType: 'Car',
         plateNumber: '',
@@ -283,18 +294,16 @@ const CheckIn = () => {
         color: '',
       });
       setCurrentStep(1); 
-      
+
       setShowSuccessModal(true);
 
     } catch (err: any) {
       console.error(err);
-      
-      // Close summary, show the error
+
       setShowSummaryModal(false); 
       setErrorMessage(err.message || 'Failed to save check-in');
       setShowErrorModal(true);
-      
-      // Auto-reset to Step 1 and clear the slot so they can't force it through
+
       setSelectedSpaceId(null);
       setSelectedSlot('');
       setSelectedSlotCode('');
@@ -328,9 +337,28 @@ const CheckIn = () => {
       </Breadcrumb>
       <PageWrapper>
       <div className="w-full max-w-8xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Vehicle Check-In</h1>
-          <p className="text-gray-600">Register a new vehicle entry</p>
+        {/* Header */}
+        <div className="mb-8 flex items-center gap-4">
+
+          {/* Icon */}
+          <div className="p-3 bg-gradient-to-br from-emerald-500 to-green-600 rounded-xl shadow-md">
+            <LogIn className="w-8 h-8 text-white" />
+          </div>
+
+          {/* Title */}
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-1">Vehicle Check-In</h1>
+            <p className="text-gray-600">Register a new vehicle entry</p>
+          </div>
+
+          {/* Clock */}
+          <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
+            <Clock className="text-blue-600" size={18} />
+            <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
+              {currentTime.toLocaleTimeString()}
+            </span>
+          </div>
+
         </div>
 
         {/* Progress Steps */}
@@ -355,7 +383,6 @@ const CheckIn = () => {
         <div>
           {currentStep === 1 && (
             <div className="space-y-10">
-              {/* Header */}
               <div className="mb-6">
                 <h2 className="text-3xl font-extrabold text-gray-900">Check-In</h2>
                 <p className="text-gray-500 text-sm mt-1">Add your vehicle details to continue.</p>
@@ -535,7 +562,14 @@ const CheckIn = () => {
                       </div>
 
                       {/* Icon */}
-                      <div className="mb-2">{icons[slot.type] || <Car size={32} />}</div>
+                      <div className="mb-2">
+                        {{
+                          Motorcycle: <Motorbike size={32} className="text-gray-700" />,
+                          Car: <Car size={32} className="text-gray-700" />,
+                          Van: <Van size={32} className="text-gray-700" />,
+                          Truck: <Truck size={32} className="text-gray-700" />,
+                        }[vehicleInfo.vehicleType] || <Car size={32} />}
+                      </div>
 
                       {/* Slot Code */}
                       <span className="text-lg font-bold text-gray-800">{slot.code}</span>

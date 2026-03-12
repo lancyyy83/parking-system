@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
-import { Car, Motorbike, Truck, Van, Plus, Settings2 } from 'lucide-react';
+import { Car, Motorbike, Truck, Van, Plus, Settings2, Map, Clock } from 'lucide-react';
 import { useParking, type VehicleType } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
@@ -48,8 +48,14 @@ const ParkingMap = () => {
   const [selectedReservation, setSelectedReservation] = useState<any | null>(null);
   const [showReserveModal, setShowReserveModal] = useState(false);
   const [reserveSlot, setReserveSlot] = useState<any | null>(null);
-
   const [reserveForm, setReserveForm] = useState(defaultReserveForm);
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  //real-time clock update for header
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleReserve = async () => {
     if (!reserveSlot) return;
@@ -381,9 +387,27 @@ const ParkingMap = () => {
       <PageWrapper>
         <div className="w-full-7xl mx-auto">
           {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Parking Map</h1>
-            <p className="text-gray-600">Visual layout of all parking spaces</p>
+          <div className="mb-8 flex items-center gap-4">
+
+            {/* Icon */}
+            <div className="p-3 bg-gradient-to-br from-teal-500 to-cyan-600 rounded-xl shadow-md">
+              <Map className="w-8 h-8 text-white" />
+            </div>
+
+            {/* Title */}
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900 mb-1">Parking Map</h1>
+              <p className="text-gray-600">Visual layout of all parking spaces</p>
+            </div>
+
+            {/* Clock */}
+            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
+              <Clock className="text-blue-600" size={18} />
+              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
+                {currentTime.toLocaleTimeString()}
+              </span>
+            </div>
+
           </div>
 
           {/* Legend + Create Zone button */}

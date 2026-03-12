@@ -75,15 +75,47 @@ const Rates = () => {
   // 🔹 Save to database
   const handleSave = async (rate: any) => {
     try {
-      await axios.put(`/api/rates/${rate.rate_id}`, {
-        base_rate: rate.base_rate,
-        hourly_rate: rate.hourly_rate,
-        overnight_rate: rate.overnight_rate
+      const token = localStorage.getItem('token');
+
+      // 1️⃣ Update the rate in the DB
+      await fetch(`http://localhost:5000/api/rates/${rate.rate_id}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': token ? `Bearer ${token}` : '',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          base_rate: rate.base_rate,
+          hourly_rate: rate.hourly_rate,
+          overnight_rate: rate.overnight_rate
+        })
       });
 
+      // 2️⃣ Log to audit trail
+      await fetch('http://localhost:5000/api/audit-trail', {
+        method: 'POST',
+        headers: {
+          'Authorization': token ? `Bearer ${token}` : '',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          timestamp: new Date().toISOString(),
+          module: "Parking Rates",
+          action: "Update Rate",
+          changes: {
+            vehicle_type: rate.vehicle_type,
+            base_rate: rate.base_rate,
+            hourly_rate: rate.hourly_rate,
+            overnight_rate: rate.overnight_rate
+          }
+        })
+      });
+
+      // 3️⃣ Reset UI
       setEditingId(null);
       setShowSuccessModal(true);
       fetchRates();
+
     } catch (err) {
       console.error("Failed to update rate", err);
     }
@@ -131,16 +163,20 @@ const Rates = () => {
         <div className="w-full-7xl mx-auto">
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+        <div className="mb-8 flex items-center space-x-4">
+           <div className="p-3 bg-blue-500 rounded-xl">
+              <DollarSign className="w-8 h-8 text-white" />
+            </div>
             <div>
               <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent mb-1">Parking Rates</h1>
               <p className="text-gray-600">Subject to change without prior notice</p>
             </div>
-            <div className="flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
+            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
               <Clock className="text-blue-600" size={18} />
               <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{currentTime.toLocaleTimeString()}</span>
             </div>
           </div>
+          
 
           {/* Rates Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">

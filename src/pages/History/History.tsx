@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
-import { Search, Download, Car, Motorbike, AlertCircle, Loader2, Clock } from 'lucide-react';
+import { Search, Download, Car, Motorbike, AlertCircle, Loader2, Clock, ClipboardClock } from 'lucide-react';
 import PageWrapper from '../../components/PageWrapper';
 import {
   Breadcrumb,
@@ -378,12 +378,15 @@ const History = () => {
         
         <div className="w-full pb-10">
           {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+          <div className="mb-8 flex items-center space-x-4">
+            <div className="p-3 bg-gradient-to-br from-orange-500 to-yellow-600 rounded-xl shadow-md">
+              <ClipboardClock className="w-8 h-8 text-white" />
+            </div>
             <div>
               <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent mb-1">Parking History</h1>
-              <p className="text-gray-600">View all completed parking sessions</p>
+              <p className="text-gray-600">view all completed parking sessions.</p>
             </div>
-            <div className="flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
+            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
               <Clock className="text-blue-600" size={18} />
               <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{currentTime.toLocaleTimeString()}</span>
             </div>
