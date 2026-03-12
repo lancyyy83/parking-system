@@ -687,8 +687,8 @@ const UsersPage = () => {
   return (
   <Layout>
     {/* Breadcrumb - Aligned with Settings page */}
-      <Breadcrumb className="mb-4">
-        <BreadcrumbList className="text-sm">
+      <Breadcrumb className="mb-6">
+        <BreadcrumbList className="text-base">
           <BreadcrumbItem>
             <BreadcrumbLink 
               href="/dashboard"
