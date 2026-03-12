@@ -18,8 +18,8 @@ const Settings = () => {
 
   return (
     <Layout>
-        <Breadcrumb className="mb-4">
-          <BreadcrumbList className="text-sm">
+        <Breadcrumb className="mb-6">
+          <BreadcrumbList className="text-base">
             <BreadcrumbItem>
               <BreadcrumbLink 
                 href="/dashboard"
@@ -29,82 +29,90 @@ const Settings = () => {
               </BreadcrumbLink>
             </BreadcrumbItem>
 
-            <BreadcrumbSeparator className="text-blue-600" />
+            <BreadcrumbSeparator className="text-blue-600 text-lg" />
 
             <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium text-blue-600">
+              <BreadcrumbPage className="font-medium text-blue-600 text-base">
                 Settings
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
       <PageWrapper>
-      <div className="min-h-screen bg-gray-50">
-        {/* Settings Grid - Two Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          {/* Account Trails Card */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-blue-50 rounded-lg">
-                  <History className="w-5 h-5 text-blue-600" />
-                </div>
-                <h2 className="text-lg font-semibold text-gray-800">
-                  Audit Trails
-                </h2>
-              </div>
-              <SettingsIcon className="w-4 h-4 text-gray-400" />
+        <div className="min-h-screen bg-gray-50 p-6 md:p-8">
+          {/* Header */}
+          <div className="mb-8 flex items-center space-x-4">
+            <div className="p-3 bg-gray-100 rounded-xl">
+              <SettingsIcon className="w-8 h-8 text-gray-600" />
             </div>
-            
-            <p className="text-gray-600 text-sm mb-6">
-              Track all account activities, audit logs, and transaction histories.
-              Monitor system access and changes made to records.
-            </p>
-            
-            <Link 
-              to="/settings/audit-trails"
-              className="bg-black hover:bg-gray-800 text-white px-6 py-2.5 rounded-md text-sm font-medium transition-colors inline-flex items-center"
-            >
-              Configure Audit Trails
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Link>
+            <div>
+              <h1 className="text-3xl font-semibold text-gray-800">Settings</h1>
+              <p className="text-base text-gray-500">Manage system configuration and preferences</p>
+            </div>
           </div>
 
-          {/* Users Card */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-purple-50 rounded-lg">
-                  <Users className="w-5 h-5 text-purple-600" />
+          {/* Settings Grid - Two Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+            
+            {/* Audit Trails Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow">
+              <div className="flex items-start justify-between mb-6">
+                <div className="flex items-center space-x-4">
+                  <div className="p-3 bg-blue-50 rounded-xl">
+                    <History className="w-8 h-8 text-blue-600" />
+                  </div>
+                  <h2 className="text-2xl font-semibold text-gray-800">
+                    Audit Trails
+                  </h2>
                 </div>
-                <h2 className="text-lg font-semibold text-gray-800">
-                  Users
-                </h2>
+                <SettingsIcon className="w-5 h-5 text-gray-400" />
               </div>
-              <SettingsIcon className="w-4 h-4 text-gray-400" />
+              
+              <p className="text-gray-600 text-base mb-8 leading-relaxed">
+                Track all account activities, audit logs, and transaction histories.
+                Monitor system access and changes made to records.
+              </p>
+              
+              <Link 
+                to="/settings/audit-trails"
+                className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center"
+              >
+                Configure Audit Trails
+                <ArrowRight className="w-5 h-5 ml-3" />
+              </Link>
             </div>
-            
-            <p className="text-gray-600 text-sm mb-6">
-              Manage users, roles, and permissions within the system. 
-              Control access levels and user assignments.
-            </p>
-            
-            <Link 
-              to="/settings/users"
-              className="bg-black hover:bg-gray-800 text-white px-6 py-2.5 rounded-md text-sm font-medium transition-colors inline-flex items-center"
-            >
-              Manage Users
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Link>
-          </div>
 
+            {/* Users Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow">
+              <div className="flex items-start justify-between mb-6">
+                <div className="flex items-center space-x-4">
+                  <div className="p-3 bg-purple-50 rounded-xl">
+                    <Users className="w-8 h-8 text-purple-600" />
+                  </div>
+                  <h2 className="text-2xl font-semibold text-gray-800">
+                    Users
+                  </h2>
+                </div>
+                <SettingsIcon className="w-5 h-5 text-gray-400" />
+              </div>
+              
+              <p className="text-gray-600 text-base mb-8 leading-relaxed">
+                Manage users, roles, and permissions within the system. 
+                Control access levels and user assignments.
+              </p>
+              
+              <Link 
+                to="/settings/users"
+                className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center"
+              >
+                Manage Users
+                <ArrowRight className="w-5 h-5 ml-3" />
+              </Link>
+            </div>
+          </div>    
         </div>
-      </div>
       </PageWrapper>
     </Layout>
-    
   );
 };
-
 export default Settings;
