@@ -14,6 +14,7 @@ import Rates from './pages/Rates/Rates';
 import Settings from './pages/Settings/Settings';
 import AuditTrails from './pages/Settings/AuditTrail/AuditTrail';
 import Users from './pages/Settings/Users/Users';
+import RoleManagement from './pages/Settings/RoleManagement/RoleManagement';
 
 // ==========================================
 // GLOBAL AUTH INTERCEPTOR (8-Hour Kick-out)
@@ -67,6 +68,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/audit-trails" element={<AuditTrails />} />
             <Route path="/settings/users" element={<Users />} />
+            <Route path="/settings/role-management" element={<RoleManagement />} />
           </Route>
 
           {/* Catch-all */}
