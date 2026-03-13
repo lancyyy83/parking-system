@@ -474,7 +474,7 @@ const UsersPage = () => {
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       
       const response = await fetch('/api/user', {
         headers: {
@@ -521,7 +521,7 @@ const UsersPage = () => {
   const handleSaveUser = async (userData: UserFormData) => {
     try {
       setModalLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const url = selectedUser
         ? `/api/user/${selectedUser.user_id}`
         : '/api/user';
@@ -585,7 +585,7 @@ const UsersPage = () => {
 
     try {
       setActionLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       
       const response = await fetch(`/api/user/${confirmToggle.userId}/toggle-status`, {
         method: 'PATCH',

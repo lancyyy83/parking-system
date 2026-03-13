@@ -1,7 +1,7 @@
 import { User, Bell} from 'lucide-react';
 
 const Navbar = () => {
-  const user = JSON.parse(localStorage.getItem('user') || '{"name": "Admin User"}');
+  const user = JSON.parse(sessionStorage.getItem('user') || '{"name": "Admin User"}');
 
   return (
     <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 sticky top-0 z-30">

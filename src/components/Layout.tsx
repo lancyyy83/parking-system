@@ -8,16 +8,16 @@ interface LayoutProps { children: ReactNode }
 
 
 const Layout = ({ children }: LayoutProps) => {
-  // Load saved state from localStorage (fallback to expanded = false)
+  // Load saved state from sessionStorage (fallback to expanded = false)
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
-    const saved = localStorage.getItem('sidebarCollapsed');
+    const saved = sessionStorage.getItem('sidebarCollapsed');
     return saved !== null ? JSON.parse(saved) : false;
   });
 
 
   // Save every time it changes — this survives route changes + refresh
   useEffect(() => {
-    localStorage.setItem('sidebarCollapsed', JSON.stringify(isCollapsed));
+    sessionStorage.setItem('sidebarCollapsed', JSON.stringify(isCollapsed));
   }, [isCollapsed]);
 
 

@@ -10,8 +10,8 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   
-  // Get role from localStorage
-  const userRole = localStorage.getItem('userRole'); 
+  // Get role from sessionStorage
+  const userRole = sessionStorage.getItem('userRole'); 
 
   // Define Navigation based on Role
   const navItems = [
@@ -31,7 +31,7 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
   const isActive = (path: string) => location.pathname === path;
 
   const handleLogout = () => {
-    localStorage.clear();
+    sessionStorage.clear();
     navigate('/login');
   };
 

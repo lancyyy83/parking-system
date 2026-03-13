@@ -1,5 +1,4 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import axios from 'axios';
 import { ParkingProvider } from './context/ParkingContext'; 
 import ProtectedRoute from './components/Protectedroute'; 
 import LoginPage from './pages/Login/Login';      
@@ -19,20 +18,22 @@ import Users from './pages/Settings/Users/Users';
 // ==========================================
 // GLOBAL AUTH INTERCEPTOR (8-Hour Kick-out)
 // ==========================================
-axios.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    // If backend returns 401, the token is expired or invalid
-    if (error.response && error.response.status === 401) {
-      if (window.location.pathname !== '/login') {
-        alert("Your session has expired (8 hours). Please log in again.");
-        localStorage.clear(); 
-        window.location.href = '/login'; 
-      }
+const originalFetch = window.fetch;
+
+window.fetch = async (...args) => {
+  const response = await originalFetch(...args);
+
+  // If backend returns 401 (Unauthorized / Expired Token)
+  if (response.status === 401) {
+    if (window.location.pathname !== '/login') {
+      alert("Your session has expired (8 hours). Please log in again.");
+      sessionStorage.clear(); 
+      window.location.href = '/login'; 
     }
-    return Promise.reject(error);
   }
-);
+
+  return response;
+};
 
 function App() {
   return (
@@ -43,7 +44,7 @@ function App() {
 
           {/* Root Redirect */}
           <Route path="/" element={
-            localStorage.getItem('token') ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />
+            sessionStorage.getItem('token') ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />
           } />
 
           {/* ========================================== */}

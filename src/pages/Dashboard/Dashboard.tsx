@@ -96,14 +96,27 @@ const Dashboard = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
-  const fetchData = async () => {
+ const fetchData = async () => {
     try {
+      // 1. Grab the token from storage
+      const token = sessionStorage.getItem('token');
+      
+      // 2. Create the headers object
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      };
+
+      // 3. Attach the headers to EVERY fetch call
       const [statsRes, vehiclesRes, occupancyRes] = await Promise.all([
-        fetch('/api/dashboard/stats'),
-        fetch('/api/checkout/parked-vehicles'),
-        fetch('/api/dashboard/occupancy')
+        fetch('/api/dashboard/stats', { headers }),
+        fetch('/api/checkout/parked-vehicles', { headers }),
+        fetch('/api/dashboard/occupancy', { headers })
       ]);
       
+      // Prevent crashing if a 401 happens anyway
+      if (!statsRes.ok) throw new Error('Network response was not ok');
+
       setDbStats(await statsRes.json());
       setParkedVehicles(await vehiclesRes.json());
       setLotOccupancy(await occupancyRes.json());

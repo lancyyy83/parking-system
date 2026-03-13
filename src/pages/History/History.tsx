@@ -116,12 +116,12 @@ const History = () => {
     return 'Just now';
   };
   useEffect(() => {
-    if (monthFilter !== 'All Time') {
-      params.set('monthFilter', monthFilter); // send as "YYYY-MM"
-    }
     const fetchMonths = async () => {
       try {
-        const res = await fetch('/api/parking-history/months');
+        const token = sessionStorage.getItem('token');
+        const res = await fetch('/api/parking-history/months', {
+          headers: { 'Authorization': `Bearer ${token}` } // <-- ADD THIS
+        });
         const json = await res.json();
         if (json.success) {
           setAvailableMonths([{ label: 'All Time', value: 'All Time' }, ...json.months]);
@@ -153,8 +153,13 @@ const History = () => {
         }
 
         const url = `/api/parking-history?${params.toString()}`;
+        const token = sessionStorage.getItem('token');
+        
         const response = await fetch(url, {
-          headers: { 'Accept': 'application/json' },
+          headers: { 
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${token}` 
+          },
         });
 
         if (!response.ok) {

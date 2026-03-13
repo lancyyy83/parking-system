@@ -60,43 +60,43 @@ const Reports = () => {
 
   const [reportData, setReportData] = useState<any[]>([]);
   useEffect(() => {
+    // 1. Define the token and headers ONCE at the top
+    const token = sessionStorage.getItem('token');
+    const headers = { 'Authorization': `Bearer ${token}` };
+
     const fetchReports = async () => {
       try {
-        const res = await fetch("/api/reports");
+        // 2. Attach headers here
+        const res = await fetch("/api/reports", { headers }); 
         const data = await res.json();
         setReportData(data);
-      } catch (err) {
-        console.error("Failed to load reports", err);
-      }
+      } catch (err) { console.error(err); }
     };
     const fetchRevenue = async () => {
       try {
-        const res = await fetch("/api/reports/daily-revenue");
+        // 2. Attach headers here
+        const res = await fetch("/api/reports/daily-revenue", { headers });
         const data = await res.json();
         setDailyRevenue(data);
-      } catch (err) {
-        console.error("Failed to load daily revenue", err);
-      }
+      } catch (err) { console.error(err); }
     };
 
     const fetchPayments = async () => {
       try {
-        const res = await fetch("/api/reports/payment-methods");
+        // 2. Attach headers here
+        const res = await fetch("/api/reports/payment-methods", { headers });
         const data = await res.json();
         setPaymentMethods(data);
-      } catch (err) {
-        console.error("Failed to load payment methods", err);
-      }
+      } catch (err) { console.error(err); }
     };
 
     const fetchPeakHours = async () => {
       try {
-        const res = await fetch("/api/reports/peak-hours");
+        // 2. Attach headers here
+        const res = await fetch("/api/reports/peak-hours", { headers });
         const data = await res.json();
         setPeakHours(data);
-      } catch (err) {
-        console.error("Failed to load peak hours", err);
-      }
+      } catch (err) { console.error(err); }
     };
 
     fetchRevenue();
@@ -104,7 +104,6 @@ const Reports = () => {
     fetchPeakHours();
     fetchReports();
   }, []);
-
   // Update indicator position
   useEffect(() => {
     const tabIndex = ['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].indexOf(activeTab);

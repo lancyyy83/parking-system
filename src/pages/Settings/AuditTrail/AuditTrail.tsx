@@ -52,7 +52,7 @@ const AuditTrails = () => {
   const fetchAuditLogs = useCallback(async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch('/api/audit/logs', {
         headers: {
           'Authorization': token ? `Bearer ${token}` : '',

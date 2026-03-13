@@ -115,9 +115,9 @@ const ParkingMap = () => {
         notes: reserveForm.schedule || null,
       };
       
-      let userId = localStorage.getItem('userId');
+      let userId = sessionStorage.getItem('userId');
       if (!userId) {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         if (token) {
           try {
             const payload64 = token.split('.')[1];
@@ -134,7 +134,7 @@ const ParkingMap = () => {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${sessionStorage.getItem('token')}`
         },
         body: JSON.stringify(payload),
       });
@@ -169,7 +169,7 @@ const ParkingMap = () => {
     if (!selectedReservation || !selectedReservation.id) return;
 
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       // ADD "/api" TO THE BEGINNING OF THE URL BELOW
       const res = await fetch(`/api/reservations/${selectedReservation.id}/cancel`, {
         method: 'PATCH',
@@ -263,7 +263,7 @@ const ParkingMap = () => {
       }
 
       fetch('/api/checkout/parked-vehicles', {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` }
       })
         .then((r) => (r.ok ? r.json() : []))
         .then((list: any[]) => {
@@ -281,7 +281,7 @@ const ParkingMap = () => {
       };
 
       fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+        headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` }
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
@@ -304,7 +304,7 @@ const ParkingMap = () => {
           }
 
           return fetch(`/api/reservations?space_code=${encodeURIComponent(slot.id)}`, {
-            headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+            headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` }
           })
             .then((r2) => (r2.ok ? r2.json() : []))
             .then((list: any[]) => {

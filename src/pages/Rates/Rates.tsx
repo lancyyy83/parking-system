@@ -48,10 +48,18 @@ const Rates = () => {
     fetchRates();
   }, []);
 
-  const fetchRates = async () => {
+const fetchRates = async () => {
     try {
-      const res = await axios.get("/api/rates");
-      setRates(res.data);
+      const token = sessionStorage.getItem('token');
+      const res = await fetch("/api/rates", {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      if (!res.ok) throw new Error("Failed to fetch");
+      const data = await res.json();
+      setRates(data);
     } catch (err) {
       console.error("Failed to load rates", err);
     }
@@ -76,7 +84,7 @@ const Rates = () => {
   // 🔹 Save to database
   const handleSave = async (rate: any) => {
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
 
       // 1️⃣ Update the rate in the DB
       await fetch(`/api/rates/${rate.rate_id}`, {

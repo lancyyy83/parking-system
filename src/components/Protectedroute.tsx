@@ -5,8 +5,8 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
-  const token = localStorage.getItem('token');
-  const userRole = localStorage.getItem('userRole');
+  const token = sessionStorage.getItem('token');
+  const userRole = sessionStorage.getItem('userRole');
 
   // 1. If there's no token, redirect to the login page
   if (!token) {

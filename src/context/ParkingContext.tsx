@@ -3,8 +3,6 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 // --- Types ---
 export type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
 
-
-
 export interface Slot {
   id: string;
   zone: string;
@@ -123,6 +121,7 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Authorization': `Bearer ${sessionStorage.getItem('token')}` // <-- ADDED TOKEN
       },
       body: JSON.stringify({
         zone,
@@ -205,7 +204,10 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     if (effectiveLotId != null && effectiveLotId !== -1) {
       fetch(`/api/parking-spaces/zone/${effectiveLotId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${sessionStorage.getItem('token')}` // <-- ADDED TOKEN
+        },
         body: JSON.stringify({
           zone,
           zoneName: zoneName ?? `Zone ${zone}`,
@@ -249,9 +251,13 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const loadParkingData = () => {
+    // <-- ADDED TOKEN AND HEADERS HERE -->
+    const token = sessionStorage.getItem('token');
+    const headers = { 'Authorization': `Bearer ${token}` };
+
     Promise.all([
-      fetch('/api/parking-spaces/lots').then((r) => (r.ok ? r.json() : [])),
-      fetch('/api/parking-spaces').then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/parking-spaces/lots', { headers }).then((r) => (r.ok ? r.json() : [])), // <-- ATTACHED
+      fetch('/api/parking-spaces', { headers }).then((r) => (r.ok ? r.json() : [])),      // <-- ATTACHED
     ])
       .then(([lots, spaces]: [any[], any[]]) => {
         if (!Array.isArray(lots) || !Array.isArray(spaces)) return;

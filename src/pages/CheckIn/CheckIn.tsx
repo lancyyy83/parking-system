@@ -130,7 +130,7 @@ const CheckIn = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const token = localStorage.getItem('token');
+        const token = sessionStorage.getItem('token');
         const res = await fetch(`${API_BASE}/parkinglots`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -261,7 +261,7 @@ const CheckIn = () => {
 
   const confirmCheckIn = async () => {
     try {
-      const token = localStorage.getItem('token'); 
+      const token = sessionStorage.getItem('token'); 
 
       const payload = {
         vehicle: {
@@ -464,7 +464,7 @@ const CheckIn = () => {
                     const plate = vehicleInfo.plateNumber.trim();
                     if (!plate) return;
                     try {
-                      const token = localStorage.getItem('token');
+                      const token = sessionStorage.getItem('token');
                       const headers = { 'Authorization': `Bearer ${token}` };
 
                       // 1. FIRST: Check for an active reservation
