@@ -666,12 +666,30 @@ const CheckIn = () => {
           <div className="flex items-center justify-end gap-4 mt-8">
             {currentStep < 3 ? (
                 <button
-                onClick={handleNext}
-                disabled={(currentStep === 1 && (!isPlateValid)) || (currentStep === 2 && (!selectedSpaceId || availableSlots.length === 0))}
-                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 flex items-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                Next <ArrowRight size={18} />
-              </button>
+                  onClick={handleNext}
+                  disabled={(currentStep === 1 && (!isPlateValid)) || (currentStep === 2 && (!selectedSpaceId || availableSlots.length === 0))}
+                  className="group relative overflow-hidden px-7 py-3 rounded-xl font-semibold text-white flex items-center gap-2
+                  bg-gradient-to-r from-emerald-400 to-green-300
+                  hover:from-emerald-600 hover:to-green-700
+                  shadow-lg hover:shadow-xl
+                  transition-all duration-200
+                  
+                  disabled:bg-none
+                  disabled:bg-gray-300
+                  disabled:text-gray-500
+                  disabled:shadow-none
+                  disabled:hover:from-gray-300
+                  disabled:hover:to-gray-300
+                  disabled:cursor-not-allowed"
+                >
+                  <span className="relative z-10 flex items-center gap-2">
+                    Next
+                    <ArrowRight
+                      size={18}
+                      className="transition-transform duration-200 group-hover:translate-x-1 group-disabled:translate-x-0"
+                    />
+                  </span>
+                </button>
             ) : null}
           </div>
         </div>
@@ -793,7 +811,8 @@ const CheckIn = () => {
                 setCurrentStep(1);
               } else {
                 setSelectedSpaceId(null);
-                setCurrentStep(2);
+                setCurrentStep(1);
+                setVehicleInfo({...vehicleInfo, plateNumber: ''});
               }
             }}
             className="flex-1 px-5 py-3 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 text-sm font-medium"
@@ -828,8 +847,18 @@ const CheckIn = () => {
       {/* Back button below the panels */}
       {currentStep > 1 && (
         <div className="mt-4 flex justify-end">
-          <button onClick={handleBack} className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2">
-            <ArrowLeft size={18} /> Back
+          <button
+            onClick={handleBack}
+            className="group flex items-center gap-2 px-6 py-3 rounded-xl border border-gray-300 bg-white
+            hover:bg-gray-100 hover:border-gray-400
+            shadow-sm hover:shadow-md
+            transition-all duration-200 text-gray-700 font-medium"
+          >
+            <ArrowLeft
+              size={18}
+              className="transition-transform duration-200 group-hover:-translate-x-1"
+            />
+            Back
           </button>
         </div>
       )}
