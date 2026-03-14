@@ -1,8 +1,10 @@
+//Pages Import
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import pool, { auditContext } from "./db.js"; 
 import { authenticateToken } from "./Routes/authmiddleware.js"
+import PlatedetectionCamera from "./Routes/plateDetection.js";
 
 // Route Imports
 import dashboardRoutes from "./Routes/dashboard.js";

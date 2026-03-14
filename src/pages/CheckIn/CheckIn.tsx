@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
-import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight, LogIn, Clock } from 'lucide-react';
+import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight, LogIn, Clock, Camera } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useParking } from '../../context/ParkingContext';
 import Modal from '../../components/Modal';
@@ -17,6 +17,8 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
+import PlateDetectionCamera from '../../components/PlateDetectionCamera';
+
 // Defined locally to prevent Vite import errors
 type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
 type Step = 1 | 2 | 3;
@@ -30,7 +32,7 @@ interface VehicleInfo {
 }
 
 const CheckIn = () => {
-  
+  const [showCamera, setShowCamera] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [showPrintSuccess, setShowPrintSuccess] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
@@ -433,92 +435,106 @@ const CheckIn = () => {
               {/* Plate Number */}
               <div className="bg-white p-6 rounded-2xl shadow-lg border border-gray-200">
                 <label className="text-lg font-semibold text-gray-700 mb-2 block">Plate Number *</label>
-                <input
-                  type="text"
-                  value={vehicleInfo.plateNumber}
-                  onChange={(e) => {
-                    const raw = e.target.value.toUpperCase();
-                    const sanitized = raw.replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
-                    setVehicleInfo({ ...vehicleInfo, plateNumber: sanitized });
-                    
-                    // clear reservation/vehicle data if user edits plate
-                    if (reservedReservationId != null) {
-                      setReservedReservationId(null);
-                      setReservedSpaceId(null);
-                      setSelectedSlot('');
-                      setSelectedSlotCode('');
-                    }
-                    // Reset vehicle details while typing so it can re-fetch correctly
-                    setVehicleInfo((prev) => ({
-                      ...prev,
-                      brand: '',
-                      model: '',
-                      color: '',
-                    }));
-
-                    if (!sanitized) setPlateError('');
-                    else if (!/\d/.test(sanitized)) setPlateError('Plate number must include at least one digit');
-                    else setPlateError('');
-                  }}
-                  onBlur={async () => {
-                    const plate = vehicleInfo.plateNumber.trim();
-                    if (!plate) return;
-                    try {
-                      const token = sessionStorage.getItem('token');
-                      const headers = { 'Authorization': `Bearer ${token}` };
-
-                      // 1. FIRST: Check for an active reservation
-                      const resResp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
-                      if (resResp.ok) {
-                        const body = await resResp.json();
-                        const r = body?.reservation;
-                        if (r) {
-                          // Reservation found! Auto-fill everything including the slot.
-                          setVehicleInfo((prev) => ({
-                            ...prev,
-                            vehicleType: (r.vehicle_type as VehicleType) || prev.vehicleType,
-                            brand: r.brand || prev.brand,
-                            model: r.model || prev.model,
-                            color: r.color || prev.color,
-                          }));
-                          setReservedReservationId(r.reservation_id);
-                          setReservedSpaceId(r.space_id);
-                          setSelectedSpaceId(r.space_id);
-                          setSelectedSlotCode(r.space_code || '');
-                          setSelectedSlot(r.space_code || '');
-                          return; // Stop here, we don't need to do the vehicle lookup
-                        }
-                      }
-
-                      // 2. SECOND: If no reservation, check if vehicle just exists in DB (Returning Walk-in)
-                      const vehResp = await fetch(`${API_BASE}/checkin/vehicles?plate=${encodeURIComponent(plate)}`, { headers });
-                      if (vehResp.ok) {
-                        const vehData = await vehResp.json();
-                        if (vehData && vehData.length > 0) {
-                          const v = vehData[0]; // Get the matching vehicle
-                          // Auto-fill just the vehicle details (leave slot empty for manual selection)
-                          setVehicleInfo((prev) => ({
-                            ...prev,
-                            vehicleType: (v.vehicle_type as VehicleType) || prev.vehicleType,
-                            brand: v.brand || prev.brand,
-                            model: v.model || prev.model,
-                            color: v.color || prev.color,
-                          }));
-                        }
-                      }
+                <div className='relative'>
+                  <input
+                    type="text"
+                    value={vehicleInfo.plateNumber}
+                    onChange={(e) => {
+                      const raw = e.target.value.toUpperCase();
+                      const sanitized = raw.replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
+                      setVehicleInfo({ ...vehicleInfo, plateNumber: sanitized });
                       
-                    } catch (e) {
-                      console.error('Lookup failed', e);
-                    }
-                  }}
-                  placeholder="ABC 1234"
-                  className="w-full px-5 py-4 text-lg border border-gray-300 rounded-2xl shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 placeholder-gray-400 transition-all"
-                />
-                {plateError ? (
-                  <p className="text-sm text-red-600 mt-1">{plateError}</p>
-                ) : (
-                  <p className="text-sm text-gray-500 mt-1">Allowed: letters, numbers, spaces</p>
-                )}
+                      // clear reservation/vehicle data if user edits plate
+                      if (reservedReservationId != null) {
+                        setReservedReservationId(null);
+                        setReservedSpaceId(null);
+                        setSelectedSlot('');
+                        setSelectedSlotCode('');
+                      }
+                      // Reset vehicle details while typing so it can re-fetch correctly
+                      setVehicleInfo((prev) => ({
+                        ...prev,
+                        brand: '',
+                        model: '',
+                        color: '',
+                      }));
+
+                      if (!sanitized) setPlateError('');
+                      else if (!/\d/.test(sanitized)) setPlateError('Plate number must include at least one digit');
+                      else setPlateError('');
+                    }}
+                    onBlur={async () => {
+                      const plate = vehicleInfo.plateNumber.trim();
+                      if (!plate) return;
+                      try {
+                        const token = sessionStorage.getItem('token');
+                        const headers = { 'Authorization': `Bearer ${token}` };
+
+                        // 1. FIRST: Check for an active reservation
+                        const resResp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
+                        if (resResp.ok) {
+                          const body = await resResp.json();
+                          const r = body?.reservation;
+                          if (r) {
+                            // Reservation found! Auto-fill everything including the slot.
+                            setVehicleInfo((prev) => ({
+                              ...prev,
+                              vehicleType: (r.vehicle_type as VehicleType) || prev.vehicleType,
+                              brand: r.brand || prev.brand,
+                              model: r.model || prev.model,
+                              color: r.color || prev.color,
+                            }));
+                            setReservedReservationId(r.reservation_id);
+                            setReservedSpaceId(r.space_id);
+                            setSelectedSpaceId(r.space_id);
+                            setSelectedSlotCode(r.space_code || '');
+                            setSelectedSlot(r.space_code || '');
+                            return; // Stop here, we don't need to do the vehicle lookup
+                          }
+                        }
+
+                        // 2. SECOND: If no reservation, check if vehicle just exists in DB (Returning Walk-in)
+                        const vehResp = await fetch(`${API_BASE}/checkin/vehicles?plate=${encodeURIComponent(plate)}`, { headers });
+                        if (vehResp.ok) {
+                          const vehData = await vehResp.json();
+                          if (vehData && vehData.length > 0) {
+                            const v = vehData[0]; // Get the matching vehicle
+                            // Auto-fill just the vehicle details (leave slot empty for manual selection)
+                            setVehicleInfo((prev) => ({
+                              ...prev,
+                              vehicleType: (v.vehicle_type as VehicleType) || prev.vehicleType,
+                              brand: v.brand || prev.brand,
+                              model: v.model || prev.model,
+                              color: v.color || prev.color,
+                            }));
+                          }
+                        }
+                        
+                      } catch (e) {
+                        console.error('Lookup failed', e);
+                      }
+                    }}
+                    placeholder="ABC 1234"
+                    className="w-full px-5 py-4 text-lg border border-gray-300 rounded-2xl shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 placeholder-gray-400 transition-all"
+                    />
+                    
+                    
+                  {plateError ? (
+                    <p className="text-sm text-red-600 mt-1">{plateError}</p>
+                  ) : (
+                    <p className="text-sm text-gray-500 mt-1">Allowed: letters, numbers, spaces</p>
+                    )}
+                    
+                  <button
+                    onClick={() => setShowCamera(true)}
+                    className="absolute right-3 top-8 -translate-y-1/2 px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium flex items-center justify-center gap-2"
+                  >
+                    <Camera className="w-4 h-4" />
+                    Scan
+                  </button>
+                
+                </div>
+                  
               </div>
 
               {/* Brand / Model / Color */}
@@ -885,6 +901,13 @@ const CheckIn = () => {
           <button onClick={() => { setShowSuccessModal(false); setCurrentStep(1); }} className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">Continue</button>
         </div>
       </Modal>
+      
+      <PlateDetectionCamera
+        isOpen={showCamera}
+        onClose={() => setShowCamera(false)}
+        onPlateDetected={(plate) => setPlateNumber(plate)}
+        />
+      
       </PageWrapper>
     </Layout>
   );
