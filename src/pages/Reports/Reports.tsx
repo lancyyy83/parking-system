@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Layout from '../../components/Layout';
-import { DollarSign, TrendingUp, Car, Clock, ChartColumnStacked } from 'lucide-react';
+import { DollarSign, TrendingUp, Car, Clock, ChartColumnStacked, Calendar } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 
 // Chart.js + react-chartjs-2 imports
@@ -45,6 +45,12 @@ const Reports = () => {
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [peakHours, setPeakHours] = useState([]);
 
+  // ─── Added: Date range filter state ────────────────────────────────
+  const [dateRange, setDateRange] = useState<{
+    start: string | null;
+    end: string | null;
+  }>({ start: null, end: null });
+
   // Modern tabs setup (same as History.tsx)
   const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
@@ -59,23 +65,33 @@ const Reports = () => {
   }, []);
 
   const [reportData, setReportData] = useState<any[]>([]);
+
+  // ─── Added: Helper to build query string for date range ────────────────────────────────
+  const getQueryParams = () => {
+    const params = new URLSearchParams();
+    if (dateRange.start) params.set('start', dateRange.start);
+    if (dateRange.end) params.set('end', dateRange.end);
+    return params.toString() ? `?${params.toString()}` : '';
+  };
+
   useEffect(() => {
     // 1. Define the token and headers ONCE at the top
     const token = sessionStorage.getItem('token');
     const headers = { 'Authorization': `Bearer ${token}` };
 
+    const query = getQueryParams();  // ← Added: include date range in URL
+
     const fetchReports = async () => {
       try {
-        // 2. Attach headers here
-        const res = await fetch("/api/reports", { headers }); 
+        // 2. Attach headers + query params
+        const res = await fetch(`/api/reports${query}`, { headers }); 
         const data = await res.json();
         setReportData(data);
       } catch (err) { console.error(err); }
     };
     const fetchRevenue = async () => {
       try {
-        // 2. Attach headers here
-        const res = await fetch("/api/reports/daily-revenue", { headers });
+        const res = await fetch(`/api/reports/daily-revenue${query}`, { headers });
         const data = await res.json();
         setDailyRevenue(data);
       } catch (err) { console.error(err); }
@@ -83,8 +99,7 @@ const Reports = () => {
 
     const fetchPayments = async () => {
       try {
-        // 2. Attach headers here
-        const res = await fetch("/api/reports/payment-methods", { headers });
+        const res = await fetch(`/api/reports/payment-methods${query}`, { headers });
         const data = await res.json();
         setPaymentMethods(data);
       } catch (err) { console.error(err); }
@@ -92,8 +107,7 @@ const Reports = () => {
 
     const fetchPeakHours = async () => {
       try {
-        // 2. Attach headers here
-        const res = await fetch("/api/reports/peak-hours", { headers });
+        const res = await fetch(`/api/reports/peak-hours${query}`, { headers });
         const data = await res.json();
         setPeakHours(data);
       } catch (err) { console.error(err); }
@@ -103,7 +117,8 @@ const Reports = () => {
     fetchPayments();
     fetchPeakHours();
     fetchReports();
-  }, []);
+  }, [dateRange]);  // ← Added: re-fetch when date range changes
+
   // Update indicator position
   useEffect(() => {
     const tabIndex = ['Revenue', 'Vehicle Types', 'Peak Hours', 'Payment Methods'].indexOf(activeTab);
@@ -140,14 +155,14 @@ const Reports = () => {
   }, [dailyRevenue]);
 
   const formatDate = (dateString: string) => {
-  const date = new Date(dateString);
-  if (isNaN(date.getTime())) return '—';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '—';
 
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const month = months[date.getMonth()];
-  const day = date.getDate();
-  return `${month} ${day}`;
-};
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const month = months[date.getMonth()];
+    const day = date.getDate();
+    return `${month} ${day}`;
+  };
 
   const maxRevenue = Math.max(...revenueData.map((d) => d.revenue), 240);
 
@@ -354,6 +369,55 @@ const Reports = () => {
             </div>
 
           </div>
+        </div>
+
+        {/* ─── Added: Date Range Filter ──────────────────────────────── */}
+        <div className="mb-8 bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+          <div className="flex flex-wrap items-end gap-5">
+            <div className="min-w-[180px]">
+              <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1.5">
+                <Calendar size={16} /> Start Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.start || ''}
+                onChange={(e) => setDateRange(prev => ({ ...prev, start: e.target.value || null }))}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+              />
+            </div>
+
+            <div className="min-w-[180px]">
+              <label className="block text-sm font-medium text-gray-700 mb-1.5 flex items-center gap-1.5">
+                <Calendar size={16} /> End Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.end || ''}
+                onChange={(e) => setDateRange(prev => ({ ...prev, end: e.target.value || null }))}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+              />
+            </div>
+
+            <button
+              onClick={() => setDateRange({ start: null, end: null })}
+              className="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg border border-gray-300 transition-colors font-medium"
+            >
+              Clear Filter
+            </button>
+          </div>
+
+          {(dateRange.start || dateRange.end) && (
+            <p className="mt-4 text-sm text-gray-600">
+              {dateRange.start && dateRange.end ? (
+                <>
+                  Showing data from <strong>{new Date(dateRange.start).toLocaleDateString()}</strong> to 
+                  <strong> {new Date(dateRange.end).toLocaleDateString()}</strong>
+                </>
+              ) : (
+                "Filter applied (incomplete range)"
+              )}
+            </p>
+          )}
         </div>
 
         {/* KPI Cards */}
