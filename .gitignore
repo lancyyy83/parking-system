@@ -26,3 +26,10 @@ dist-ssr
 *.sw?
 
 
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# AI Models
+model/*.pt
