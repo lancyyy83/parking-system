@@ -52,6 +52,26 @@ const ParkingMap = () => {
   const [reserveForm, setReserveForm] = useState(defaultReserveForm);
   const [currentTime, setCurrentTime] = useState(new Date());
 
+  // --- NEW: Recurring Days State ---
+  const [selectedDays, setSelectedDays] = useState<number[]>([]);
+  
+  const daysOfWeek = [
+    { id: 1, label: 'Mon' },
+    { id: 2, label: 'Tue' },
+    { id: 3, label: 'Wed' },
+    { id: 4, label: 'Thu' },
+    { id: 5, label: 'Fri' },
+    { id: 6, label: 'Sat' },
+    { id: 0, label: 'Sun' }
+  ];
+
+  const toggleDay = (dayId: number) => {
+    setSelectedDays(prev => 
+      prev.includes(dayId) ? prev.filter(d => d !== dayId) : [...prev, dayId]
+    );
+  };
+  // ---------------------------------
+
   // Error Modal State
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -80,6 +100,7 @@ const ParkingMap = () => {
     refreshParkingData
   } = useParking();
 
+  // --- UPDATED: handleReserve with Multi-Day Logic ---
   const handleReserve = async () => {
     if (!reserveSlot) return;
 
@@ -88,33 +109,15 @@ const ParkingMap = () => {
       return;
     }
 
-    // Optimistic UI update
-    updateSlotStatus(reserveSlot.id, 'reserved');
-
     try {
       const startValue = reserveForm.start ? new Date(reserveForm.start) : null;
       const endValue = reserveForm.end ? new Date(reserveForm.end) : null;
       
       if (!startValue || !endValue || isNaN(startValue.getTime()) || isNaN(endValue.getTime())) {
         displayError('Please provide a valid start and end datetime.');
-        updateSlotStatus(reserveSlot.id, 'available');
         return;
       }
 
-      const payload: Record<string, unknown> = {
-        space_code: reserveSlot.id,
-        start_at: startValue.toISOString(),
-        end_at: endValue.toISOString(),
-        status: 'Active',
-        name: reserveForm.name || null,
-        plate_number: reserveForm.plateNumber,
-        vehicle_type: reserveForm.vehicleType || 'Car',
-        brand: reserveForm.brand || null,
-        model: reserveForm.model || null,
-        color: reserveForm.color || null,
-        notes: reserveForm.schedule || null,
-      };
-      
       let userId = sessionStorage.getItem('userId');
       if (!userId) {
         const token = sessionStorage.getItem('token');
@@ -128,37 +131,105 @@ const ParkingMap = () => {
           } catch { /* ignore */ }
         }
       }
-      if (userId != null && userId !== '') payload.user_id = Number(userId);
 
-      const res = await fetch('/api/reservations', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${sessionStorage.getItem('token')}`
-        },
-        body: JSON.stringify(payload),
-      });
+      // Base Payload Template
+      const basePayload: Record<string, unknown> = {
+        space_code: reserveSlot.id,
+        status: 'Active',
+        name: reserveForm.name || null,
+        plate_number: reserveForm.plateNumber,
+        vehicle_type: reserveForm.vehicleType || 'Car',
+        brand: reserveForm.brand || null,
+        model: reserveForm.model || null,
+        color: reserveForm.color || null,
+        notes: reserveForm.schedule || null,
+      };
+      if (userId != null && userId !== '') basePayload.user_id = Number(userId);
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        console.error('Reservation save failed:', err);
-        displayError(`Reservation failed: ${err.error || 'Unknown error'}`);
-        updateSlotStatus(reserveSlot.id, 'available'); // Revert optimism
+      const payloads = [];
+
+      // Logic Branch: Single vs Multiple Days
+      if (selectedDays.length === 0) {
+        // NORMAL: Single Continuous Block
+        payloads.push({
+          ...basePayload,
+          start_at: startValue.toISOString(),
+          end_at: endValue.toISOString()
+        });
+      } else {
+        // MULTI-DAY: Create separate daily reservations
+        const startHours = startValue.getHours();
+        const startMins = startValue.getMinutes();
+        const endHours = endValue.getHours();
+        const endMins = endValue.getMinutes();
+
+        let current = new Date(startValue);
+        current.setHours(0, 0, 0, 0); // Start at midnight for accurate looping
+        
+        let endLimit = new Date(endValue);
+        endLimit.setHours(23, 59, 59, 999);
+
+        while (current <= endLimit) {
+          if (selectedDays.includes(current.getDay())) {
+            const specificStart = new Date(current);
+            specificStart.setHours(startHours, startMins, 0, 0);
+
+            const specificEnd = new Date(current);
+            specificEnd.setHours(endHours, endMins, 0, 0);
+
+            payloads.push({
+              ...basePayload,
+              start_at: specificStart.toISOString(),
+              end_at: specificEnd.toISOString()
+            });
+          }
+          current.setDate(current.getDate() + 1); // Move to next day
+        }
+      }
+
+      if (payloads.length === 0) {
+        displayError("No valid days found in your selected date range.");
         return;
       }
 
+      // Optimistic UI update
+      updateSlotStatus(reserveSlot.id, 'reserved');
+
+      // Send all reservations to the backend concurrently
+      const token = sessionStorage.getItem('token');
+      const requests = payloads.map(payload => 
+        fetch('/api/reservations', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload),
+        }).then(async res => {
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || 'Failed to save a reservation');
+          }
+          return res;
+        })
+      );
+
+      await Promise.all(requests);
       refreshParkingData();
 
-    } catch (err) {
-      console.error('Failed to save reservation to backend:', err);
-      displayError('Network error occurred while saving reservation.');
-      updateSlotStatus(reserveSlot.id, 'available');
+    } catch (err: any) {
+      console.error('Failed to save reservation:', err);
+      displayError(`Error saving reservation: ${err.message || 'Network issue'}.`);
+      updateSlotStatus(reserveSlot.id, 'available'); // Revert optimistic update
       return;
     }
 
+    // Cleanup and close
     setShowReserveModal(false);
     setReserveSlot(null);
     setReserveForm(defaultReserveForm);
+    setSelectedDays([]); // Reset days
+
   };
 
   const handleCancelClick = () => {
@@ -170,7 +241,6 @@ const ParkingMap = () => {
 
     try {
       const token = sessionStorage.getItem('token');
-      // ADD "/api" TO THE BEGINNING OF THE URL BELOW
       const res = await fetch(`/api/reservations/${selectedReservation.id}/cancel`, {
         method: 'PATCH',
         headers: {
@@ -179,7 +249,6 @@ const ParkingMap = () => {
       });
 
       if (!res.ok) {
-        // It's safer to check if the response is actually JSON before parsing
         const err = await res.json().catch(() => ({ error: 'Server error' }));
         displayError(`Failed to cancel: ${err.error}`);
         setShowCancelConfirmModal(false);
@@ -791,116 +860,137 @@ const ParkingMap = () => {
         </Modal>
 
         {/* Reserve Slot Modal */}
-        <Modal isOpen={showReserveModal} onClose={() => setShowReserveModal(false)}>
-          <div className="p-6">
-            <h2 className="text-xl font-bold mb-6 text-center text-gray-900">
-              Reserve Slot {reserveSlot?.id}
-            </h2>
-
-            <div className="space-y-4">
-              <input
-                type="text"
-                placeholder="Driver Name"
-                value={reserveForm.name}
-                onChange={(e) => setReserveForm({ ...reserveForm, name: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-
-              <input
-                type="text"
-                placeholder="Plate Number"
-                value={reserveForm.plateNumber}
-                onChange={(e) => setReserveForm({ ...reserveForm, plateNumber: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
-
+        <Modal 
+          isOpen={showReserveModal} 
+          onClose={() => { setShowReserveModal(false); setSelectedDays([]); }}
+          size="wide"
+        >
+          <div className="flex flex-col md:flex-row min-h-[600px]">
+            
+            {/* LEFT SIDE: MAIN FORM AREA (60% Width) */}
+            <div className="flex-[1.4] p-10 lg:p-12 space-y-8">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Vehicle Type (Assigned by Zone)
-                </label>
-                <input
-                  type="text"
-                  value={reserveForm.vehicleType}
-                  disabled
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 cursor-not-allowed"
-                />
+                <h2 className="text-3xl font-black text-slate-800 tracking-tight">Assign Reservation</h2>
+                <p className="text-slate-400 text-sm mt-1 font-medium">Enter the driver and schedule details to secure this spot.</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <input
-                  type="text"
-                  placeholder="Brand"
-                  value={reserveForm.brand}
-                  onChange={(e) => setReserveForm({ ...reserveForm, brand: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                />
-                <input
-                  type="text"
-                  placeholder="Model"
-                  value={reserveForm.model}
-                  onChange={(e) => setReserveForm({ ...reserveForm, model: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                />
-              </div>
+              <div className="space-y-6">
+                {/* Row 1: Driver & Plate (Horizontal Grid) */}
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Driver Full Name</label>
+                    <input
+                      type="text"
+                      placeholder="John Doe"
+                      value={reserveForm.name}
+                      onChange={(e) => setReserveForm({ ...reserveForm, name: e.target.value })}
+                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-400 outline-none transition-all text-lg"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Plate Number</label>
+                    <input
+                      type="text"
+                      placeholder="ABC 1234"
+                      value={reserveForm.plateNumber}
+                      onChange={(e) => setReserveForm({ ...reserveForm, plateNumber: e.target.value })}
+                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-400 outline-none transition-all font-mono font-bold uppercase text-lg"
+                    />
+                  </div>
+                </div>
 
-              <input
-                type="text"
-                placeholder="Color"
-                value={reserveForm.color}
-                onChange={(e) => setReserveForm({ ...reserveForm, color: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
+                {/* Row 2: Scheduling (Horizontal Flow) */}
+                <div className="grid grid-cols-11 gap-4 items-end bg-blue-50/30 p-6 rounded-[2rem] border border-blue-50">
+                  <div className="col-span-5 space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Arrival</label>
+                    <input
+                      type="datetime-local"
+                      value={reserveForm.start}
+                      onChange={(e) => setReserveForm({ ...reserveForm, start: e.target.value })}
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm shadow-sm"
+                    />
+                  </div>
+                  <div className="col-span-1 text-center pb-4 text-blue-300 font-bold text-xs uppercase">To</div>
+                  <div className="col-span-5 space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Departure</label>
+                    <input
+                      type="datetime-local"
+                      value={reserveForm.end}
+                      onChange={(e) => setReserveForm({ ...reserveForm, end: e.target.value })}
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm shadow-sm"
+                    />
+                  </div>
+                </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Start</label>
-                  <input
-                    type="datetime-local"
-                    value={reserveForm.start}
-                    min={new Date().toISOString().slice(0,16)}
-                    onChange={(e) => setReserveForm({ ...reserveForm, start: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
+                {/* Row 3: Vehicle Specs (Wide Row) */}
+                <div className="grid grid-cols-3 gap-4">
+                  <input 
+                    type="text" 
+                    placeholder="Brand" 
+                    value={reserveForm.brand}
+                    onChange={(e) => setReserveForm({...reserveForm, brand: e.target.value})}
+                    className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm" 
+                  />
+                  <input 
+                    type="text" 
+                    placeholder="Model" 
+                    value={reserveForm.model}
+                    onChange={(e) => setReserveForm({...reserveForm, model: e.target.value})}
+                    className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm" 
+                  />
+                  <input 
+                    type="text" 
+                    placeholder="Color" 
+                    value={reserveForm.color}
+                    onChange={(e) => setReserveForm({...reserveForm, color: e.target.value})}
+                    className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm" 
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">End</label>
-                  <input
-                    type="datetime-local"
-                    value={reserveForm.end}
-                    min={
-                      reserveForm.start
-                        ? new Date(new Date(reserveForm.start).getTime() + 60 * 60 * 1000).toISOString().slice(0,16)
-                        : new Date().toISOString().slice(0,16)
-                    }
-                    onChange={(e) => setReserveForm({ ...reserveForm, end: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  />
-                </div>
               </div>
 
-              <input
-                type="text"
-                placeholder="Schedule / Notes (e.g. 2:00 PM - 4:00 PM)"
-                value={reserveForm.schedule}
-                onChange={(e) => setReserveForm({ ...reserveForm, schedule: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500"
-              />
+              <div className="flex gap-4 pt-6">
+                <button
+                  onClick={handleReserve}
+                  className="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-100 active:scale-[0.98]"
+                >
+                  Confirm Reservation
+                </button>
+              </div>
             </div>
 
-            <div className="flex justify-end gap-3 mt-8">
-              <button
-                onClick={() => setShowReserveModal(false)}
-                className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-100 font-medium"
-              >
-                Cancel
-              </button>
+            {/* RIGHT SIDE: STATUS/INFO PANEL (Light Blue Gradient) */}
+            <div className="flex-1 bg-gradient-to-br from-blue-500 via-blue-600 to-cyan-600 p-10 text-white flex flex-col relative overflow-hidden">
+              {/* Decorative Watermark */}
+              <Car size={180} className="absolute -right-10 -bottom-10 opacity-10 rotate-12 pointer-events-none" />
+              
+              <div className="relative z-10 flex flex-col h-full">
+                <div className="mb-auto">
+                  <span className="text-blue-100 text-[10px] font-black uppercase tracking-[0.3em] opacity-80">Target Slot</span>
+                  <h1 className="text-7xl font-black tracking-tighter mt-2">{reserveSlot?.id || "N/A"}</h1>
+                  <div className="mt-4 inline-flex items-center gap-2 bg-white/20 px-4 py-1.5 rounded-full backdrop-blur-md border border-white/10 text-xs font-bold">
+                    <Map size={14} /> Zone A • Premium
+                  </div>
+                </div>
 
-              <button
-                onClick={handleReserve}
-                className="px-5 py-2.5 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors font-medium shadow-sm"
-              >
-                Confirm Reservation
-              </button>
+                {/* Recurrence Selector in the Blue Panel */}
+                <div className="space-y-4 pt-8 border-t border-white/10">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-blue-100">Repeat Weekly On</p>
+                  <div className="flex flex-wrap gap-2">
+                    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
+                      <button
+                        key={i}
+                        className="w-9 h-9 rounded-xl border-2 border-white/20 flex items-center justify-center text-[11px] font-black hover:bg-white hover:text-blue-600 transition-all"
+                      >
+                        {day}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="text-blue-100/60 text-[10px] mt-12 font-medium">
+                  Note: This reservation will be logged in the system and visible to the security team immediately.
+                </p>
+              </div>
             </div>
           </div>
         </Modal>
