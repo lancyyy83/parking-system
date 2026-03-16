@@ -42,6 +42,7 @@ interface ParkedVehicleData {
   entryTime: string;
   baseRate: string;
   hourlyRate: string;
+  overnightRate: string;
   isOverextended: boolean; 
   isOvernight: boolean;    
 }
@@ -161,11 +162,16 @@ const CheckOut = () => {
     const diffMs = Math.max(0, now - start);
     const totalHours = Math.ceil(diffMs / (1000 * 60 * 60));
     
+    // Parse dynamic rates from the database
     const baseFee = parseFloat(vehicle.baseRate) || 0;
     const hourlyRate = parseFloat(vehicle.hourlyRate) || 0;
+    const overnightRate = parseFloat(vehicle.overnightRate) || 0; // Parses your rates table value
 
+    // Calculate totals
     const hourlyFee = totalHours <= 4 ? 0 : ((totalHours - 4) * hourlyRate);
-    const penaltyFee = totalHours >= 24 ? 200 : 0; 
+    
+    // Apply the penalty fee using the database rate
+    const penaltyFee = vehicle.isOvernight ? overnightRate : 0; 
 
     return { 
       base: baseFee, 

@@ -22,12 +22,18 @@ router.get('/parked-vehicles', authenticateToken, async (req, res) => {
         ce.occurred_at AS "entryTime",
         r.base_rate AS "baseRate",
         r.hourly_rate AS "hourlyRate",
+        r.overnight_rate AS "overnightRate",
         
-        -- 👇 NEW: Overextended (> 4 hours)
+        -- Overextended (> 4 hours)
         (EXTRACT(EPOCH FROM (NOW() - ce.occurred_at))/3600 > 4) AS "isOverextended",
         
-        -- 👇 NEW: Overnight (>= 24 hours)
-        (EXTRACT(EPOCH FROM (NOW() - ce.occurred_at))/3600 >= 24) AS "isOvernight"
+        -- NEW: Overnight Rule (12:00 AM to 2:00 AM)
+        -- True if the vehicle crossed midnight OR entered today before 2:00 AM
+        (
+            ce.occurred_at::date < NOW()::date 
+            OR 
+            EXTRACT(HOUR FROM ce.occurred_at) < 2
+        ) AS "isOvernight"
         
       FROM checkinevent ce
       JOIN vehicle v ON ce.vehicle_id = v.vehicle_id
@@ -64,52 +70,79 @@ router.post('/process', authenticateToken, async (req, res) => {
         await client.query(`SET LOCAL myapp.current_user_id = '${userId}'`);
     }
 
+    // 1. Fetch the Entry Time so we can calculate the overnight window
+    const entryLookup = await client.query(
+      `SELECT occurred_at, reservation_id FROM public.checkinevent 
+       WHERE session_id = $1 AND event_type = 'Entry' LIMIT 1`,
+      [sessionId]
+    );
+    
+    if (entryLookup.rows.length === 0) {
+        throw new Error("Entry record not found for this session.");
+    }
+
+    const entryTime = new Date(entryLookup.rows[0].occurred_at);
+    const exitTime = new Date(); 
+
+    // 2. Insert the Exit Event
     const exitRes = await client.query(
       `INSERT INTO checkinevent (vehicle_id, space_id, session_id, event_type, occurred_at) 
-       VALUES ($1, $2, $3, 'Exit', NOW()) 
+       VALUES ($1, $2, $3, 'Exit', $4) 
        RETURNING checkin_id, total_fee, duration_minutes`,
-      [vehicleId, spaceId, sessionId]
+      [vehicleId, spaceId, sessionId, exitTime]
     );
 
     let { checkin_id, total_fee, duration_minutes } = exitRes.rows[0];
     let finalFee = Number(total_fee);
 
-    // 👇 NEW: OVERNIGHT PENALTY (24 Hours = 1440 minutes)
-    if (duration_minutes >= 1440) {
-        const overnightPenalty = 200; // Flat ₱200 penalty
+    // 3. OVERNIGHT PENALTY LOGIC (12:00 AM - 2:00 AM)
+    const entryDateStr = entryTime.toDateString();
+    const exitDateStr = exitTime.toDateString();
+    
+    // Rule: Crossed midnight OR entered before 2 AM today OR parked for >= 24h
+    const isOvernight = (duration_minutes >= 1440) || 
+                        (entryDateStr !== exitDateStr) || 
+                        (entryTime.getHours() < 2);
+
+    if (isOvernight) {
+        // Fetch the specific overnight rate for this vehicle type
+        const rateLookup = await client.query(`
+            SELECT r.overnight_rate 
+            FROM vehicle v
+            JOIN vehicle_types vt ON v.vehicle_type = vt.type_name
+            JOIN rates r ON vt.type_id = r.type_id
+            WHERE v.vehicle_id = $1
+        `, [vehicleId]);
+
+        const overnightPenalty = Number(rateLookup.rows[0]?.overnight_rate) || 0;
         finalFee += overnightPenalty;
 
+        // Update the exit event with the new final fee
         await client.query(
             `UPDATE checkinevent SET total_fee = $1 WHERE checkin_id = $2`, 
             [finalFee, checkin_id]
         );
     }
 
+    // 4. Record the Payment
     await client.query(
       `INSERT INTO payments (checkin_id, amount_paid, payment_method, cashier_id) VALUES ($1, $2, $3, $4)`,
       [checkin_id, finalFee, paymentMethod || 'Cash', userId || null]
     );
 
-    // Free the Space (Reservation logic kept intact)
-    const entryLookup = await client.query(
-      `SELECT reservation_id FROM public.checkinevent WHERE session_id = $1 AND event_type = 'Entry' LIMIT 1`,
-      [sessionId]
-    );
-
-    const reservationId = entryLookup.rows[0]?.reservation_id;
+    // 5. Free the Space & Update Reservation
+    const reservationId = entryLookup.rows[0].reservation_id;
+    
     if (reservationId) {
       const resInfo = await client.query(`SELECT end_at FROM public.reservation WHERE reservation_id = $1 LIMIT 1`, [reservationId]);
-      const now = new Date();
       const endsAt = resInfo.rows.length ? new Date(resInfo.rows[0].end_at) : null;
 
-      if (endsAt && endsAt > now) {
+      if (endsAt && endsAt > exitTime) {
         await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Reserved', spaceId]);
         await client.query(`UPDATE public.reservation SET status = 'Active' WHERE reservation_id = $1`, [reservationId]);
       } else {
         await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Available', spaceId]);
-        if (reservationId) {
-          await client.query(`UPDATE public.reservation SET status = 'Completed' WHERE reservation_id = $1`, [reservationId]);
-        }
+        await client.query(`UPDATE public.reservation SET status = 'Completed' WHERE reservation_id = $1`, [reservationId]);
       }
     } else {
       await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Available', spaceId]);

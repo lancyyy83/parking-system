@@ -262,6 +262,77 @@ router.post('/checkinevent', authenticateToken, async (req, res) => {
   }
 });
 
+/**
+ * AI-BRIDGE: Handles Automatic Plate Detection
+ * This connects your Python AI to your existing Check-in logic.
+ */
+router.post('/ai-entry', async (req, res) => {
+    const { plateNumber } = req.body;
+
+    if (!plateNumber) return res.status(400).json({ error: 'No plate detected' });
+
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        // 1. Find an available space automatically (e.g., the first 'General' Car space)
+        const spaceQuery = await client.query(
+            `SELECT space_id FROM public.parkingspace 
+             WHERE status = 'Available' AND space_type = 'General' 
+             LIMIT 1`
+        );
+
+        if (spaceQuery.rows.length === 0) {
+            return res.status(404).json({ error: 'Parking Lot is Full!' });
+        }
+        const space_id = spaceQuery.rows[0].space_id;
+
+        // 2. We "Mock" a request object to reuse your existing /checkinevent logic
+        // Alternatively, you can redirect the data to your check-in function.
+        // For now, let's process the AI entry directly:
+        
+        let vehicleResult = await client.query(
+            'SELECT vehicle_id FROM public.vehicle WHERE plate_number = $1',
+            [plateNumber.toUpperCase()]
+        );
+
+        let vehicle_id;
+        if (vehicleResult.rows.length === 0) {
+            const newVehicle = await client.query(
+                `INSERT INTO public.vehicle (plate_number, brand, model, vehicle_type) 
+                 VALUES ($1, 'AI-Detected', 'Unknown', 'Car') RETURNING vehicle_id`,
+                [plateNumber.toUpperCase()]
+            );
+            vehicle_id = newVehicle.rows[0].vehicle_id;
+        } else {
+            vehicle_id = vehicleResult.rows[0].vehicle_id;
+        }
+
+        // 3. Create the event and update space (Mirroring your /entry logic)
+        const sessionId = randomUUID();
+        await client.query(
+            `INSERT INTO public.checkinevent (vehicle_id, event_type, occurred_at, space_id, session_id) 
+             VALUES ($1, 'Entry', NOW(), $2, $3)`,
+            [vehicle_id, space_id, sessionId]
+        );
+
+        await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Occupied', space_id]);
+
+        await client.query('COMMIT');
+        console.log(`[AI] Automated Check-in: ${plateNumber} @ Space ${space_id}`);
+        res.status(201).json({ success: true, plate: plateNumber, space: space_id });
+
+    } catch (err) {
+        await client.query('ROLLBACK');
+        console.error('AI Bridge Error:', err);
+        res.status(500).json({ error: 'AI automation failed' });
+    } finally {
+        client.release();
+    }
+});
+
 router.get('/health', (req, res) => res.json({ status: 'ok' }));
+
+
 
 export default router;

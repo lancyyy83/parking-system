@@ -1,6 +1,6 @@
 import express from 'express';
 import pool from '../db.js';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID as uuidv4 } from 'crypto';
 // import { authenticateToken } from "./authmiddleware.js"; // Optional for AI if you want to protect the route
 
 const router = express.Router();

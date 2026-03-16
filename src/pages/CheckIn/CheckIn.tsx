@@ -905,8 +905,20 @@ const CheckIn = () => {
       <PlateDetectionCamera
         isOpen={showCamera}
         onClose={() => setShowCamera(false)}
-        onPlateDetected={(plate) => setPlateNumber(plate)}
-        />
+        onPlateDetected={(plate) => {
+          // 1. Update the plate number in the form
+          setVehicleInfo(prev => ({ ...prev, plateNumber: plate }));
+          
+          // 2. Clear any previous errors
+          setPlateError('');
+          
+          // 3. Close the camera modal
+          setShowCamera(false);
+          
+          // Note: The attendant can now click the input and click away (onBlur) 
+          // to trigger your existing database lookup for reservations!
+        }}
+      />
       
       </PageWrapper>
     </Layout>

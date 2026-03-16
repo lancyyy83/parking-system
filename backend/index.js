@@ -1,4 +1,4 @@
-//Pages Import
+//package Import
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -6,7 +6,7 @@ import pool, { auditContext } from "./db.js";
 import { authenticateToken } from "./Routes/authmiddleware.js"
 
 
-// Route Imports
+// Route backend Imports
 import dashboardRoutes from "./Routes/dashboard.js";
 import apiRouter from './Routes/checkin.js';
 import authRoutes from "./Routes/auth.js"; 
@@ -18,6 +18,7 @@ import ratesRoutes from "./Routes/rates.js";
 import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
 import auditRoutes from "./Routes/audit.js";
+import carDetectorRoutes from "./Routes/carDetector.js";
 
 dotenv.config();
 
@@ -63,6 +64,7 @@ app.use("/api/reports", reportsRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/rates", ratesRoutes);
 app.use("/api/audit", auditRoutes);
+app.use("/api/car-detector", carDetectorRoutes); 
 
 // Start the server
 app.listen(PORT, '0.0.0.0', () => {

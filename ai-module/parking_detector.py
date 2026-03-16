@@ -5,9 +5,11 @@ import easyocr
 import argparse
 import os
 import time
+import requests
 
 # --- CONFIGURATION ---
 MODEL_PATH = './model/anpr_best.pt' 
+BACKEND_URL = "http://localhost:5000/api/checkin/ai-entry"
 
 # --- SCANNING SETTINGS ---
 REQUIRED_VOTES = 5      
@@ -25,7 +27,23 @@ resume_timestamp = 0
 model = YOLO(MODEL_PATH)
 reader = easyocr.Reader(['en'], gpu=False) 
 
-def simulate_backend(plate_number):
+def send_to_backend(plate_number):
+    """Sends the actual plate to your Node.js server."""
+    print(f"\n[NETWORK] Sending {plate_number} to backend...")
+    try:
+        payload = {"plateNumber": plate_number}
+        # Sends a POST request to your Express route
+        response = requests.post(BACKEND_URL, json=payload, timeout=2)
+        
+        if response.status_code == 201 or response.status_code == 200:
+            print(f"[SUCCESS] Vehicle {plate_number} logged in database!")
+            return True
+        else:
+            print(f"[ERROR] Backend rejected the plate. Status: {response.status_code}")
+            return False
+    except Exception as e:
+        print(f"[FAILED] Could not connect to Node.js server: {e}")
+        return False
     """Mocks the backend for local testing."""
     print(f"\n[SIMULATION] Sending {plate_number} to internal logs...")
     print(f"[SIMULATION] Status: 201 Created (Vehicle Logged)")
@@ -67,12 +85,12 @@ def process_frame(frame):
                         cv2.putText(frame, f"VERIFYING: {progress}/{REQUIRED_VOTES}", (x1, y1 - 10),
                                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 165, 255), 2)
                         
-                        # 4. Trigger on 7 votes
+                        # 4. Trigger on 5 votes 
                         if progress >= REQUIRED_VOTES:
                             current_time = time.time()
                             
                             # Log and Stop Scanning
-                            if simulate_backend(plate_text):
+                            if send_to_backend(plate_text): 
                                 last_detected_plate = plate_text
                                 last_detection_time = current_time
                                 scanning_active = False 
