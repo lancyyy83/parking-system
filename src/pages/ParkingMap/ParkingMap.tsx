@@ -859,141 +859,181 @@ const ParkingMap = () => {
           </div>
         </Modal>
 
-        {/* Reserve Slot Modal */}
-        <Modal 
-          isOpen={showReserveModal} 
-          onClose={() => { setShowReserveModal(false); setSelectedDays([]); }}
-          size="wide"
-        >
-          <div className="flex flex-col md:flex-row min-h-[600px]">
-            
-            {/* LEFT SIDE: MAIN FORM AREA (60% Width) */}
-            <div className="flex-[1.4] p-10 lg:p-12 space-y-8">
-              <div>
-                <h2 className="text-3xl font-black text-slate-800 tracking-tight">Assign Reservation</h2>
-                <p className="text-slate-400 text-sm mt-1 font-medium">Enter the driver and schedule details to secure this spot.</p>
-              </div>
+{/* Reserve Slot Modal */}
+<Modal 
+  isOpen={showReserveModal} 
+  onClose={() => { setShowReserveModal(false); setSelectedDays([]); }}
+  size="wide" // Ensure your Modal.tsx handles 'max-w-5xl'
+>
+  <div className="flex flex-col md:flex-row min-h-[650px]">
+    
+    {/* LEFT SIDE: INPUT AREA (Main Form) */}
+    <div className="flex-[1.6] p-10 lg:p-12 space-y-8 flex flex-col justify-between">
+      <div className="space-y-8">
+        <div>
+          <h2 className="text-3xl font-black text-slate-800 tracking-tight">Booking</h2>
+          <p className="text-slate-400 text-sm mt-1 font-medium">Fill in the vehicle and schedule details below.</p>
+        </div>
 
-              <div className="space-y-6">
-                {/* Row 1: Driver & Plate (Horizontal Grid) */}
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Driver Full Name</label>
-                    <input
-                      type="text"
-                      placeholder="John Doe"
-                      value={reserveForm.name}
-                      onChange={(e) => setReserveForm({ ...reserveForm, name: e.target.value })}
-                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-400 outline-none transition-all text-lg"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Plate Number</label>
-                    <input
-                      type="text"
-                      placeholder="ABC 1234"
-                      value={reserveForm.plateNumber}
-                      onChange={(e) => setReserveForm({ ...reserveForm, plateNumber: e.target.value })}
-                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-400 outline-none transition-all font-mono font-bold uppercase text-lg"
-                    />
-                  </div>
-                </div>
-
-                {/* Row 2: Scheduling (Horizontal Flow) */}
-                <div className="grid grid-cols-11 gap-4 items-end bg-blue-50/30 p-6 rounded-[2rem] border border-blue-50">
-                  <div className="col-span-5 space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Arrival</label>
-                    <input
-                      type="datetime-local"
-                      value={reserveForm.start}
-                      onChange={(e) => setReserveForm({ ...reserveForm, start: e.target.value })}
-                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm shadow-sm"
-                    />
-                  </div>
-                  <div className="col-span-1 text-center pb-4 text-blue-300 font-bold text-xs uppercase">To</div>
-                  <div className="col-span-5 space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Departure</label>
-                    <input
-                      type="datetime-local"
-                      value={reserveForm.end}
-                      onChange={(e) => setReserveForm({ ...reserveForm, end: e.target.value })}
-                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm shadow-sm"
-                    />
-                  </div>
-                </div>
-
-                {/* Row 3: Vehicle Specs (Wide Row) */}
-                <div className="grid grid-cols-3 gap-4">
-                  <input 
-                    type="text" 
-                    placeholder="Brand" 
-                    value={reserveForm.brand}
-                    onChange={(e) => setReserveForm({...reserveForm, brand: e.target.value})}
-                    className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm" 
-                  />
-                  <input 
-                    type="text" 
-                    placeholder="Model" 
-                    value={reserveForm.model}
-                    onChange={(e) => setReserveForm({...reserveForm, model: e.target.value})}
-                    className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm" 
-                  />
-                  <input 
-                    type="text" 
-                    placeholder="Color" 
-                    value={reserveForm.color}
-                    onChange={(e) => setReserveForm({...reserveForm, color: e.target.value})}
-                    className="px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm" 
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-4 pt-6">
-                <button
-                  onClick={handleReserve}
-                  className="flex-1 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-100 active:scale-[0.98]"
-                >
-                  Confirm Reservation
-                </button>
-              </div>
+        <div className="space-y-6">
+          {/* Row 1: Driver & Plate */}
+          <div className="grid grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Driver Name</label>
+              <input
+                type="text"
+                placeholder="Full Name"
+                value={reserveForm.name}
+                onChange={(e) => setReserveForm({ ...reserveForm, name: e.target.value })}
+                className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
+              />
             </div>
-
-            {/* RIGHT SIDE: STATUS/INFO PANEL (Light Blue Gradient) */}
-            <div className="flex-1 bg-gradient-to-br from-blue-500 via-blue-600 to-cyan-600 p-10 text-white flex flex-col relative overflow-hidden">
-              {/* Decorative Watermark */}
-              <Car size={180} className="absolute -right-10 -bottom-10 opacity-10 rotate-12 pointer-events-none" />
-              
-              <div className="relative z-10 flex flex-col h-full">
-                <div className="mb-auto">
-                  <span className="text-blue-100 text-[10px] font-black uppercase tracking-[0.3em] opacity-80">Target Slot</span>
-                  <h1 className="text-7xl font-black tracking-tighter mt-2">{reserveSlot?.id || "N/A"}</h1>
-                  <div className="mt-4 inline-flex items-center gap-2 bg-white/20 px-4 py-1.5 rounded-full backdrop-blur-md border border-white/10 text-xs font-bold">
-                    <Map size={14} /> Zone A • Premium
-                  </div>
-                </div>
-
-                {/* Recurrence Selector in the Blue Panel */}
-                <div className="space-y-4 pt-8 border-t border-white/10">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-blue-100">Repeat Weekly On</p>
-                  <div className="flex flex-wrap gap-2">
-                    {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, i) => (
-                      <button
-                        key={i}
-                        className="w-9 h-9 rounded-xl border-2 border-white/20 flex items-center justify-center text-[11px] font-black hover:bg-white hover:text-blue-600 transition-all"
-                      >
-                        {day}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <p className="text-blue-100/60 text-[10px] mt-12 font-medium">
-                  Note: This reservation will be logged in the system and visible to the security team immediately.
-                </p>
-              </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Plate Number</label>
+              <input
+                type="text"
+                placeholder="ADD PLATE"
+                value={reserveForm.plateNumber}
+                onChange={(e) => setReserveForm({ ...reserveForm, plateNumber: e.target.value })}
+                className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-blue-500/20 outline-none transition-all font-mono font-bold uppercase"
+              />
             </div>
           </div>
-        </Modal>
+
+          {/* Row 2: Brand, Model, Color (The 3-column row) */}
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Brand</label>
+              <input 
+                type="text" 
+                placeholder="e.g. Toyota" 
+                value={reserveForm.brand}
+                onChange={(e) => setReserveForm({...reserveForm, brand: e.target.value})}
+                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm" 
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Model</label>
+              <input 
+                type="text" 
+                placeholder="e.g. Vios" 
+                value={reserveForm.model}
+                onChange={(e) => setReserveForm({...reserveForm, model: e.target.value})}
+                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm" 
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Color</label>
+              <input 
+                type="text" 
+                placeholder="e.g. Red" 
+                value={reserveForm.color}
+                onChange={(e) => setReserveForm({...reserveForm, color: e.target.value})}
+                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm" 
+              />
+            </div>
+          </div>
+
+          {/* Row 3: Arrival & Departure */}
+          <div className="grid grid-cols-11 gap-4 items-end bg-blue-50/30 p-6 rounded-[2rem] border border-blue-50">
+            <div className="col-span-5 space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 ml-1">Arrival</label>
+              <input
+                type="datetime-local"
+                value={reserveForm.start}
+                onChange={(e) => setReserveForm({ ...reserveForm, start: e.target.value })}
+                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm"
+              />
+            </div>
+            <div className="col-span-1 text-center pb-4 text-blue-400 font-black text-[10px] uppercase">To</div>
+            <div className="col-span-5 space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 ml-1">Departure</label>
+              <input
+                type="datetime-local"
+                value={reserveForm.end}
+                onChange={(e) => setReserveForm({ ...reserveForm, end: e.target.value })}
+                className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Row 4: Notes Section */}
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Notes / Instructions</label>
+            <textarea
+              placeholder="Add specific instructions or guest details..."
+              value={reserveForm.schedule}
+              onChange={(e) => setReserveForm({ ...reserveForm, schedule: e.target.value })}
+              className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm min-h-[80px] resize-none focus:ring-2 focus:ring-blue-500/20 outline-none"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-6">
+        <button
+          onClick={handleReserve}
+          className="w-full py-5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-100 active:scale-[0.98]"
+        >
+          Complete Reservation
+        </button>
+      </div>
+    </div>
+
+    {/* RIGHT SIDE: INFO PANEL & WEEKLY LOGIC */}
+    <div className="flex-1 bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-500 p-10 text-white flex flex-col relative overflow-hidden">
+      {/* Background Graphic */}
+      <Car size={200} className="absolute -right-12 -bottom-12 opacity-10 rotate-12 pointer-events-none" />
+      
+      <div className="mb-auto relative z-10">
+        <span className="text-blue-100 text-[10px] font-black uppercase tracking-[0.3em] opacity-80">Target Slot</span>
+        <h1 className="text-7xl font-black tracking-tighter mt-2">{reserveSlot?.id || "N/A"}</h1>
+      </div>
+
+      {/* WEEKLY BUTTONS (CONNECTED) */}
+      <div className="space-y-8 pt-8 border-t border-white/10 relative z-10">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-widest text-blue-50 mb-4">Repeat Weekly On</p>
+          <div className="flex flex-wrap gap-2">
+            {daysOfWeek.map((day) => (
+              <button
+                key={day.id}
+                type="button"
+                onClick={() => toggleDay(day.id)} // Function from your state
+                className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center text-[11px] font-black transition-all ${
+                  selectedDays.includes(day.id)
+                    ? 'bg-white text-blue-600 border-white shadow-lg scale-110'
+                    : 'border-white/20 text-white hover:border-white/50'
+                }`}
+              >
+                {day.label.charAt(0)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Feature List */}
+        <div className="space-y-4 text-sm font-medium">
+          <div className="flex items-center gap-3 bg-white/10 p-3 rounded-xl border border-white/10">
+            <div className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse"></div>
+            <span className="text-blue-50">Premium Zone Access</span>
+          </div>
+          <div className="flex items-center gap-3 bg-white/10 p-3 rounded-xl border border-white/10">
+            <div className="w-2 h-2 rounded-full bg-cyan-300 animate-pulse"></div>
+            <span className="text-blue-50">CCTV Coverage Active</span>
+          </div>
+        </div>
+      </div>
+
+      <button 
+        onClick={() => setShowReserveModal(false)}
+        className="mt-12 text-blue-100/50 hover:text-white font-bold text-xs transition-colors relative z-10"
+      >
+        Discard and Close
+      </button>
+    </div>
+  </div>
+</Modal>
 
         {/* Reservation Info Modal */}
         <Modal isOpen={showReservationModal} onClose={() => setShowReservationModal(false)}>
