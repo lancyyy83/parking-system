@@ -35,6 +35,13 @@ const getLocalDatetimeString = (date = new Date()) => {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 };
 
+const formatDisplayDate = (dateStr: string) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+};
+
 const TimePickerStringDropdown = ({ value, onChange }: { value: string, onChange: (v: string) => void }) => {
   const [isOpen, setIsOpen] = useState(false);
   const timeRef = useRef<HTMLDivElement>(null);
@@ -128,15 +135,25 @@ const ParkingMap = () => {
 
   // --- Dynamic Map Status Evaluator ---
   const getDynamicSlotStatus = (slot: any) => {
-    // 1. Check physical hard states first
     if (slot.status === 'occupied') return 'occupied';
     if (slot.status === 'maintenance') return 'maintenance';
     
-    // 2. Check Database Reservations for current time overlap
+    // Optimistic UI Fallback
+    if (slot.status === 'reserved') return 'reserved';
+    
     const nowT = currentTime.getTime();
+    
     const isCurrentlyReserved = reservations?.some(r => {
-      if (String(r.space_id) !== String(slot.id) && r.space_code !== slot.id && r.slotId !== slot.id) return false;
-      if (r.status !== 'Active') return false;
+      // 1. Foolproof ID Matcher
+      const sId = String(slot.id).toLowerCase();
+      const matchId = String(r.space_id).toLowerCase() === sId || 
+                      String(r.space_code).toLowerCase() === sId || 
+                      String(r.slotId).toLowerCase() === sId || 
+                      String(r.spaceCode).toLowerCase() === sId;
+      if (!matchId) return false;
+      
+      // 2. Case-Insensitive Status Match
+      if (r.status?.toLowerCase() !== 'active') return false;
       
       const rStart = new Date(r.start_at || r.start);
       const rEnd = new Date(r.end_at || r.end);
@@ -241,12 +258,22 @@ const ParkingMap = () => {
       const pStart = new Date(payload.start_at as string).getTime();
       const pEnd = new Date(payload.end_at as string).getTime();
       const conflict = reservations?.find(r => {
-        if (String(r.space_id) !== String(reserveSlot.id) && r.space_code !== reserveSlot.id && r.slotId !== reserveSlot.id) return false;
-        if (r.status !== 'Active') return false;
+        const matchId = String(r.space_id) === String(reserveSlot.id) || r.space_code === reserveSlot.id || r.slotId === reserveSlot.id;
+        if (!matchId) return false;
+        if (r.status?.toLowerCase() !== 'active') return false;
         return (pStart < new Date(r.end_at || r.end).getTime() && pEnd > new Date(r.start_at || r.start).getTime()); 
       });
       if (conflict) return displayError(`Time conflict! This slot is already booked on ${new Date(conflict.start_at || conflict.start).toLocaleDateString()}.`);
     }
+
+    // Force Optimistic UI if the booking is happening RIGHT NOW
+    const nowCheck = new Date().getTime();
+    const startsNow = payloads.some(p => {
+      const pStart = new Date(p.start_at).getTime() - 1800000;
+      const pEnd = new Date(p.end_at).getTime();
+      return nowCheck >= pStart && nowCheck <= pEnd;
+    });
+    if (startsNow) updateSlotStatus(reserveSlot.id, 'reserved');
 
     try {
       const token = sessionStorage.getItem('token');
@@ -260,6 +287,7 @@ const ParkingMap = () => {
       await Promise.all(requests);
       refreshParkingData();
     } catch (err: any) {
+      updateSlotStatus(reserveSlot.id, 'available'); // Revert optimistic UI on fail
       return displayError(err.message || 'Error saving reservation due to a network issue.');
     }
 
@@ -316,7 +344,7 @@ const ParkingMap = () => {
     }
 
     if (dynamicStatus === 'reserved') {
-      // 1. Fetch exact data from backend to ensure we have driver name, color, model, etc.
+      // 1. Re-added explicit fetch from API to get all deeply joined DB fields!
       fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, {
         headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` }
       })
@@ -327,23 +355,27 @@ const ParkingMap = () => {
             setSelectedReservation(apiRes);
             setShowReservationModal(true);
           } else {
-            // 2. Fallback to local memory if API fails
+            // 2. Fallback to local memory if API is slow or errors
             const nowT = currentTime.getTime();
-            const localRes = reservations?.find(r => 
-              (String(r.space_id) === String(slot.id) || r.space_code === slot.id || r.slotId === slot.id) && 
-              r.status === 'Active' && 
-              nowT >= (new Date(r.start_at || r.start).getTime() - 1800000) && 
-              nowT <= new Date(r.end_at || r.end).getTime()
-            );
+            const sId = String(slot.id).toLowerCase();
+            const localRes = reservations?.find(r => {
+              const matchId = String(r.space_id).toLowerCase() === sId || String(r.space_code).toLowerCase() === sId || String(r.slotId).toLowerCase() === sId || String(r.spaceCode).toLowerCase() === sId;
+              if (!matchId) return false;
+              if (r.status?.toLowerCase() !== 'active') return false;
+              const rStart = new Date(r.start_at || r.start).getTime();
+              const rEnd = new Date(r.end_at || r.end).getTime();
+              return nowT >= (rStart - 1800000) && nowT <= rEnd;
+            });
+
             if (localRes) { 
               setSelectedReservation(localRes); 
               setShowReservationModal(true); 
             } else { 
-              displayError("No active reservation found for this slot right now."); 
+              displayError("Could not retrieve reservation details from server."); 
             }
           }
         })
-        .catch(() => displayError("Failed to fetch reservation details."));
+        .catch(() => displayError("Network error while fetching reservation details."));
       return;
     }
 
@@ -732,7 +764,7 @@ const ParkingMap = () => {
               </div>
             </div>
 
-            {/* RIGHT SIDE: INFO PANEL */}
+            {/* RIGHT SIDE: INFO PANEL & WEEKLY BUTTONS */}
             <div className="flex-1 bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-500 p-10 text-white flex flex-col relative overflow-hidden">
               <Car size={200} className="absolute -right-12 -bottom-12 opacity-10 rotate-12 pointer-events-none" />
               <div className="mb-auto relative z-10">
@@ -882,7 +914,7 @@ const ParkingMap = () => {
           </div>
         </Modal>
 
-        {/* Global Error Modal - Specifically styled to match the request */}
+        {/* Global Error Modal */}
         <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)}>
           <div className="text-center p-6 bg-white rounded-2xl max-w-sm mx-auto shadow-2xl">
             <div className="flex items-center justify-center w-20 h-20 mx-auto mb-6 bg-red-50 rounded-full border border-red-100">
