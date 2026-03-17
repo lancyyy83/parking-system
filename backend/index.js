@@ -4,6 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import pool, { auditContext } from "./db.js"; 
 import { authenticateToken } from "./Routes/authmiddleware.js"
+import { initReservationSweeper } from "./Routes/reservationSweeper.js";
 
 
 // Route backend Imports
@@ -65,6 +66,8 @@ app.use("/api/user", userRoutes);
 app.use("/api/rates", ratesRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/car-detector", carDetectorRoutes); 
+
+initReservationSweeper(); 
 
 // Start the server
 app.listen(PORT, '0.0.0.0', () => {

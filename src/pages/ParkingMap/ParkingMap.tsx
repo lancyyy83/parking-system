@@ -35,17 +35,26 @@ const getLocalDatetimeString = (date = new Date()) => {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 };
 
-const formatDisplayDate = (dateStr: string) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return '';
-  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+// Helper to normalize IDs so frontend "C1-1" matches backend "C1-01"
+const normalizeId = (id: string | number | undefined | null) => {
+  if (!id) return '';
+  return String(id).toLowerCase().replace(/[-_ ]/g, '').replace(/0+(?=\d)/g, ''); 
 };
 
+// --- Custom AM/PM Dropdown Time Picker ---
 const TimePickerStringDropdown = ({ value, onChange }: { value: string, onChange: (v: string) => void }) => {
   const [isOpen, setIsOpen] = useState(false);
   const timeRef = useRef<HTMLDivElement>(null);
   const hours = Array.from({ length: 24 }).map((_, i) => i.toString().padStart(2, '0') + ":00");
+
+  const format12H = (t24: string) => {
+    if (!t24) return '';
+    const [h, m] = t24.split(':');
+    const val = parseInt(h, 10);
+    const ampm = val >= 12 ? 'PM' : 'AM';
+    const displayH = val % 12 || 12;
+    return `${displayH}:${m} ${ampm}`;
+  };
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => { if (timeRef.current && !timeRef.current.contains(e.target as Node)) setIsOpen(false); };
@@ -57,14 +66,14 @@ const TimePickerStringDropdown = ({ value, onChange }: { value: string, onChange
     <div className="relative w-full" ref={timeRef}>
       <button type="button" onClick={() => setIsOpen(!isOpen)} className={`w-full h-12 pl-10 pr-4 bg-white border ${isOpen ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 hover:bg-slate-50'} rounded-xl text-sm flex items-center justify-between transition-all`}>
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><Clock className={`h-4 w-4 ${isOpen ? 'text-blue-500' : 'text-slate-500'}`} /></div>
-        <span className="font-medium text-slate-700">{value}</span>
+        <span className="font-medium text-slate-700">{format12H(value)}</span>
         <ChevronDown size={14} className="text-slate-400" />
       </button>
       {isOpen && (
         <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 shadow-lg rounded-xl max-h-48 overflow-y-auto py-1 animate-in fade-in">
           {hours.map(time => (
             <button key={time} type="button" onClick={() => { onChange(time); setIsOpen(false); }} className={`w-full text-left px-4 py-2 text-sm hover:bg-slate-50 transition-colors ${time === value ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700'}`}>
-              {time}
+              {format12H(time)}
             </button>
           ))}
         </div>
@@ -126,6 +135,13 @@ const ParkingMap = () => {
   const toggleDay = (dayId: number) => setSelectedDays(prev => prev.includes(dayId) ? prev.filter(d => d !== dayId) : [...prev, dayId]);
   const displayError = (msg: string) => { setErrorMessage(msg); setShowErrorModal(true); };
 
+  // Strict Reset Function for the Create/Edit Zone Modal
+  const resetZoneForm = () => {
+    setEditingZone(null);
+    setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
+    setShowCreateZoneModal(false);
+  };
+
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
@@ -138,32 +154,40 @@ const ParkingMap = () => {
     if (slot.status === 'occupied') return 'occupied';
     if (slot.status === 'maintenance') return 'maintenance';
     
-    // Optimistic UI Fallback
-    if (slot.status === 'reserved') return 'reserved';
+    // REMOVED: if (slot.status === 'reserved') return 'reserved';
+    // We remove the physical fallback so the map calculates Yellow vs Orange perfectly!
     
     const nowT = currentTime.getTime();
+    const sId = normalizeId(slot.id);
     
-    const isCurrentlyReserved = reservations?.some(r => {
-      // 1. Foolproof ID Matcher
-      const sId = String(slot.id).toLowerCase();
-      const matchId = String(r.space_id).toLowerCase() === sId || 
-                      String(r.space_code).toLowerCase() === sId || 
-                      String(r.slotId).toLowerCase() === sId || 
-                      String(r.spaceCode).toLowerCase() === sId;
-      if (!matchId) return false;
+    let isReservedNow = false;
+    let isUpcoming = false;
+    
+    reservations?.forEach(r => {
+      const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId || normalizeId(r.spaceCode) === sId;
+      if (!matchId) return;
       
-      // 2. Case-Insensitive Status Match
-      if (r.status?.toLowerCase() !== 'active') return false;
+      // Ignore if status isn't Active
+      if (r.status?.toLowerCase() !== 'active') return;
       
-      const rStart = new Date(r.start_at || r.start);
-      const rEnd = new Date(r.end_at || r.end);
-      if (isNaN(rStart.getTime()) || isNaN(rEnd.getTime())) return false; 
+      const rStart = new Date(r.start_at || r.start).getTime();
+      const rEnd = new Date(r.end_at || r.end).getTime();
+      if (isNaN(rStart) || isNaN(rEnd)) return; 
 
-      // Evaluates true if current time is within 30 mins before arrival, up until departure
-      return nowT >= (rStart.getTime() - 1800000) && nowT <= rEnd.getTime();
+      // ORANGE TRIGGER: Exactly 30 minutes before, until departure time
+      if (nowT >= (rStart - 1800000) && nowT <= rEnd) {
+        isReservedNow = true;
+      } 
+      // YELLOW TRIGGER: If it starts later today/tomorrow (within 24 hours)
+      else if (rStart > nowT && rStart <= nowT + (24 * 60 * 60 * 1000)) {
+        isUpcoming = true;
+      }
     });
 
-    return isCurrentlyReserved ? 'reserved' : 'available';
+    if (isReservedNow) return 'reserved';
+    if (isUpcoming) return 'upcoming';
+    
+    return 'available';
   };
 
   // --- Live Auto-Fill (Debounced) ---
@@ -174,8 +198,8 @@ const ParkingMap = () => {
     const timer = setTimeout(async () => {
       setIsAutofilling(true); setAutofillSuccess(false);
 
-      const localMatch = parkedVehicles?.find(v => v.plateNumber?.toUpperCase() === plate) || 
-                         reservations?.find(r => (r.plateNumber || r.plate_number)?.toUpperCase() === plate);
+      const localMatch = parkedVehicles?.find(v => normalizeId(v.plateNumber) === normalizeId(plate)) || 
+                         reservations?.find(r => normalizeId(r.plateNumber || r.plate_number) === normalizeId(plate));
       
       if (localMatch && (localMatch.brand || localMatch.model)) {
         setReserveForm(prev => ({ ...prev, brand: localMatch.brand || prev.brand, model: localMatch.model || prev.model, color: localMatch.color || prev.color, name: localMatch.name || localMatch.driver_name || prev.name, vehicleType: localMatch.vehicleType || localMatch.vehicle_type || prev.vehicleType }));
@@ -233,7 +257,6 @@ const ParkingMap = () => {
     let limit = new Date(endD);
     const payloads = [];
 
-    // Loop through the selected date range to create daily time window payloads
     while (current <= limit) {
       const day = current.getDay();
       if (selectedDays.length === 0 || selectedDays.includes(day)) {
@@ -258,7 +281,7 @@ const ParkingMap = () => {
       const pStart = new Date(payload.start_at as string).getTime();
       const pEnd = new Date(payload.end_at as string).getTime();
       const conflict = reservations?.find(r => {
-        const matchId = String(r.space_id) === String(reserveSlot.id) || r.space_code === reserveSlot.id || r.slotId === reserveSlot.id;
+        const matchId = normalizeId(r.space_id) === normalizeId(reserveSlot.id) || normalizeId(r.space_code) === normalizeId(reserveSlot.id) || normalizeId(r.slotId) === normalizeId(reserveSlot.id);
         if (!matchId) return false;
         if (r.status?.toLowerCase() !== 'active') return false;
         return (pStart < new Date(r.end_at || r.end).getTime() && pEnd > new Date(r.start_at || r.start).getTime()); 
@@ -266,14 +289,15 @@ const ParkingMap = () => {
       if (conflict) return displayError(`Time conflict! This slot is already booked on ${new Date(conflict.start_at || conflict.start).toLocaleDateString()}.`);
     }
 
-    // Force Optimistic UI if the booking is happening RIGHT NOW
+    // Force Optimistic UI (Turns Yellow or Orange depending on 30 min buffer)
     const nowCheck = new Date().getTime();
-    const startsNow = payloads.some(p => {
-      const pStart = new Date(p.start_at).getTime() - 1800000;
+    let optStatus = 'upcoming';
+    payloads.forEach(p => {
+      const pStart = new Date(p.start_at).getTime();
       const pEnd = new Date(p.end_at).getTime();
-      return nowCheck >= pStart && nowCheck <= pEnd;
+      if (nowCheck >= (pStart - 1800000) && nowCheck <= pEnd) optStatus = 'reserved';
     });
-    if (startsNow) updateSlotStatus(reserveSlot.id, 'reserved');
+    updateSlotStatus(reserveSlot.id, optStatus);
 
     try {
       const token = sessionStorage.getItem('token');
@@ -287,7 +311,7 @@ const ParkingMap = () => {
       await Promise.all(requests);
       refreshParkingData();
     } catch (err: any) {
-      updateSlotStatus(reserveSlot.id, 'available'); // Revert optimistic UI on fail
+      updateSlotStatus(reserveSlot.id, 'available'); // Revert optimistic UI
       return displayError(err.message || 'Error saving reservation due to a network issue.');
     }
 
@@ -324,61 +348,100 @@ const ParkingMap = () => {
   const [showCreateZoneModal, setShowCreateZoneModal] = useState(false);
   const [newZone, setNewZone] = useState({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
 
-  const getVehicleBySlot = (slotId: string) => parkedVehicles.find((v) => v.slot === slotId);
+  const getVehicleBySlot = (slotId: string) => parkedVehicles.find((v) => normalizeId(v.slot) === normalizeId(slotId));
 
   const handleSlotClick = (slot: any) => {
     const dynamicStatus = getDynamicSlotStatus(slot);
+    const sId = normalizeId(slot.id);
 
+    // ==========================================
+    // 1. OCCUPIED SLOT HANDLER (Handles Reservations AND Walk-ins)
+    // ==========================================
     if (dynamicStatus === 'occupied') {
-      const vehicle = getVehicleBySlot(slot.id);
-      const setInfo = (v: any) => { setSelectedSlotInfo({ ...slot, vehicle: v || { plateNumber: 'N/A', entryTime: null } }); setShowSlotModal(true); };
-      if (vehicle) return setInfo(vehicle);
+      const sId = normalizeId(slot.id);
+      
+      // A. Check memory for a "CheckedIn" reservation first
+      const checkedInRes = reservations?.find(r => {
+         const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
+         return matchId && r.status?.toLowerCase() === 'checkedin';
+      });
 
-      fetch('/api/checkout/parked-vehicles', { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` } })
-        .then((r) => (r.ok ? r.json() : []))
-        .then((list: any[]) => {
-          const v = list.find((x: any) => x.slot === slot.id);
-          setInfo(v ? { plateNumber: v.plateNumber, entryTime: v.entryTime, brand: v.brand, model: v.model, color: v.color } : null);
-        }).catch(() => setInfo(null));
+      // B. Check memory for a local Walk-in (from parkedVehicles context)
+      const localWalkIn = parkedVehicles?.find(v => normalizeId(v.slot) === sId);
+
+      // C. Determine initial plate for the background fetch
+      const plate = checkedInRes?.plate_number || checkedInRes?.plateNumber || localWalkIn?.plateNumber || 'N/A';
+
+      // D. Instantly open modal with best available data to prevent lag
+      setSelectedSlotInfo({
+         ...slot,
+         vehicleType: checkedInRes?.vehicle_type || localWalkIn?.vehicleType || slot.vehicleType || 'Car',
+         vehicle: {
+            plateNumber: plate,
+            entryTime: checkedInRes?.start_at || localWalkIn?.entryTime || null,
+            brand: checkedInRes?.brand || localWalkIn?.brand || 'Unknown',
+            model: checkedInRes?.model || localWalkIn?.model || 'Unknown',
+            color: checkedInRes?.color || localWalkIn?.color || 'Unknown',
+            name: checkedInRes?.name || checkedInRes?.driver_name || localWalkIn?.name || (plate !== 'N/A' ? 'Loading...' : 'Unknown Guest'),
+         }
+      });
+      setShowSlotModal(true);
+
+      // E. BACKGROUND FETCH: Get richest data from DB to fix "Unknown" or "Loading"
+      if (plate !== 'N/A') {
+         fetch(`/api/vehicles?plate=${plate}`, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` } })
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            const vData = Array.isArray(data) ? data[0] : data;
+            if (vData) {
+               setSelectedSlotInfo((prev: any) => ({
+                  ...prev,
+                  vehicle: {
+                     ...prev.vehicle,
+                     brand: vData.brand || prev.vehicle.brand,
+                     model: vData.model || prev.vehicle.model,
+                     color: vData.color || prev.vehicle.color,
+                     name: vData.name || vData.driver_name || prev.vehicle.name,
+                  }
+               }));
+            }
+          }).catch(err => console.error("Occupied fetch error:", err));
+      }
       return;
     }
 
-    if (dynamicStatus === 'reserved') {
-      // 1. Re-added explicit fetch from API to get all deeply joined DB fields!
-      fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, {
-        headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` }
-      })
+    // ==========================================
+    // 2. RESERVED & UPCOMING SLOT HANDLER
+    // ==========================================
+    if (dynamicStatus === 'reserved' || dynamicStatus === 'upcoming') {
+      // Find ANY active reservation for this slot to guarantee modal opens
+      let activeRes = reservations?.find(r => {
+        const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
+        return matchId && r.status?.toLowerCase() === 'active';
+      });
+
+      if (activeRes) { 
+        setSelectedReservation(activeRes); 
+        setShowReservationModal(true); 
+      } else {
+        // Fallback: Force query database if memory fails
+        fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` } })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          const apiRes = data?.reservation;
-          if (apiRes) {
-            setSelectedReservation(apiRes);
+          if (data?.reservation) {
+            setSelectedReservation(data.reservation);
             setShowReservationModal(true);
           } else {
-            // 2. Fallback to local memory if API is slow or errors
-            const nowT = currentTime.getTime();
-            const sId = String(slot.id).toLowerCase();
-            const localRes = reservations?.find(r => {
-              const matchId = String(r.space_id).toLowerCase() === sId || String(r.space_code).toLowerCase() === sId || String(r.slotId).toLowerCase() === sId || String(r.spaceCode).toLowerCase() === sId;
-              if (!matchId) return false;
-              if (r.status?.toLowerCase() !== 'active') return false;
-              const rStart = new Date(r.start_at || r.start).getTime();
-              const rEnd = new Date(r.end_at || r.end).getTime();
-              return nowT >= (rStart - 1800000) && nowT <= rEnd;
-            });
-
-            if (localRes) { 
-              setSelectedReservation(localRes); 
-              setShowReservationModal(true); 
-            } else { 
-              displayError("Could not retrieve reservation details from server."); 
-            }
+            displayError("Could not retrieve reservation details from server.");
           }
-        })
-        .catch(() => displayError("Network error while fetching reservation details."));
+        }).catch(() => displayError("Network error while fetching reservation details."));
+      }
       return;
     }
 
+    // ==========================================
+    // 3. AVAILABLE SLOT HANDLER
+    // ==========================================
     if (dynamicStatus === 'available') {
       setReserveSlot(slot);
       setReserveForm({ ...defaultReserveForm, vehicleType: slot.vehicleType || defaultReserveForm.vehicleType });
@@ -391,7 +454,7 @@ const ParkingMap = () => {
       const zoneMatch = slot.zone === zone;
       const vehicleMatch = filterVehicle === "All" || slot.vehicleType === filterVehicle;
       const dynamicStatus = getDynamicSlotStatus(slot);
-      const statusMatch = filterStatus === "All" || dynamicStatus === filterStatus;
+      const statusMatch = filterStatus === "All" || dynamicStatus === filterStatus || (filterStatus === 'reserved' && dynamicStatus === 'upcoming');
       return zoneMatch && vehicleMatch && statusMatch;
     });
   };
@@ -401,6 +464,7 @@ const ParkingMap = () => {
       case 'available':   return 'bg-green-500 hover:bg-green-600';
       case 'occupied':    return 'bg-red-500 hover:bg-red-600';
       case 'reserved':    return 'bg-orange-500 hover:bg-orange-600';
+      case 'upcoming':    return 'bg-yellow-400 hover:bg-yellow-500 text-slate-800'; 
       case 'maintenance': return 'bg-gray-700 hover:bg-gray-800';
       default:            return 'bg-gray-300';
     }
@@ -419,7 +483,8 @@ const ParkingMap = () => {
   const handleSaveZone = () => {
     if (editingZone) {
       updateZone(editingZone.id, newZone.vehicleType as VehicleType, newZone.rows, newZone.cols, newZone.name.trim() || `Zone ${editingZone.id}`);
-      setShowCreateZoneModal(false); setEditingZone(null); setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 }); return;
+      resetZoneForm();
+      return;
     }
     const typeLetterMap: Record<VehicleType, string> = { Motorcycle: 'M', Car: 'C', Van: 'V', Truck: 'T' };
     const typeLetter = typeLetterMap[newZone.vehicleType as VehicleType] || 'Z';
@@ -427,7 +492,7 @@ const ParkingMap = () => {
     const nextNum = (existingNums.length ? Math.max(...existingNums) : 0) + 1;
     const safeZoneId = `${typeLetter}${nextNum}`.toUpperCase();
     createZone(safeZoneId, newZone.vehicleType as VehicleType, newZone.rows, newZone.cols, newZone.name.trim() || `Zone ${safeZoneId}`);
-    setShowCreateZoneModal(false); setEditingZone(null); setNewZone({ name: '', vehicleType: 'Car', rows: 4, cols: 5 });
+    resetZoneForm();
   };
 
   const getAutoFillClass = (baseClass: string) => autofillSuccess ? `${baseClass} bg-green-50 border-green-400 ring-2 ring-green-100 text-green-900` : `${baseClass} bg-white border-slate-200 focus:ring-2 focus:ring-blue-500/20 text-slate-900`;
@@ -470,11 +535,17 @@ const ParkingMap = () => {
               <div className="flex items-center gap-6">
                 <div className="flex items-center gap-2"><div className="w-4 h-4 bg-green-500 rounded"></div><span className="text-sm text-gray-700">Available</span></div>
                 <div className="flex items-center gap-2"><div className="w-4 h-4 bg-red-500 rounded"></div><span className="text-sm text-gray-700">Occupied</span></div>
+                <div className="flex items-center gap-2"><div className="w-4 h-4 bg-yellow-400 rounded"></div><span className="text-sm text-gray-700">Upcoming</span></div>
                 <div className="flex items-center gap-2"><div className="w-4 h-4 bg-orange-500 rounded"></div><span className="text-sm text-gray-700">Reserved</span></div>
                 <div className="flex items-center gap-2"><div className="w-4 h-4 bg-gray-700 rounded"></div><span className="text-sm text-gray-700">Maintenance</span></div>
               </div>
             </div>
-            <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setShowCreateZoneModal(true)} className="ml-6 flex items-center gap-2 px-5 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors shadow-sm font-medium">
+            <motion.button 
+               whileHover={{ scale: 1.05 }} 
+               whileTap={{ scale: 0.95 }} 
+               onClick={resetZoneForm} 
+               className="ml-6 flex items-center gap-2 px-5 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors shadow-sm font-medium"
+            >
               <Plus size={18} /> Create Zone
             </motion.button>
           </div>
@@ -526,7 +597,7 @@ const ParkingMap = () => {
                     {zoneSlots.map((slot) => {
                       const dynamicStatus = getDynamicSlotStatus(slot);
                       return (
-                        <motion.button variants={slotVariants} whileHover={{ scale: dynamicStatus === 'occupied' || dynamicStatus === 'reserved' ? 1.1 : 1.05 }} whileTap={{ scale: dynamicStatus === 'occupied' || dynamicStatus === 'reserved' ? 0.95 : 0.95 }} key={slot.id} onClick={() => handleSlotClick(slot)} className={`aspect-square rounded-lg text-white font-medium text-sm transition-colors flex items-center justify-center shadow-sm ${getSlotStatusColor(dynamicStatus)}`} title={`${slot.id} - ${dynamicStatus}`}>
+                        <motion.button variants={slotVariants} whileHover={{ scale: dynamicStatus === 'occupied' || dynamicStatus === 'reserved' || dynamicStatus === 'upcoming' ? 1.1 : 1.05 }} whileTap={{ scale: dynamicStatus === 'occupied' || dynamicStatus === 'reserved' || dynamicStatus === 'upcoming' ? 0.95 : 0.95 }} key={slot.id} onClick={() => handleSlotClick(slot)} className={`aspect-square rounded-lg text-white font-medium text-sm transition-colors flex items-center justify-center shadow-sm ${getSlotStatusColor(dynamicStatus)}`} title={`${slot.id} - ${dynamicStatus}`}>
                           {getZoneIcon(zone.vehicleType)}
                         </motion.button>
                       );
@@ -561,9 +632,30 @@ const ParkingMap = () => {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 ml-1">Vehicle Type</label>
-                    <div className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-slate-900 font-medium">
-                      {selectedSlotInfo?.vehicleType || 'N/A'}
+                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 ml-1">Driver Name</label>
+                    <div className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-medium text-slate-900">
+                      {selectedSlotInfo?.vehicle?.name || selectedSlotInfo?.vehicle?.driver_name || 'N/A'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Vehicle Type</label>
+                    <div className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-700">
+                      {selectedSlotInfo?.vehicleType || selectedSlotInfo?.vehicle?.vehicleType || 'N/A'}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Brand & Model</label>
+                    <div className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-700">
+                      {selectedSlotInfo?.vehicle?.brand || 'Unknown'} {selectedSlotInfo?.vehicle?.model || ''}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Color</label>
+                    <div className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm text-slate-700">
+                      {selectedSlotInfo?.vehicle?.color || 'Unknown'}
                     </div>
                   </div>
                 </div>
@@ -617,7 +709,7 @@ const ParkingMap = () => {
         {/* --- WIDE DESIGN: Create / Edit Zone Modal --- */}
         <Modal 
           isOpen={showCreateZoneModal} 
-          onClose={() => setShowCreateZoneModal(false)}
+          onClose={resetZoneForm}
           size="wide"
         >
           <div className="flex flex-col md:flex-row min-h-[500px]">
@@ -655,7 +747,7 @@ const ParkingMap = () => {
               </div>
 
               <div className="pt-4 flex gap-4">
-                <button onClick={() => setShowCreateZoneModal(false)} className="flex-1 py-5 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-2xl font-black text-lg transition-all active:scale-[0.98]">
+                <button onClick={resetZoneForm} className="flex-1 py-5 bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-2xl font-black text-lg transition-all active:scale-[0.98]">
                   Cancel
                 </button>
                 <button onClick={handleSaveZone} disabled={!newZone.name.trim()} className="flex-1 py-5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black text-lg transition-all shadow-xl shadow-blue-100 active:scale-[0.98] disabled:opacity-50">
@@ -768,7 +860,7 @@ const ParkingMap = () => {
             <div className="flex-1 bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-500 p-10 text-white flex flex-col relative overflow-hidden">
               <Car size={200} className="absolute -right-12 -bottom-12 opacity-10 rotate-12 pointer-events-none" />
               <div className="mb-auto relative z-10">
-                <span className="text-blue-100 text-[10px] font-black uppercase tracking-[0.3em] opacity-80">Selected Slot</span>
+                <span className="text-blue-100 text-[10px] font-black uppercase tracking-[0.3em opacity-80">Selected Slot</span>
                 <h1 className="text-7xl font-black tracking-tighter mt-2">{reserveSlot?.id || "N/A"}</h1>
               </div>
 
