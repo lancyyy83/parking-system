@@ -921,7 +921,7 @@ const CheckIn = () => {
             onClick={() => { setShowSuccessModal(false); setCurrentStep(1); }} 
             className="w-full py-4 bg-green-600 text-white rounded-2xl font-bold text-lg hover:bg-green-700 transition-all shadow-xl shadow-green-100 active:scale-95"
           >
-            Continue to Map
+            Continue
           </button>
         </div>
       </Modal>
