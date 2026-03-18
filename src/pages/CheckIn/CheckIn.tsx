@@ -878,14 +878,23 @@ const CheckIn = () => {
           </button>
         </div>
       )}
-      <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)}>
-        <div className="text-center">
-          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full">
-            <span className="text-red-600 text-2xl font-bold">!</span>
+
+      {/* ERROR MODAL */}
+      <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)} size="sm">
+        <div className="text-center p-10">
+          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-6 bg-red-50 rounded-full border border-red-100">
+            <span className="text-red-500 text-3xl font-black">!</span>
           </div>
-          <h2 className="text-xl font-bold mb-2">Error</h2>
-          <p className="text-gray-600 mb-6">{errorMessage}</p>
-          <Button onClick={() => setShowErrorModal(false)} variant="modalButton" size="xl">OK</Button>
+          <h2 className="text-2xl font-black text-slate-800 mb-2 tracking-tighter">Action Failed</h2>
+          <p className="text-slate-500 text-sm mb-8 leading-relaxed">
+            {errorMessage || "Something went wrong. Please check your connection and try again."}
+          </p>
+          <Button 
+            onClick={() => setShowErrorModal(false)} 
+            className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-lg hover:bg-black transition-all active:scale-95"
+          >
+            Acknowledge
+          </Button>
         </div>
       </Modal>
 
@@ -894,11 +903,26 @@ const CheckIn = () => {
         onClose={() => setShowPrintModal(false)}
       />
 
-      <Modal isOpen={showSuccessModal} onClose={() => { setShowSuccessModal(false); setCurrentStep(1); }}>
-        <div className="text-center">
-          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-green-100 rounded-full"><Check size={32} className="text-green-600" /></div>
-          <h2 className="text-xl font-bold mb-2">Check-In Successful</h2>
-          <button onClick={() => { setShowSuccessModal(false); setCurrentStep(1); }} className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 cursor-pointer">Continue</button>
+      {/* SUCCESS MODAL */}
+      <Modal 
+        isOpen={showSuccessModal} 
+        onClose={() => { setShowSuccessModal(false); setCurrentStep(1); }} 
+        size="sm"
+      >
+        <div className="text-center p-10">
+          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-6 bg-green-50 rounded-full border border-green-100">
+            <Check size={32} className="text-green-600" strokeWidth={3} />
+          </div>
+          <h2 className="text-2xl font-black text-slate-800 mb-2 tracking-tighter">Check-In Ready</h2>
+          <p className="text-slate-500 text-sm mb-8 leading-relaxed">
+            The vehicle has been successfully parked. The slot status is now updated on the map.
+          </p>
+          <button 
+            onClick={() => { setShowSuccessModal(false); setCurrentStep(1); }} 
+            className="w-full py-4 bg-green-600 text-white rounded-2xl font-bold text-lg hover:bg-green-700 transition-all shadow-xl shadow-green-100 active:scale-95"
+          >
+            Continue to Map
+          </button>
         </div>
       </Modal>
       

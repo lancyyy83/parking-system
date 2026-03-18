@@ -308,9 +308,9 @@ const AuditTrails = () => {
       </PageWrapper>
 
       {/* --- FIX: UPDATED USER-FRIENDLY MODAL --- */}
-      <Modal isOpen={!!selectedLog} onClose={() => setSelectedLog(null)}>
+      <Modal isOpen={!!selectedLog} onClose={() => setSelectedLog(null)} size="lg">
         {selectedLog && (
-          <div className="text-left w-full max-w-2xl">
+          <div className="text-left w-full p-6 md:p-8">
             <div className="flex items-center justify-between border-b pb-4 mb-4">
               <div>
                 <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">

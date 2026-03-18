@@ -12,7 +12,7 @@ import {
   ReceiptText,
   AlertTriangle,
   History,
-  LogOut
+  LogOut,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import Modal from '../../components/Modal';
@@ -483,40 +483,115 @@ const CheckOut = () => {
         </div>
 
         {/* Receipt Modal */}
-        <Modal isOpen={showReceiptModal} onClose={() => setShowReceiptModal(false)}>
-          <div className="text-left font-mono p-4 bg-gray-50 rounded-lg">
-            <div className="text-center border-b-2 border-dashed border-gray-300 pb-4 mb-6">
-              <h2 className="font-black text-xl text-gray-900">PARKING RECEIPT</h2>
-              <p className="text-[10px] text-gray-400 uppercase mt-1">Official Payment Record</p>
+        <Modal isOpen={showReceiptModal} onClose={() => setShowReceiptModal(false)} size="md">
+          <div className="text-left font-mono p-8 bg-white rounded-[2rem]">
+            {/* Header */}
+            <div className="text-center border-b-2 border-dashed border-slate-200 pb-6 mb-6">
+              <h2 className="font-black text-2xl text-slate-900 tracking-tighter">PARKING RECEIPT</h2>
+              <p className="text-[10px] text-slate-400 uppercase tracking-widest mt-1">Official Transaction Record</p>
             </div>
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between uppercase"><span>Plate</span> <span className="font-bold">{selectedVehicle?.plateNumber}</span></div>
-              <div className="flex justify-between border-t border-gray-200 pt-3"><span>Entry</span> <span>{selectedVehicle && formatDateTime(selectedVehicle.entryTime)}</span></div>
-              <div className="flex justify-between"><span>Duration</span> <span className="font-bold">{selectedVehicle && calculateDuration(selectedVehicle.entryTime)}</span></div>
-              <div className="border-t border-gray-200 pt-3 space-y-1">
-                <div className="flex justify-between text-xs text-gray-500"><span>Base Fee</span> <span>₱{feeDetails.base.toFixed(2)}</span></div>
-                {feeDetails.hourly > 0 && <div className="flex justify-between text-xs text-gray-500"><span>Hourly Ext.</span> <span>₱{feeDetails.hourly.toFixed(2)}</span></div>}
-                {feeDetails.penalty > 0 && <div className="flex justify-between text-xs text-red-500 font-bold"><span>Overnight Pen.</span> <span>₱{feeDetails.penalty.toFixed(2)}</span></div>}
+
+            <div className="space-y-4 text-sm text-slate-600">
+              {/* SECTION: VEHICLE & LOCATION */}
+              <div className="space-y-2 pb-4 border-b border-slate-100">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Plate Number</span>
+                  <span className="font-black text-lg text-slate-900">{selectedVehicle?.plateNumber}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Vehicle Type</span>
+                  <span className="font-bold text-slate-700">{selectedVehicle?.vehicleType || 'Car'}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Parking Slot</span>
+                  <span className="font-bold text-blue-600 px-2 py-0.5 bg-blue-50 rounded-md border border-blue-100">
+                    {selectedVehicle?.slot || 'N/A'}
+                  </span>
+                </div>
               </div>
-              <div className="flex justify-between font-black text-xl border-t-2 border-dashed border-gray-300 pt-6 mt-6">
-                <span>TOTAL PAID</span> 
-                <span>₱{feeDetails.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+
+              {/* SECTION: TIMING */}
+              <div className="space-y-2 py-2">
+                <div className="flex justify-between text-xs">
+                  <span>Entry Time</span>
+                  <span className="font-medium text-slate-800">{selectedVehicle && formatDateTime(selectedVehicle.entryTime)}</span>
+                </div>
+                <div className="flex justify-between text-xs">
+                  <span>Exit Time</span>
+                  <span className="font-medium text-slate-800">{formatDateTime(new Date().toISOString())}</span>
+                </div>
+                <div className="flex justify-between items-center pt-2">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Total Duration</span>
+                  <span className="font-black text-slate-900">{selectedVehicle && calculateDuration(selectedVehicle.entryTime)}</span>
+                </div>
+              </div>
+
+              {/* SECTION: FEES */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-2">
+                <div className="flex justify-between text-[11px] uppercase font-bold text-slate-400">
+                  <span>Description</span>
+                  <span>Amount</span>
+                </div>
+                <div className="h-px bg-slate-200 my-1"></div>
+                <div className="flex justify-between text-xs">
+                  <span>Base Fee (First 4hrs)</span>
+                  <span>₱{feeDetails.base.toFixed(2)}</span>
+                </div>
+                {feeDetails.hourly > 0 && (
+                  <div className="flex justify-between text-xs">
+                    <span>Hourly Extension</span>
+                    <span>₱{feeDetails.hourly.toFixed(2)}</span>
+                  </div>
+                )}
+                {feeDetails.penalty > 0 && (
+                  <div className="flex justify-between text-xs text-red-500 font-bold">
+                    <span>Overnight Penalty</span>
+                    <span>₱{feeDetails.penalty.toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* TOTAL */}
+              <div className="flex justify-between items-baseline border-t-2 border-dashed border-slate-200 pt-6 mt-6">
+                <span className="font-black text-slate-400 text-xs uppercase tracking-widest">TOTAL PAID</span>
+                <span className="font-black text-3xl text-slate-900 tracking-tighter">
+                  ₱{feeDetails.total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
               </div>
             </div>
-            <button onClick={confirmCheckOut} className="w-full mt-10 py-5 bg-green-600 text-white rounded-xl font-black text-lg hover:bg-green-700 shadow-xl shadow-green-100 flex items-center justify-center gap-3">
-              <CheckCircle2 size={24} /> Confirm & Complete
-            </button>
+
+            {/* ACTIONS */}
+            <div className="mt-10 space-y-3">
+              <button 
+                onClick={confirmCheckOut} 
+                className="w-full py-5 bg-green-600 text-white rounded-2xl font-black text-xl hover:bg-green-700 shadow-xl shadow-green-100 transition-all active:scale-[0.98] flex items-center justify-center gap-3"
+              >
+                <CheckCircle2 size={24} /> Confirm & Complete
+              </button>
+            </div>
           </div>
         </Modal>
 
         {/* Success Modal */}
-        <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)}>
-          <div className="text-center py-8">
-            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
-              <CheckCircle2 size={56} strokeWidth={3} />
+        <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)} size="sm">
+          <div className="text-center p-10"> {/* Added more padding */}
+            <motion.div 
+              initial={{ scale: 0 }} 
+              animate={{ scale: 1 }} 
+              className="w-20 h-20 bg-green-50 text-green-600 rounded-full flex items-center justify-center mx-auto mb-8 border border-green-100 shadow-sm"
+            >
+              <CheckCircle2 size={40} strokeWidth={3} />
             </motion.div>
-            <h2 className="text-3xl font-black text-gray-900 mb-3">Payment Secured!</h2>
-            <button onClick={() => setShowSuccessModal(false)} className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold text-lg">Continue</button>
+            <h2 className="text-3xl font-black text-slate-900 mb-3 tracking-tighter">Payment Secured</h2>
+            <p className="text-slate-500 text-sm mb-8">
+              The transaction is complete and the slot has been released.
+            </p>
+            <button 
+              onClick={() => setShowSuccessModal(false)} 
+              className="w-full py-4 bg-slate-900 hover:bg-black text-white rounded-2xl font-bold text-lg transition-all shadow-xl active:scale-95"
+            >
+              Return to List
+            </button>
           </div>
         </Modal>
 
