@@ -112,6 +112,7 @@ const ShadcnDateOnlyPicker = ({ value, onChange, placeholder }: { value: string,
 const ParkingMap = () => {
   const defaultReserveForm = {
     name: '', plateNumber: '', vehicleType: 'Car', brand: '', model: '', color: '', schedule: '', 
+    bookingType: 'one-time',
     startDate: new Date().toISOString().split('T')[0], 
     endDate: new Date().toISOString().split('T')[0],
     startTime: '09:00',
@@ -230,121 +231,70 @@ const ParkingMap = () => {
   const handleReserve = async () => {
       if (!reserveSlot) return;
       const plateToSave = reserveForm.plateNumber.trim().toUpperCase();
-      if (!plateToSave) return displayError("Plate Number is required to make a reservation.");
+      if (!plateToSave) return displayError("Plate Number is required.");
 
-      // 1. Setup Dates
       const startD = new Date(reserveForm.startDate + 'T00:00:00');
       const endD = new Date(reserveForm.endDate + 'T00:00:00');
       const [sH, sM] = reserveForm.startTime.split(':').map(Number);
       const [eH, eM] = reserveForm.endTime.split(':').map(Number);
 
-      if (endD < startD) return displayError('End Date cannot be before Start Date.');
+      // Generate a unique Series ID for this batch
+      const series_id = reserveForm.bookingType === 'monthly' ? `SERIES-${Date.now()}-${Math.floor(Math.random() * 1000)}`: null;
 
-      // 2. Setup User & Payload
-      let userId = sessionStorage.getItem('userId');
-      const token = sessionStorage.getItem('token');
-      
-      if (!userId && token) {
-        try { 
-          const decoded = JSON.parse(atob(token.split('.')[1])); 
-          if (decoded?.id != null) userId = String(decoded.id); 
-        } catch (e) {}
-      }
-
-      const basePayload: Record<string, unknown> = {
-        space_code: reserveSlot.id, 
-        status: 'Active', 
-        name: reserveForm.name || null, 
-        plate_number: plateToSave,
-        vehicle_type: reserveForm.vehicleType || 'Car', 
-        brand: reserveForm.brand || null, 
-        model: reserveForm.model || null,
-        color: reserveForm.color || null, 
-        notes: reserveForm.schedule || null,
-        user_id: userId ? Number(userId) : null
-      };
-
-      // 3. Create Daily Payloads (Handling Overnight correctly)
-      let current = new Date(startD);
-      const payloads = [];
+      const dates = [];
+      const current = new Date(startD);
 
       while (current <= endD) {
         const day = current.getDay();
         if (selectedDays.length === 0 || selectedDays.includes(day)) {
-          const specificStart = new Date(current);
-          specificStart.setHours(sH, sM, 0, 0);
-          
-          const specificEnd = new Date(current);
-          specificEnd.setHours(eH, eM, 0, 0);
+          const s = new Date(current);
+          s.setHours(sH, sM, 0, 0);
+          const e = new Date(current);
+          e.setHours(eH, eM, 0, 0);
+          if (e <= s) e.setDate(e.getDate() + 1);
 
-          if (specificEnd <= specificStart) {
-            specificEnd.setDate(specificEnd.getDate() + 1);
-          }
-
-          payloads.push({
-            ...basePayload,
-            start_at: specificStart.toISOString(), 
-            end_at: specificEnd.toISOString()
-          });
+          dates.push({ start_at: s.toISOString(), end_at: e.toISOString() });
         }
         current.setDate(current.getDate() + 1);
       }
 
-      if (payloads.length === 0) return displayError("No valid days found in your selected date range.");
+      if (dates.length === 0) return displayError("No valid days selected.");
 
-      // 4. CONFLICT CHECKING (Slot AND Plate Number)
-      for (const payload of payloads) {
-        const pStart = new Date(payload.start_at as string).getTime();
-        const pEnd = new Date(payload.end_at as string).getTime();
-        
-        for (const r of (reservations || [])) {
-          if (r.status?.toLowerCase() !== 'active') continue;
-          
-        const rStart = new Date(r.start_at || r.start || "").getTime();
-        const rEnd = new Date(r.end_at || r.end || "").getTime();
-          
-          // If the times overlap...
-          if (pStart < rEnd && pEnd > rStart) {
-            
-            // Check A: Is the specific SLOT taken?
-            const matchId = normalizeId(r.space_id) === normalizeId(reserveSlot.id) || 
-                            normalizeId(r.space_code) === normalizeId(reserveSlot.id);
-            if (matchId) {
-              return displayError(`Time conflict! Slot ${reserveSlot.id} is already booked on ${new Date(pStart).toLocaleDateString()}.`);
-            }
-
-            // Check B: Is this PLATE already booked elsewhere?
-            const rPlate = (r.plate_number || r.plateNumber || '').toUpperCase();
-            if (rPlate === plateToSave) {
-              const bookedSlot = r.space_code || r.space_id || 'another slot';
-              return displayError(`Double Booking! Vehicle ${plateToSave} already has a reservation during this time in slot ${bookedSlot}.`);
-            }
-          }
-        }
-      }
-
-      // 5. Send Data
       try {
-        const requests = payloads.map(payload => 
-          fetch('/api/reservations', { 
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, 
-            body: JSON.stringify(payload),
-          }).then(async res => {
-            if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || 'Failed to save a reservation'); }
-            return res;
-          })
-        );
-        await Promise.all(requests);
+        const token = sessionStorage.getItem('token');
+        // CHANGE: Send to /api/reservations/bulk
+        const res = await fetch('/api/reservations/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            dates,
+            series_id,
+            booking_type: reserveForm.bookingType,
+            lot_id: reserveSlot.lot_id,
+            space_code: reserveSlot.id,
+            plate_number: plateToSave,
+            name: reserveForm.name,
+            vehicle_type: reserveForm.vehicleType,
+            brand: reserveForm.brand,
+            model: reserveForm.model,
+            color: reserveForm.color,
+            notes: reserveForm.schedule
+          }),
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || 'Failed to save reservations');
+        }
+
         refreshParkingData();
-        setShowReserveModal(false); 
-        setReserveSlot(null); 
-        setReserveForm(defaultReserveForm); 
-        setSelectedDays([]); 
+        setShowReserveModal(false);
+        setReserveForm(defaultReserveForm);
+        setSelectedDays([]);
       } catch (err: any) {
-        return displayError(err.message || 'Error saving reservation.');
+        displayError(err.message);
       }
-    };
+  };
 
   const handleCancelClick = () => setShowCancelConfirmModal(true);
   const confirmCancelReservation = async () => {
@@ -675,6 +625,7 @@ const ParkingMap = () => {
                     <div className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-mono font-bold uppercase text-slate-900">
                       {selectedSlotInfo?.vehicle?.plateNumber || 'N/A'}
                     </div>
+                  
                   </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 ml-1">Driver Name</label>
@@ -832,7 +783,8 @@ const ParkingMap = () => {
               </div>
 
               <div className="space-y-6 flex-grow">
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-3 gap-6">
+
                   <div className="space-y-2 relative">
                     <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Plate Number</label>
                     <div className="relative">
@@ -843,10 +795,47 @@ const ParkingMap = () => {
                       </div>
                     </div>
                   </div>
+
                   <div className="space-y-2">
                     <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">Driver Name</label>
                     <input type="text" placeholder="Add name" value={reserveForm.name} onChange={(e) => setReserveForm({ ...reserveForm, name: e.target.value })} className={getAutoFillClass("w-full px-5 py-4 border rounded-2xl transition-all duration-500 outline-none")} />
                   </div>
+
+                  <div className="space-y-2 mb-6">
+                    <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600 ml-1">
+                      Booking Plan
+                    </label>
+                    <div className="flex p-1 bg-slate-100 rounded-xl gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setReserveForm({ ...reserveForm, bookingType: 'one-time', endDate: reserveForm.startDate })}
+                        className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
+                          reserveForm.bookingType === 'one-time' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                        }`}
+                      >
+                        One-time Visit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const end = new Date(reserveForm.startDate);
+                          end.setMonth(end.getMonth() + 1); 
+                          setReserveForm({ 
+                            ...reserveForm, 
+                            bookingType: 'monthly',
+                            endDate: end.toISOString().split('T')[0] 
+                          });
+                        }}
+                        className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
+                          reserveForm.bookingType === 'monthly' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                        }`}
+                      >
+                        Monthly Reservation
+                      </button>
+                    </div>
+                  </div>
+
+
                 </div>
 
                 <div className="grid grid-cols-3 gap-4">
@@ -865,15 +854,31 @@ const ParkingMap = () => {
                 </div>
 
                 <div className="grid grid-cols-11 gap-4 items-center bg-blue-50 p-6 rounded-t-[2rem] border border-blue-100 border-b-0 pb-4">
-                  <div className="col-span-5 space-y-2 relative">
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-blue-400 ml-1">Start Date</label>
-                    <ShadcnDateOnlyPicker value={reserveForm.startDate} onChange={(val: string) => setReserveForm({ ...reserveForm, startDate: val })} placeholder="Select Start Date" />
+                  <div className={reserveForm.bookingType === 'monthly' ? "col-span-5 space-y-2" : "col-span-11 space-y-2"}>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-blue-400 ml-1">
+                      {reserveForm.bookingType === 'monthly' ? 'Start Date' : 'Reservation Date'}
+                    </label>
+                    <ShadcnDateOnlyPicker 
+                      value={reserveForm.startDate} 
+                      onChange={(val) => setReserveForm({ ...reserveForm, startDate: val, endDate: reserveForm.bookingType === 'one-time' ? val : reserveForm.endDate })} 
+                      placeholder="Select Date" 
+                    />
                   </div>
-                  <div className="col-span-1 text-center pt-5 text-blue-300 font-bold text-xs uppercase">To</div>
-                  <div className="col-span-5 space-y-2 relative">
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-blue-400 ml-1">End Date</label>
-                    <ShadcnDateOnlyPicker value={reserveForm.endDate} onChange={(val: string) => setReserveForm({ ...reserveForm, endDate: val })} placeholder="Select End Date" />
-                  </div>
+
+                  {/* ONLY SHOW "TO" and "END DATE" IF MONTHLY */}
+                  {reserveForm.bookingType === 'monthly' && (
+                    <>
+                      <div className="col-span-1 text-center pt-5 text-blue-300 font-bold text-xs uppercase">To</div>
+                      <div className="col-span-5 space-y-2 relative">
+                        <label className="text-[10px] font-bold uppercase tracking-widest text-blue-400 ml-1">End Date</label>
+                        <ShadcnDateOnlyPicker 
+                          value={reserveForm.endDate} 
+                          onChange={(val: string) => setReserveForm({ ...reserveForm, endDate: val })} 
+                          placeholder="Select End Date" 
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-11 gap-4 items-center bg-slate-50 p-6 rounded-b-[2rem] border border-slate-100 pt-4">

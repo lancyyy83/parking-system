@@ -6,12 +6,15 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import base64
 import re
+import os
 
 app = Flask(__name__)
 CORS(app)
 
 # --- INITIALIZATION ---
-MODEL_PATH = './model/anpr_best.pt' 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "model", "anpr_best.pt")
+
 model = YOLO(MODEL_PATH)
 # Set gpu=True if you have an NVIDIA GPU with CUDA configured
 reader = easyocr.Reader(['en'], gpu=False)

@@ -4,14 +4,16 @@ import { authenticateToken } from './authmiddleware.js'
 
 const router = express.Router()
 
-// Create a reservation
+// Create a Single Reservation
 router.post('/', authenticateToken, async (req, res) => {
   const body = req.body || {}
   const {
     lot_id, space_code, space_id: body_space_id, start_at, end_at, status, name, 
-    plate_number, vehicle_type, brand, model, color, notes, user_id
+    plate_number, vehicle_type, brand, model, color, notes, user_id, 
+    series_id, booking_type // Added these
   } = body
 
+  // Validation
   if (!space_code && (body_space_id == null || lot_id == null)) {
     return res.status(400).json({ error: 'Either space_code or both space_id and lot_id are required' })
   }
@@ -38,7 +40,7 @@ router.post('/', authenticateToken, async (req, res) => {
     let resolved_lot_id = lot_id != null ? lot_id : null
     let allowedType = null;
 
-    // 1. Resolve Space ID
+    // 1. Resolve Space ID and LOT ID (This fixes your null lot_id error)
     if (space_code) {
       const spaceResult = await client.query(
         `SELECT ps.space_id, ps.lot_id, pl.vehicle_type AS allowed_type 
@@ -46,15 +48,18 @@ router.post('/', authenticateToken, async (req, res) => {
          WHERE ps.space_code = $1 LIMIT 1`, [space_code]
       )
       if (spaceResult.rows.length === 0) throw new Error('Parking space not found');
+      
       allowedType = spaceResult.rows[0].allowed_type;
       space_id = spaceResult.rows[0].space_id;
+      // If lot_id was null in the request, we use the one from the database
       resolved_lot_id = resolved_lot_id != null ? resolved_lot_id : spaceResult.rows[0].lot_id;
     }
+
+    if (!resolved_lot_id) throw new Error('Lot ID is required but could not be resolved.');
 
     // 2. Resolve/Update Vehicle
     let vehicle_id;
     let actual_vehicle_type = vehicle_type || 'Car'; 
-
     const vCheck = await client.query(`SELECT vehicle_id, vehicle_type FROM public.vehicle WHERE plate_number = $1 LIMIT 1`, [plate_number]);
 
     if (vCheck.rows.length > 0) {
@@ -74,10 +79,6 @@ router.post('/', authenticateToken, async (req, res) => {
       vehicle_id = vInsert.rows[0].vehicle_id;
     }
 
-    if (allowedType && String(allowedType).trim().toLowerCase() !== String(actual_vehicle_type).trim().toLowerCase()) {
-      throw new Error(`Reservation Denied: Plate ${plate_number} is registered as a ${actual_vehicle_type}.`);
-    }
-
     // 3. Strict Overlap Check
     const overlapCheck = await client.query(
       `SELECT reservation_id FROM public.reservation 
@@ -85,15 +86,13 @@ router.post('/', authenticateToken, async (req, res) => {
       [space_id, endDate, startDate]
     );
 
-    if (overlapCheck.rows.length > 0) throw new Error('This slot is already reserved during the requested time period.');
+    if (overlapCheck.rows.length > 0) throw new Error('This slot is already reserved.');
 
-    // 4. Create Reservation
+    // 4. Create Reservation (Including lot_id and series_id)
     const result = await client.query(`
-      INSERT INTO public.reservation (lot_id, space_id, vehicle_id, user_id, start_at, end_at, status, notes, name) 
-      VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'Active'), $8, $9) RETURNING *
-    `, [resolved_lot_id, space_id, vehicle_id, user_id || null, startDate, endDate, status, notes || null, name || null]);
-
-    // Note: We NO LONGER update the physical parkingspace status here. The frontend map calculates it dynamically!
+      INSERT INTO public.reservation (lot_id, space_id, vehicle_id, user_id, start_at, end_at, status, notes, name, series_id) 
+      VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'Active'), $8, $9, $10) RETURNING *
+    `, [resolved_lot_id, space_id, vehicle_id, user_id || null, startDate, endDate, status, notes || null, name || null, series_id || null]);
 
     await client.query('COMMIT');
     return res.status(201).json({ success: true, reservation: result.rows[0] });
@@ -105,6 +104,149 @@ router.post('/', authenticateToken, async (req, res) => {
     client.release();
   }
 })
+
+/**
+ * BULK RESERVATION SYSTEM
+ * Handles both Single (One-time) and Series (Monthly/Weekly) bookings.
+ * Ensures Atomic transactions (All days succeed or none do).
+ */
+router.post('/bulk', authenticateToken, async (req, res) => {
+  const { 
+    dates,           // Array of { start_at, end_at }
+    lot_id, 
+    space_id, 
+    space_code, 
+    plate_number, 
+    vehicle_type, 
+    name, 
+    series_id, 
+    user_id, 
+    brand, 
+    model, 
+    color, 
+    notes,
+    booking_type    // 'one-time' or 'monthly'
+  } = req.body;
+
+  // 1. Basic Validation
+  if (!dates || !Array.isArray(dates) || dates.length === 0) {
+    return res.status(400).json({ error: 'An array of dates is required' });
+  }
+  if (!plate_number) return res.status(400).json({ error: 'Plate number is required' });
+
+  const client = await pool.connect();
+  
+  try {
+    await client.query('BEGIN');
+
+    // Set auditing context if your DB uses the current_user_id trigger
+    const currentUserId = req.user?.user_id || req.user?.id;
+    if (currentUserId) {
+      await client.query(`SET LOCAL myapp.current_user_id = '${currentUserId}'`);
+    }
+
+    // 2. Resolve IDs (Space and Lot)
+    let resolvedSpaceId = space_id;
+    let resolvedLotId = lot_id;
+
+    // If only space_code is provided (standard for the Map), look up the IDs
+    if (space_code) {
+      const sRes = await client.query(
+        `SELECT ps.space_id, ps.lot_id 
+         FROM public.parkingspace ps 
+         WHERE ps.space_code = $1 LIMIT 1`, 
+        [space_code]
+      );
+      if (sRes.rows.length === 0) throw new Error(`Parking space ${space_code} not found.`);
+      resolvedSpaceId = sRes.rows[0].space_id;
+      resolvedLotId = resolvedLotId || sRes.rows[0].lot_id;
+    }
+
+    if (!resolvedLotId) throw new Error('Lot ID could not be resolved. Check slot configuration.');
+
+    // 3. Resolve/Update Vehicle
+    let vehicle_id;
+    const vCheck = await client.query(`SELECT vehicle_id FROM public.vehicle WHERE plate_number = $1 LIMIT 1`, [plate_number]);
+    
+    if (vCheck.rows.length > 0) {
+      vehicle_id = vCheck.rows[0].vehicle_id;
+      // Update details if they provided brand/model/color
+      if (brand || model || color) {
+        await client.query(
+          `UPDATE public.vehicle SET brand = COALESCE($1, brand), model = COALESCE($2, model), color = COALESCE($3, color) WHERE vehicle_id = $4`,
+          [brand || null, model || null, color || null, vehicle_id]
+        );
+      }
+    } else {
+      const vIns = await client.query(
+        `INSERT INTO public.vehicle (plate_number, vehicle_type, brand, model, color) VALUES ($1, $2, $3, $4, $5) RETURNING vehicle_id`,
+        [plate_number, vehicle_type || 'Car', brand || null, model || null, color || null]
+      );
+      vehicle_id = vIns.rows[0].vehicle_id;
+    }
+
+    // 4. Create the Parent Series Record (FIXES THE FOREIGN KEY ERROR)
+    // We only create this if it's a series or if your DB strictly requires it for one-time bookings
+    if (series_id) {
+      const seriesStart = new Date(dates[0].start_at);
+      const seriesEnd = new Date(dates[dates.length - 1].end_at);
+
+      await client.query(`
+        INSERT INTO public.reservation_series (series_id, user_id, plan_type, start_date, end_date)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (series_id) DO NOTHING
+      `, [
+        series_id, 
+        user_id || null, 
+        booking_type === 'monthly' ? 'Monthly' : 'One-time', 
+        seriesStart, 
+        seriesEnd
+      ]);
+    }
+
+    // 5. Insert Loop with Conflict Checking
+    const results = [];
+    for (const slot of dates) {
+      const start = new Date(slot.start_at);
+      const end = new Date(slot.end_at);
+
+      // Strict Overlap Check for this specific slot and time
+      const overlap = await client.query(
+        `SELECT 1 FROM public.reservation 
+         WHERE space_id = $1 AND status = 'Active' AND start_at < $2 AND end_at > $3 LIMIT 1`,
+        [resolvedSpaceId, end, start]
+      );
+
+      if (overlap.rows.length > 0) {
+        throw new Error(`Conflict detected on ${start.toLocaleDateString()}. This slot is already booked.`);
+      }
+
+      const resInsert = await client.query(`
+        INSERT INTO public.reservation (lot_id, space_id, vehicle_id, user_id, start_at, end_at, name, series_id, status, notes)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Active', $9)
+        RETURNING reservation_id
+      `, [resolvedLotId, resolvedSpaceId, vehicle_id, user_id || null, start, end, name, series_id || null, notes]);
+      
+      results.push(resInsert.rows[0].reservation_id);
+    }
+
+    // 6. Finalize Transaction
+    await client.query('COMMIT');
+    res.status(201).json({ 
+      success: true, 
+      count: results.length, 
+      series_id: series_id,
+      message: `${results.length} reservation(s) created successfully.` 
+    });
+
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error("Bulk Reservation Error:", err.message);
+    res.status(400).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
 
 // Active & By-Plate Lookups
 router.get('/by-plate', authenticateToken, async (req, res) => {
