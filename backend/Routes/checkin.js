@@ -331,6 +331,37 @@ router.post('/ai-entry', async (req, res) => {
     }
 });
 
+// --- GET ACTIVE SESSIONS FOR PARKING MAP ---
+router.get('/parking/active-sessions', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT 
+          ps.space_code AS slot,
+          v.plate_number AS "plateNumber",
+          v.vehicle_type AS "vehicleType",
+          v.brand,
+          v.model,
+          v.color,
+          ce.occurred_at AS "entryTime",
+          r.name AS "driver_name"
+      FROM parkingspace ps
+      JOIN checkinevent ce ON ps.space_id = ce.space_id
+      JOIN vehicle v ON ce.vehicle_id = v.vehicle_id
+      LEFT JOIN reservation r ON ce.reservation_id = r.reservation_id
+      WHERE LOWER(ps.status) = 'occupied' 
+        AND ce.event_type = 'Entry'
+        AND ce.checkin_id = (
+            SELECT MAX(checkin_id) FROM checkinevent WHERE space_id = ps.space_id AND event_type = 'Entry'
+        );
+    `);
+    
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Error fetching active sessions:", error);
+    res.status(500).json({ error: 'Failed to fetch active sessions' });
+  }
+});
+
 router.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 
 
+
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
@@ -28,7 +29,15 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
 }
 
 const containerVariants = { hidden: {}, show: { transition: { staggerChildren: 0.03 } } };
-const slotVariants = { hidden: { opacity: 0, scale: 0.6, y: 10 }, show: { opacity: 1, scale: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 18 } } };
+const slotVariants: Variants = { 
+  hidden: { opacity: 0, scale: 0.6, y: 10 }, 
+  show: { 
+    opacity: 1, 
+    scale: 1, 
+    y: 0, 
+    transition: { type: "spring", stiffness: 300, damping: 18 } 
+  } 
+};
 
 const normalizeId = (id: string | number | undefined | null) => {
   if (!id) return '';
@@ -195,6 +204,19 @@ const ParkingMap = () => {
     return 'available';
   };
 
+  useEffect(() => {
+    if (showReservationModal && selectedReservation) {
+      const currentId = selectedReservation.reservation_id || selectedReservation.id;
+      const stillActive = reservations.some(r => 
+        (r.reservation_id || r.id) === currentId && r.status?.toLowerCase() === 'active'
+      );
+      if (!stillActive) {
+        setShowReservationModal(false);
+        setSelectedReservation(null);
+      }
+    }
+  }, [reservations, showReservationModal, selectedReservation]);
+
   // --- Live Auto-Fill (Debounced) ---
   useEffect(() => {
     const plate = reserveForm.plateNumber?.trim().toUpperCase() || '';
@@ -328,124 +350,135 @@ const ParkingMap = () => {
 
   const getVehicleBySlot = (slotId: string) => parkedVehicles.find((v) => normalizeId(v.slot) === normalizeId(slotId));
 
-  const handleSlotClick = (slot: any) => {
+
+  const handleSlotClick = (slot: Slot) => {
     const dynamicStatus = getDynamicSlotStatus(slot);
     const sId = normalizeId(slot.id);
+    const now = new Date();
 
-// ==========================================
-    // 1. OCCUPIED SLOT HANDLER
-    // ==========================================
-    if (dynamicStatus === 'occupied') {
-      // A. Try to find a Reserved Check-in first
-      const checkedInRes = reservations?.find(r => {
-          const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
-          return matchId && (r.status?.toLowerCase() === 'checkedin' || r.status?.toLowerCase() === 'active');
-      });
+        // ========================
+        // 1. OCCUPIED SLOT HANDLER 
+        // ========================
+        if (dynamicStatus === 'occupied') {
+          const sId = normalizeId(slot.id);
+          const now = new Date();
 
-      // B. Try to find a Manual/Walk-in Check-in
-      const localWalkIn = parkedVehicles?.find(v => 
-        normalizeId(v.slot) === sId || normalizeId(v.space_code) === sId || normalizeId(v.space_id) === sId
-      );
+          // A. Find the specific session that is CURRENTLY checked in today
+          const activeSession = (reservations as any[])?.find(r => {
+            if (!r) return false;
+            const m = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
+            const status = (r.status || '').toLowerCase().trim();
+            
+            // Safety check for date: 
+            const rStartStr = r.start_at || r.start;
+            if (!rStartStr) return false;
 
-      // Determine the Plate Number from whichever source is available
-      const plate = checkedInRes?.plate_number || checkedInRes?.plateNumber || localWalkIn?.plateNumber || localWalkIn?.plate_number || 'N/A';
+            const rStart = new Date(rStartStr);
+            const isToday = !isNaN(rStart.getTime()) && rStart.toDateString() === now.toDateString();
 
-      setSelectedSlotInfo({
-          ...slot,
-          // Use vehicleType from reservation, then local parked data, then slot default
-          vehicleType: checkedInRes?.vehicle_type || localWalkIn?.vehicleType || localWalkIn?.vehicle_type || slot.vehicleType || 'Car',
-          vehicle: {
-            plateNumber: plate,
-            // Use entry_time (Manual) or start_at (Reservation)
-            entryTime: localWalkIn?.entry_time || localWalkIn?.entryTime || checkedInRes?.start_at || checkedInRes?.start || null,
-            brand: checkedInRes?.brand || localWalkIn?.brand || 'Unknown',
-            model: checkedInRes?.model || localWalkIn?.model || 'Unknown',
-            color: checkedInRes?.color || localWalkIn?.color || 'Unknown',
-            name: checkedInRes?.name || checkedInRes?.driver_name || localWalkIn?.name || localWalkIn?.driver_name || (plate !== 'N/A' ? 'Loading...' : 'Unknown Guest'),
+            return m && status === 'checkedin' && isToday;
+          });
+
+          // B. Fallback to manual walk-in data
+          const localWalkIn = (parkedVehicles as any[])?.find(v => 
+            v && (normalizeId(v.slot) === sId || normalizeId(v.space_code) === sId || normalizeId(v.space_id) === sId)
+          );
+
+          // determine display details safely
+          const plate = activeSession?.plate_number || activeSession?.plateNumber || localWalkIn?.plateNumber || localWalkIn?.plate_number || 'N/A';
+          const driverName = activeSession?.name || activeSession?.driver_name || localWalkIn?.name || localWalkIn?.driver_name || 'Unknown Guest';
+
+          setSelectedSlotInfo({
+            ...slot,
+            vehicleType: activeSession?.vehicle_type || activeSession?.vehicleType || localWalkIn?.vehicleType || slot.vehicleType || 'Car',
+            vehicle: {
+              plateNumber: plate,
+              entryTime: localWalkIn?.entry_time || localWalkIn?.entryTime || activeSession?.start_at || activeSession?.start || null,
+              brand: activeSession?.brand || localWalkIn?.brand || 'Unknown',
+              model: activeSession?.model || localWalkIn?.model || 'Unknown',
+              color: activeSession?.color || localWalkIn?.color || 'Unknown',
+              name: driverName,
+            }
+          });
+
+          setShowSlotModal(true);
+
+          // Fetch background details only if plate is valid
+          if (plate && plate !== 'N/A') {
+            const token = sessionStorage.getItem('token');
+            fetch(`/api/vehicles?plate=${encodeURIComponent(plate)}`, { headers: { 'Authorization': `Bearer ${token}` } })
+              .then(r => r.ok ? r.json() : null)
+              .then(data => {
+                if (!data) return;
+                const vData = Array.isArray(data) ? data[0] : data;
+                if (vData) {
+                  setSelectedSlotInfo((prev: any) => prev ? ({
+                    ...prev,
+                    vehicle: { 
+                      ...prev.vehicle, 
+                      brand: vData.brand || prev.vehicle.brand, 
+                      model: vData.model || prev.vehicle.model, 
+                      color: vData.color || prev.vehicle.color, 
+                      name: vData.name || vData.driver_name || prev.vehicle.name 
+                    }
+                  }) : null);
+                }
+              }).catch(() => {});
           }
-      });
-      setShowSlotModal(true);
-
-      // Fetch latest vehicle details from DB if we have a plate
-      if (plate !== 'N/A') {
-          fetch(`/api/vehicles?plate=${plate}`, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` } })
-           .then(r => r.ok ? r.json() : null)
-           .then(data => {
-             const vData = Array.isArray(data) ? data[0] : data;
-             if (vData) {
-                setSelectedSlotInfo((prev: any) => ({
-                   ...prev,
-                   vehicle: {
-                      ...prev.vehicle,
-                      brand: vData.brand || prev.vehicle.brand,
-                      model: vData.model || prev.vehicle.model,
-                      color: vData.color || prev.vehicle.color,
-                      name: vData.name || vData.driver_name || prev.vehicle.name,
-                   }
-                }));
-             }
-           }).catch(() => {});
-      }
-      return;
-    }
-
-    // ==========================================
-    // 2. RESERVED & UPCOMING SLOT HANDLER
-    // ==========================================
-    if (dynamicStatus === 'reserved' || dynamicStatus === 'upcoming') {
-      const activeRes = reservations?.find(r => {
-        const matchId = normalizeId(r.space_id) === sId || 
-                        normalizeId(r.space_code) === sId || 
-                        normalizeId(r.slotId) === sId;
-        
-        // Check if it's active
-        const isActive = r.status?.toLowerCase() === 'active';
-
-        // NEW: Check if this specific reservation row is for TODAY
-        const rStart = new Date((r.start_at || r.start) as string);
-        const isToday = rStart.getFullYear() === currentTime.getFullYear() &&
-                        rStart.getMonth() === currentTime.getMonth() &&
-                        rStart.getDate() === currentTime.getDate();
-
-        return matchId && isActive && isToday;
-      });
-
-      if (activeRes) { 
-        setSelectedReservation(activeRes); 
-        setShowReservationModal(true); 
-      } else {
-        // If no reservation for TODAY, find the NEXT upcoming one for this slot
-        const nextRes = reservations?.filter(r => 
-          (normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId) && 
-          r.status?.toLowerCase() === 'active'
-        ).sort((a, b) => new Date(a.start_at || a.start).getTime() - new Date(b.start_at || b.start).getTime())[0];
-
-        if (nextRes) {
-          setSelectedReservation(nextRes);
-          setShowReservationModal(true);
-        } else {
-          displayError("Could not retrieve reservation details.");
+          return;
         }
-      }
-      return;
-    }
 
-    // ==========================================
-    // 3. AVAILABLE SLOT HANDLER
-    // ==========================================
-    if (dynamicStatus === 'available') {
-      const todayString = getLocalDateString(new Date()); 
-      
-      setReserveSlot(slot);
-      setReserveForm({ 
-        ...defaultReserveForm, 
-        startDate: todayString,
-        endDate: todayString,
-        vehicleType: slot.vehicleType || defaultReserveForm.vehicleType 
-      });
-      setShowReserveModal(true);
-    }
-  };
+        // ==========================================
+        // 2. RESERVED & UPCOMING SLOT HANDLER
+        // ==========================================
+        if (dynamicStatus === 'reserved' || dynamicStatus === 'upcoming') {
+            const todayRes = (reservations as any[])?.find(r => {
+              const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId;
+              const rStart = new Date((r.start_at || r.start) as string);
+              
+              return matchId && 
+                    r.status?.toLowerCase() === 'active' &&
+                    !isNaN(rStart.getTime()) && // Ensure date is valid
+                    rStart.toDateString() === now.toDateString();
+            });
+
+            if (todayRes) {
+              setSelectedReservation(todayRes);
+              setShowReservationModal(true);
+            } else {
+              const upcoming = (reservations as any[])
+                ?.filter(r => {
+                  const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId;
+                  const rStart = new Date((r.start_at || r.start) as string);
+                  return matchId && r.status?.toLowerCase() === 'active' && rStart >= now;
+                })
+                .sort((a, b) => new Date(a.start_at || a.start).getTime() - new Date(b.start_at || b.start).getTime())[0];
+
+              if (upcoming) {
+                setSelectedReservation(upcoming);
+                setShowReservationModal(true);
+              } else {
+                displayError("No active reservation found for this slot.");
+              }
+            }
+          }
+
+
+        // ==========================================
+        // 3. AVAILABLE SLOT HANDLER
+        // ==========================================
+        if (dynamicStatus === 'available') {
+          const todayString = getLocalDateString(new Date()); 
+          setReserveSlot(slot);
+          setReserveForm({ 
+            ...defaultReserveForm, 
+            startDate: todayString,
+            endDate: todayString,
+            vehicleType: slot.vehicleType || defaultReserveForm.vehicleType 
+          });
+          setShowReserveModal(true);
+        }
+    };
 
   const getZoneSlots = (zone: string) => {
     return slots.filter((slot) => {

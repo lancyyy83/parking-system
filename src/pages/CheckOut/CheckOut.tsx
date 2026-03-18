@@ -193,33 +193,39 @@ const CheckOut = () => {
 
 
   const confirmCheckOut = async () => {
-    if (!selectedVehicle) return;
-    try {
-      const token = sessionStorage.getItem('token');
-      const response = await fetch('/api/checkout/process', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': token ? `Bearer ${token}` : ''
-        },
-        body: JSON.stringify({
-          vehicleId: selectedVehicle.vehicleId,
-          spaceId: selectedVehicle.spaceId,
-          sessionId: selectedVehicle.sessionId,
-          paymentMethod: paymentMethod,
-          cashierId: 1 
-        }),
-      });
+      if (!selectedVehicle) return;
+      try {
+        const token = sessionStorage.getItem('token');
+        const response = await fetch('/api/checkout/process', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': token ? `Bearer ${token}` : ''
+          },
+          body: JSON.stringify({
+            vehicleId: selectedVehicle.vehicleId,
+            spaceId: selectedVehicle.spaceId,
+            sessionId: selectedVehicle.sessionId,
+            paymentMethod: paymentMethod,
+            cashierId: 1 
+          }),
+        });
 
-      if (response.ok) {
-        setShowReceiptModal(false);
-        setShowSuccessModal(true);
-        setSelectedVehicle(null);
-        await fetchParkedVehicles();
-        refreshParkingData(); 
-      }
-    } catch (error) { console.error(error); }
-  };
+        if (response.ok) {
+          // 1. Hide the receipt first
+          setShowReceiptModal(false);
+          
+          // 2. Show the success modal 
+          // DO NOT set selectedVehicle to null yet so the success modal 
+          // doesn't lose the context of what was just paid.
+          setShowSuccessModal(true);
+
+          // 3. Refresh the data in the background
+          refreshParkingData(); 
+          await fetchParkedVehicles();
+        }
+      } catch (error) { console.error(error); }
+    };
 
   const formatDateTime = (dateString: string) => {
     return new Date(dateString).toLocaleString('en-US', {
