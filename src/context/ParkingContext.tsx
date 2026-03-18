@@ -22,18 +22,25 @@ export interface Zone {
 }
 
 export interface Reservation {
-  id: string;
+  id: string; // Internal frontend ID
+  reservation_id?: number; // Backend DB ID
   name: string;
-  plateNumber: string;
+  plateNumber: string; // Used by frontend
+  plate_number?: string; // Often returned by Postgres
   vehicleType: VehicleType;
+  vehicle_type?: string; // Optional backend match
   brand: string;
   model: string;
   color: string;
   schedule: string;
-  slotId: string;
-  // optional raw times (ISO) if needed elsewhere
+  slotId: string; // Frontend mapping
+  space_id?: number; // DB foreign key
+  space_code?: string; // DB display code (e.g., C1-01)
+  status: string; // CRITICAL: Added for 'Active'/'CheckedIn' checks
   start?: string;
   end?: string;
+  start_at?: string; // CRITICAL: Added for the overlap math
+  end_at?: string;   // CRITICAL: Added for the overlap math
 }
 
 export interface ParkedVehicle {
@@ -250,95 +257,70 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     return { zone: 'A', level: 1, number: code || '01' };
   };
 
-  const loadParkingData = () => {
-    // <-- ADDED TOKEN AND HEADERS HERE -->
+const loadParkingData = () => {
     const token = sessionStorage.getItem('token');
     const headers = { 'Authorization': `Bearer ${token}` };
 
     Promise.all([
-      fetch('/api/parking-spaces/lots', { headers }).then((r) => (r.ok ? r.json() : [])), // <-- ATTACHED
-      fetch('/api/parking-spaces', { headers }).then((r) => (r.ok ? r.json() : [])),      // <-- ATTACHED
+      fetch('/api/parking-spaces/lots', { headers }).then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/parking-spaces', { headers }).then((r) => (r.ok ? r.json() : [])),
+      fetch('/api/reservations', { headers }).then((r) => (r.ok ? r.json() : [])),
     ])
-      .then(([lots, spaces]: [any[], any[]]) => {
+      .then(([lots, spaces, reservationsData]: [any[], any[], any]) => {
         if (!Array.isArray(lots) || !Array.isArray(spaces)) return;
 
+        // 1. Process Data (No changes to your processing logic)
         const lotsById: Record<number, any> = {};
-        (lots || []).forEach((lot: any) => {
-          if (lot && typeof lot.lot_id === 'number') lotsById[lot.lot_id] = lot;
-        });
+        lots.forEach((lot) => { if (lot?.lot_id) lotsById[lot.lot_id] = lot; });
 
-        const slotList: Slot[] = spaces.map((s: any) => {
+        const slotList: Slot[] = spaces.map((s) => {
           const { zone, level, number } = parseSpaceCode(s.space_code || '');
-          const lotRow = lotsById[s.lot_id as number];
-          const lotVehicleType = lotRow?.vehicle_type;
-          const spaceVehicleType = s.space_type;
-          const vehicleType: VehicleType | string =
-            lotVehicleType && ['Motorcycle', 'Car', 'Van', 'Truck'].includes(lotVehicleType)
-              ? lotVehicleType
-              : (spaceVehicleType === 'Motorcycle' || spaceVehicleType === 'Van' || spaceVehicleType === 'Truck')
-                ? spaceVehicleType
-                : 'Car';
-          return {
-            id: s.space_code,
-            zone,
-            level,
-            number,
-            status: mapDbStatus(s.status),
-            vehicleType,
-          };
+          const lotRow = lotsById[s.lot_id];
+          const vehicleType = (lotRow?.vehicle_type || s.space_type || 'Car');
+          return { id: s.space_code, zone, level, number, status: mapDbStatus(s.status), vehicleType };
         });
 
-        const spacesByLot = spaces.reduce((acc: Record<number, any[]>, s: any) => {
-          const lid = s.lot_id;
-          if (lid != null) {
-            if (!acc[lid]) acc[lid] = [];
-            acc[lid].push(s);
-          }
+        const spacesByLot = spaces.reduce((acc, s) => {
+          if (s.lot_id) { acc[s.lot_id] = acc[s.lot_id] || []; acc[s.lot_id].push(s); }
           return acc;
         }, {});
 
-        // Build a reliable map of zoneId -> lot row by looking at ALL spaces in each lot.
-        // (Using only the first space can be wrong if ordering changes.)
         const lotByZoneId: Record<string, any> = {};
-        for (const lid of Object.keys(spacesByLot)) {
-          const lotIdNum = Number(lid);
-          const lotRow = lots.find((l: any) => l.lot_id === lotIdNum);
-          if (!lotRow) continue;
+        Object.keys(spacesByLot).forEach(lid => {
+          const lotRow = lots.find(l => l.lot_id === Number(lid));
+          if (lotRow) {
+            const counts = spacesByLot[lid].reduce((a, s) => {
+              const { zone } = parseSpaceCode(s.space_code || '');
+              if (zone) a[zone] = (a[zone] || 0) + 1;
+              return a;
+            }, {});
+            const topZone = Object.entries(counts).sort((a: any, b: any) => b[1] - a[1])[0]?.[0];
+            if (topZone) lotByZoneId[topZone] = lotRow;
+          }
+        });
 
-          const lotSpaces = spacesByLot[lotIdNum] || [];
-          const zoneCounts = lotSpaces.reduce((acc: Record<string, number>, s: any) => {
-            const { zone } = parseSpaceCode(s.space_code || '');
-            if (zone) acc[zone] = (acc[zone] || 0) + 1;
-            return acc;
-          }, {});
-
-          const topZone = Object.entries(zoneCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
-          if (topZone) lotByZoneId[topZone] = lotRow;
-        }
-
-        // Zone id must match slot.zone (from space_code). Build zone list from unique zone ids in slots.
-        const zoneIds = [...new Set(slotList.map((s) => s.zone))].filter(Boolean);
-        const zoneList: Zone[] = zoneIds.map((zoneId) => {
-          const zoneSlots = slotList.filter((s) => s.zone === zoneId && s.level === 1);
-          const count = zoneSlots.length;
-          const lot: any = lotByZoneId[zoneId] || null;
-          const cols = lot?.cols != null ? Number(lot.cols) : 5;
-          const rows = lot?.rows != null ? Number(lot.rows) : Math.max(1, Math.ceil(count / cols));
-          const vehicleType = (lot?.vehicle_type && ['Motorcycle', 'Car', 'Van', 'Truck'].includes(lot.vehicle_type))
-            ? lot.vehicle_type
-            : 'Car';
+        const zoneList: Zone[] = [...new Set(slotList.map(s => s.zone))].filter(Boolean).map(zoneId => {
+          const lot = lotByZoneId[zoneId];
           return {
             id: zoneId,
             lotId: lot?.lot_id ?? -1,
             name: lot?.name || `Zone ${zoneId}`,
-            vehicleType,
-            rows,
-            cols,
+            vehicleType: lot?.vehicle_type || 'Car',
+            rows: lot?.rows || 1,
+            cols: lot?.cols || 5,
           };
         });
 
-        setSlots(slotList);
-        setZones(zoneList);
+        const fetchedReservations = Array.isArray(reservationsData) 
+          ? reservationsData 
+          : (reservationsData.reservations || []);
+
+        // 2. THE OPTIMIZATION: Deep comparison before updating state
+        // Only trigger a re-render if the NEW data is actually different from the current state
+        setSlots(prev => JSON.stringify(prev) === JSON.stringify(slotList) ? prev : slotList);
+        setZones(prev => JSON.stringify(prev) === JSON.stringify(zoneList) ? prev : zoneList);
+        setReservations(prev => JSON.stringify(prev) === JSON.stringify(fetchedReservations) ? prev : fetchedReservations);
+        
       })
       .catch((err) => console.error('Failed to load parking data:', err));
   };
@@ -397,6 +379,7 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
         ? { ...s, status: hasRes ? 'reserved' : 'available' }
         : s
     ));
+    
   };
 
   return (

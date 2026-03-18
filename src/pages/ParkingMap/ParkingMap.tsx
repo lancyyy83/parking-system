@@ -2,7 +2,7 @@ import * as React from "react";
 import { useState, useEffect, useRef } from 'react';
 import Layout from '../../components/Layout';
 import { Car, Motorbike, Truck, Van, Plus, Settings2, Map, Clock, AlertCircle, Calendar as CalendarIcon, Loader2, CheckCircle2, ChevronDown } from 'lucide-react';
-import { useParking, type VehicleType } from '../../context/ParkingContext';
+import { useParking, type VehicleType, type Slot, type Reservation } from '../../context/ParkingContext';
 import { motion } from "framer-motion";
 import PageWrapper from '../../components/PageWrapper';
 import Modal from '../../components/Modal';
@@ -12,6 +12,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
+
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
@@ -33,6 +34,14 @@ const normalizeId = (id: string | number | undefined | null) => {
   if (!id) return '';
   return String(id).toLowerCase().replace(/[-_ ]/g, '').replace(/0+(?=\d)/g, ''); 
 };
+
+  // HELPER: Get a Timezone-Safe Local Date String (YYYY-MM-DD)
+  const getLocalDateString = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
 
 // --- Custom AM/PM Dropdown Time Picker ---
 const TimePickerStringDropdown = ({ value, onChange }: { value: string, onChange: (v: string) => void }) => {
@@ -135,51 +144,54 @@ const ParkingMap = () => {
   };
 
   useEffect(() => {
-    const interval = setInterval(() => setCurrentTime(new Date()), 1000);
+    const interval = setInterval(() => setCurrentTime(new Date()), 15000);
     return () => clearInterval(interval);
   }, []);
 
   const { slots, zones, parkedVehicles, createZone, updateZone, updateSlotStatus, reservations, refreshParkingData } = useParking();
 
-  // --- Dynamic Map Status Evaluator ---
-  const getDynamicSlotStatus = (slot: any) => {
-    // 1. PHYSICAL CHECKS (Priority #1)
+  // --- Dynamic Map Status Evaluator (Simplified DB-Driven Logic) ---
+  const getDynamicSlotStatus = (slot: Slot) => {
+    // 1. PHYSICAL DB STATUS (Priority #1)
     const dbStatus = slot.status?.toLowerCase().trim();
     
     if (dbStatus === 'occupied') return 'occupied'; 
     if (dbStatus === 'maintenance') return 'maintenance'; 
-    if (dbStatus === 'reserved') return 'reserved'; // Orange based on DB
+    if (dbStatus === 'reserved') return 'reserved'; 
 
-    // 2. TIME-BASED CHECKS (Priority #2 - For Yellow Warning)
-    const now = currentTime;
-    const nowInMinutes = (now.getHours() * 60) + now.getMinutes();
-    const nowDay = now.toDateString(); 
-    const sId = normalizeId(slot.id);
+    // 2. YELLOW LOGIC (Priority #2)
+    // We need to match the Slot to the Reservation using ANY available ID
+    const slotIdStr = normalizeId(slot.id); // e.g., "c101"
     
-    let currentStatus = 'available';
-
     if (Array.isArray(reservations)) {
-      for (const r of reservations) {
-        const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
-        
-        const rStatus = r.status?.toLowerCase().trim();
-        if (!matchId || rStatus !== 'active') continue;
+      const isBookedForToday = (reservations as Reservation[]).some(r => {
 
-        const rStart = new Date(r.start_at || r.start);
         
-        if (rStart.toDateString() === nowDay) {
-          const startInMinutes = (rStart.getHours() * 60) + rStart.getMinutes();
-          const diff = startInMinutes - nowInMinutes;
+        // Robust matching checklist:
+        const matchByCode = normalizeId(r.space_code) === slotIdStr || normalizeId(r.slotId) === slotIdStr;
+        const matchById = r.space_id && slot.id && String(r.space_id) === String(slot.id);
+
+        const rStatus = r.status?.toLowerCase().trim();
+
+        if ((matchByCode || matchById) && rStatus === 'active') {
+          const rStart = new Date((r.start_at || r.start || "") as string);
           
-          // 30 mins before start
-          if (diff > 0 && diff <= 30) {
-            currentStatus = 'upcoming';
-            break; 
-          }
+          // Use the manual date part comparison for Philippines Timezone safety
+          const isToday = rStart.getFullYear() === currentTime.getFullYear() &&
+                          rStart.getMonth() === currentTime.getMonth() &&
+                          rStart.getDate() === currentTime.getDate();
+          
+          return isToday;
         }
+        return false;
+      });
+
+      if (isBookedForToday) {
+        return 'upcoming'; // Turns Yellow
       }
     }
-    return currentStatus;
+
+    return 'available';
   };
 
   // --- Live Auto-Fill (Debounced) ---
@@ -216,107 +228,123 @@ const ParkingMap = () => {
 
 
   const handleReserve = async () => {
-    if (!reserveSlot) return;
-    const plateToSave = reserveForm.plateNumber.trim().toUpperCase();
-    if (!plateToSave) return displayError("Plate Number is required to make a reservation.");
+      if (!reserveSlot) return;
+      const plateToSave = reserveForm.plateNumber.trim().toUpperCase();
+      if (!plateToSave) return displayError("Plate Number is required to make a reservation.");
 
-    // 1. Setup Dates
-    const startD = new Date(reserveForm.startDate + 'T00:00:00');
-    const endD = new Date(reserveForm.endDate + 'T00:00:00');
-    const [sH, sM] = reserveForm.startTime.split(':').map(Number);
-    const [eH, eM] = reserveForm.endTime.split(':').map(Number);
+      // 1. Setup Dates
+      const startD = new Date(reserveForm.startDate + 'T00:00:00');
+      const endD = new Date(reserveForm.endDate + 'T00:00:00');
+      const [sH, sM] = reserveForm.startTime.split(':').map(Number);
+      const [eH, eM] = reserveForm.endTime.split(':').map(Number);
 
-    if (endD < startD) return displayError('End Date cannot be before Start Date.');
+      if (endD < startD) return displayError('End Date cannot be before Start Date.');
 
-    // 2. Setup User & Payload
-    let userId = sessionStorage.getItem('userId');
-    const token = sessionStorage.getItem('token');
-    
-    if (!userId && token) {
-      try { 
-        const decoded = JSON.parse(atob(token.split('.')[1])); 
-        if (decoded?.id != null) userId = String(decoded.id); 
-      } catch (e) {}
-    }
-
-    const basePayload: Record<string, unknown> = {
-      space_code: reserveSlot.id, 
-      status: 'Active', 
-      name: reserveForm.name || null, 
-      plate_number: plateToSave,
-      vehicle_type: reserveForm.vehicleType || 'Car', 
-      brand: reserveForm.brand || null, 
-      model: reserveForm.model || null,
-      color: reserveForm.color || null, 
-      notes: reserveForm.schedule || null,
-      user_id: userId ? Number(userId) : null
-    };
-
-    // 3. Create Daily Payloads (Handling Overnight correctly)
-    let current = new Date(startD);
-    const payloads = [];
-
-    while (current <= endD) {
-      const day = current.getDay();
-      if (selectedDays.length === 0 || selectedDays.includes(day)) {
-        const specificStart = new Date(current);
-        specificStart.setHours(sH, sM, 0, 0);
-        
-        const specificEnd = new Date(current);
-        specificEnd.setHours(eH, eM, 0, 0);
-
-        // If end time is before start time, it means they stay overnight into the NEXT day
-        if (specificEnd <= specificStart) {
-          specificEnd.setDate(specificEnd.getDate() + 1);
-        }
-
-        payloads.push({
-          ...basePayload,
-          start_at: specificStart.toISOString(), 
-          end_at: specificEnd.toISOString()
-        });
-      }
-      current.setDate(current.getDate() + 1);
-    }
-
-    if (payloads.length === 0) return displayError("No valid days found in your selected date range.");
-
-    // 4. Conflict Checking
-    for (const payload of payloads) {
-      const pStart = new Date(payload.start_at as string).getTime();
-      const pEnd = new Date(payload.end_at as string).getTime();
+      // 2. Setup User & Payload
+      let userId = sessionStorage.getItem('userId');
+      const token = sessionStorage.getItem('token');
       
-      const conflict = reservations?.find(r => {
-        const matchId = normalizeId(r.space_id) === normalizeId(reserveSlot.id) || normalizeId(r.space_code) === normalizeId(reserveSlot.id) || normalizeId(r.slotId) === normalizeId(reserveSlot.id);
-        if (!matchId) return false;
-        if (r.status?.toLowerCase() !== 'active') return false;
-        return (pStart < new Date(r.end_at || r.end).getTime() && pEnd > new Date(r.start_at || r.start).getTime()); 
-      });
-      if (conflict) return displayError(`Time conflict! Slot booked on ${new Date(conflict.start_at || conflict.start).toLocaleDateString()}.`);
-    }
+      if (!userId && token) {
+        try { 
+          const decoded = JSON.parse(atob(token.split('.')[1])); 
+          if (decoded?.id != null) userId = String(decoded.id); 
+        } catch (e) {}
+      }
 
-    // 5. Send Data
-    try {
-      const requests = payloads.map(payload => 
-        fetch('/api/reservations', { 
-          method: 'POST', 
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, 
-          body: JSON.stringify(payload),
-        }).then(async res => {
-          if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || 'Failed to save a reservation'); }
-          return res;
-        })
-      );
-      await Promise.all(requests);
-      refreshParkingData();
-      setShowReserveModal(false); 
-      setReserveSlot(null); 
-      setReserveForm(defaultReserveForm); 
-      setSelectedDays([]); 
-    } catch (err: any) {
-      return displayError(err.message || 'Error saving reservation.');
-    }
-  };
+      const basePayload: Record<string, unknown> = {
+        space_code: reserveSlot.id, 
+        status: 'Active', 
+        name: reserveForm.name || null, 
+        plate_number: plateToSave,
+        vehicle_type: reserveForm.vehicleType || 'Car', 
+        brand: reserveForm.brand || null, 
+        model: reserveForm.model || null,
+        color: reserveForm.color || null, 
+        notes: reserveForm.schedule || null,
+        user_id: userId ? Number(userId) : null
+      };
+
+      // 3. Create Daily Payloads (Handling Overnight correctly)
+      let current = new Date(startD);
+      const payloads = [];
+
+      while (current <= endD) {
+        const day = current.getDay();
+        if (selectedDays.length === 0 || selectedDays.includes(day)) {
+          const specificStart = new Date(current);
+          specificStart.setHours(sH, sM, 0, 0);
+          
+          const specificEnd = new Date(current);
+          specificEnd.setHours(eH, eM, 0, 0);
+
+          if (specificEnd <= specificStart) {
+            specificEnd.setDate(specificEnd.getDate() + 1);
+          }
+
+          payloads.push({
+            ...basePayload,
+            start_at: specificStart.toISOString(), 
+            end_at: specificEnd.toISOString()
+          });
+        }
+        current.setDate(current.getDate() + 1);
+      }
+
+      if (payloads.length === 0) return displayError("No valid days found in your selected date range.");
+
+      // 4. CONFLICT CHECKING (Slot AND Plate Number)
+      for (const payload of payloads) {
+        const pStart = new Date(payload.start_at as string).getTime();
+        const pEnd = new Date(payload.end_at as string).getTime();
+        
+        for (const r of (reservations || [])) {
+          if (r.status?.toLowerCase() !== 'active') continue;
+          
+        const rStart = new Date(r.start_at || r.start || "").getTime();
+        const rEnd = new Date(r.end_at || r.end || "").getTime();
+          
+          // If the times overlap...
+          if (pStart < rEnd && pEnd > rStart) {
+            
+            // Check A: Is the specific SLOT taken?
+            const matchId = normalizeId(r.space_id) === normalizeId(reserveSlot.id) || 
+                            normalizeId(r.space_code) === normalizeId(reserveSlot.id);
+            if (matchId) {
+              return displayError(`Time conflict! Slot ${reserveSlot.id} is already booked on ${new Date(pStart).toLocaleDateString()}.`);
+            }
+
+            // Check B: Is this PLATE already booked elsewhere?
+            const rPlate = (r.plate_number || r.plateNumber || '').toUpperCase();
+            if (rPlate === plateToSave) {
+              const bookedSlot = r.space_code || r.space_id || 'another slot';
+              return displayError(`Double Booking! Vehicle ${plateToSave} already has a reservation during this time in slot ${bookedSlot}.`);
+            }
+          }
+        }
+      }
+
+      // 5. Send Data
+      try {
+        const requests = payloads.map(payload => 
+          fetch('/api/reservations', { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, 
+            body: JSON.stringify(payload),
+          }).then(async res => {
+            if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || 'Failed to save a reservation'); }
+            return res;
+          })
+        );
+        await Promise.all(requests);
+        refreshParkingData();
+        setShowReserveModal(false); 
+        setReserveSlot(null); 
+        setReserveForm(defaultReserveForm); 
+        setSelectedDays([]); 
+      } catch (err: any) {
+        return displayError(err.message || 'Error saving reservation.');
+      }
+    };
 
   const handleCancelClick = () => setShowCancelConfirmModal(true);
   const confirmCancelReservation = async () => {
@@ -406,7 +434,7 @@ const ParkingMap = () => {
     // 2. RESERVED & UPCOMING SLOT HANDLER
     // ==========================================
     if (dynamicStatus === 'reserved' || dynamicStatus === 'upcoming') {
-      let activeRes = reservations?.find(r => {
+      const activeRes = reservations?.find(r => {
         const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
         return matchId && r.status?.toLowerCase() === 'active';
       });
@@ -433,8 +461,15 @@ const ParkingMap = () => {
     // 3. AVAILABLE SLOT HANDLER
     // ==========================================
     if (dynamicStatus === 'available') {
+      const todayString = getLocalDateString(new Date()); 
+      
       setReserveSlot(slot);
-      setReserveForm({ ...defaultReserveForm, vehicleType: slot.vehicleType || defaultReserveForm.vehicleType });
+      setReserveForm({ 
+        ...defaultReserveForm, 
+        startDate: todayString,
+        endDate: todayString,
+        vehicleType: slot.vehicleType || defaultReserveForm.vehicleType 
+      });
       setShowReserveModal(true);
     }
   };
