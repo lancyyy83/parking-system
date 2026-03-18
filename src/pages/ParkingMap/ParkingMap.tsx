@@ -332,50 +332,59 @@ const ParkingMap = () => {
     const dynamicStatus = getDynamicSlotStatus(slot);
     const sId = normalizeId(slot.id);
 
-    // ==========================================
+// ==========================================
     // 1. OCCUPIED SLOT HANDLER
     // ==========================================
     if (dynamicStatus === 'occupied') {
+      // A. Try to find a Reserved Check-in first
       const checkedInRes = reservations?.find(r => {
-         const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
-         return matchId && r.status?.toLowerCase() === 'checkedin';
+          const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
+          return matchId && (r.status?.toLowerCase() === 'checkedin' || r.status?.toLowerCase() === 'active');
       });
 
-      const localWalkIn = parkedVehicles?.find(v => normalizeId(v.slot) === sId);
-      const plate = checkedInRes?.plate_number || checkedInRes?.plateNumber || localWalkIn?.plateNumber || 'N/A';
+      // B. Try to find a Manual/Walk-in Check-in
+      const localWalkIn = parkedVehicles?.find(v => 
+        normalizeId(v.slot) === sId || normalizeId(v.space_code) === sId || normalizeId(v.space_id) === sId
+      );
+
+      // Determine the Plate Number from whichever source is available
+      const plate = checkedInRes?.plate_number || checkedInRes?.plateNumber || localWalkIn?.plateNumber || localWalkIn?.plate_number || 'N/A';
 
       setSelectedSlotInfo({
-         ...slot,
-         vehicleType: checkedInRes?.vehicle_type || localWalkIn?.vehicleType || slot.vehicleType || 'Car',
-         vehicle: {
+          ...slot,
+          // Use vehicleType from reservation, then local parked data, then slot default
+          vehicleType: checkedInRes?.vehicle_type || localWalkIn?.vehicleType || localWalkIn?.vehicle_type || slot.vehicleType || 'Car',
+          vehicle: {
             plateNumber: plate,
-            entryTime: checkedInRes?.start_at || localWalkIn?.entryTime || null,
+            // Use entry_time (Manual) or start_at (Reservation)
+            entryTime: localWalkIn?.entry_time || localWalkIn?.entryTime || checkedInRes?.start_at || checkedInRes?.start || null,
             brand: checkedInRes?.brand || localWalkIn?.brand || 'Unknown',
             model: checkedInRes?.model || localWalkIn?.model || 'Unknown',
             color: checkedInRes?.color || localWalkIn?.color || 'Unknown',
-            name: checkedInRes?.name || checkedInRes?.driver_name || localWalkIn?.name || (plate !== 'N/A' ? 'Loading...' : 'Unknown Guest'),
-         }
+            name: checkedInRes?.name || checkedInRes?.driver_name || localWalkIn?.name || localWalkIn?.driver_name || (plate !== 'N/A' ? 'Loading...' : 'Unknown Guest'),
+          }
       });
       setShowSlotModal(true);
 
+      // Fetch latest vehicle details from DB if we have a plate
       if (plate !== 'N/A') {
-         fetch(`/api/vehicles?plate=${plate}`, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` } })
-          .then(r => r.ok ? r.json() : null)
-          .then(data => {
-            const vData = Array.isArray(data) ? data[0] : data;
-            if (vData) {
-               setSelectedSlotInfo((prev: any) => ({
-                  ...prev,
-                  vehicle: {
-                     ...prev.vehicle,
-                     brand: vData.brand || prev.vehicle.brand,
-                     model: vData.model || prev.vehicle.model,
-                     color: vData.color || prev.vehicle.color,
-                     name: vData.name || vData.driver_name || prev.vehicle.name,
-                  }
-               }));
-            }
-          }).catch(() => {});
+          fetch(`/api/vehicles?plate=${plate}`, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` } })
+           .then(r => r.ok ? r.json() : null)
+           .then(data => {
+             const vData = Array.isArray(data) ? data[0] : data;
+             if (vData) {
+                setSelectedSlotInfo((prev: any) => ({
+                   ...prev,
+                   vehicle: {
+                      ...prev.vehicle,
+                      brand: vData.brand || prev.vehicle.brand,
+                      model: vData.model || prev.vehicle.model,
+                      color: vData.color || prev.vehicle.color,
+                      name: vData.name || vData.driver_name || prev.vehicle.name,
+                   }
+                }));
+             }
+           }).catch(() => {});
       }
       return;
     }
@@ -385,24 +394,38 @@ const ParkingMap = () => {
     // ==========================================
     if (dynamicStatus === 'reserved' || dynamicStatus === 'upcoming') {
       const activeRes = reservations?.find(r => {
-        const matchId = normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId || normalizeId(r.slotId) === sId;
-        return matchId && r.status?.toLowerCase() === 'active';
+        const matchId = normalizeId(r.space_id) === sId || 
+                        normalizeId(r.space_code) === sId || 
+                        normalizeId(r.slotId) === sId;
+        
+        // Check if it's active
+        const isActive = r.status?.toLowerCase() === 'active';
+
+        // NEW: Check if this specific reservation row is for TODAY
+        const rStart = new Date((r.start_at || r.start) as string);
+        const isToday = rStart.getFullYear() === currentTime.getFullYear() &&
+                        rStart.getMonth() === currentTime.getMonth() &&
+                        rStart.getDate() === currentTime.getDate();
+
+        return matchId && isActive && isToday;
       });
 
       if (activeRes) { 
         setSelectedReservation(activeRes); 
         setShowReservationModal(true); 
       } else {
-        fetch(`/api/reservations/active?space_code=${encodeURIComponent(slot.id)}`, { headers: { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` } })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data?.reservation) {
-            setSelectedReservation(data.reservation);
-            setShowReservationModal(true);
-          } else {
-            displayError("Could not retrieve reservation details from server.");
-          }
-        }).catch(() => displayError("Network error while fetching reservation details."));
+        // If no reservation for TODAY, find the NEXT upcoming one for this slot
+        const nextRes = reservations?.filter(r => 
+          (normalizeId(r.space_id) === sId || normalizeId(r.space_code) === sId) && 
+          r.status?.toLowerCase() === 'active'
+        ).sort((a, b) => new Date(a.start_at || a.start).getTime() - new Date(b.start_at || b.start).getTime())[0];
+
+        if (nextRes) {
+          setSelectedReservation(nextRes);
+          setShowReservationModal(true);
+        } else {
+          displayError("Could not retrieve reservation details.");
+        }
       }
       return;
     }
@@ -657,12 +680,23 @@ const ParkingMap = () => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-6 items-center bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Entry Time</label>
-                    <div className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium">
-                      {selectedSlotInfo?.vehicle?.entryTime ? new Date(selectedSlotInfo.vehicle.entryTime).toLocaleString() : 'N/A'}
-                    </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Entry Time</label>
+                  <div className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl flex flex-col">
+                    {selectedSlotInfo?.vehicle?.entryTime ? (
+                      <>
+                        <span className="text-sm font-bold text-slate-900">
+                          {new Date(selectedSlotInfo.vehicle.entryTime).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </span>
+                        <span className="text-xs text-blue-600 font-medium">
+                          {new Date(selectedSlotInfo.vehicle.entryTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-sm text-slate-400 font-bold">N/A</span>
+                    )}
                   </div>
+                </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Duration</label>
                     <div className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-blue-600">
@@ -994,14 +1028,33 @@ const ParkingMap = () => {
                   <div className="grid grid-cols-2 gap-6 items-center bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
                     <div className="space-y-2">
                       <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Arrival Time</label>
-                      <div className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900">
-                        {selectedReservation.start_at || selectedReservation.start ? new Date(selectedReservation.start_at || selectedReservation.start).toLocaleString() : '-'}
+                      <div className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl flex flex-col">
+                        {selectedReservation.start_at || selectedReservation.start ? (
+                          <>
+                            <span className="text-sm font-bold text-slate-900">
+                              {new Date(selectedReservation.start_at || selectedReservation.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                            <span className="text-xs text-blue-600 font-medium">
+                              {new Date(selectedReservation.start_at || selectedReservation.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </>
+                        ) : <span className="text-sm text-slate-400">N/A</span>}
                       </div>
                     </div>
+
                     <div className="space-y-2">
                       <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Departure Time</label>
-                      <div className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900">
-                        {selectedReservation.end_at || selectedReservation.end ? new Date(selectedReservation.end_at || selectedReservation.end).toLocaleString() : '-'}
+                      <div className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl flex flex-col">
+                        {selectedReservation.end_at || selectedReservation.end ? (
+                          <>
+                            <span className="text-sm font-bold text-slate-900">
+                              {new Date(selectedReservation.end_at || selectedReservation.end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                            <span className="text-xs text-blue-600 font-medium">
+                              {new Date(selectedReservation.end_at || selectedReservation.end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </>
+                        ) : <span className="text-sm text-slate-400">N/A</span>}
                       </div>
                     </div>
                   </div>
