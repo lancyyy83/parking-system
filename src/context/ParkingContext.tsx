@@ -257,73 +257,80 @@ export const ParkingProvider = ({ children }: { children: ReactNode }) => {
     return { zone: 'A', level: 1, number: code || '01' };
   };
 
-const loadParkingData = () => {
-    const token = sessionStorage.getItem('token');
-    const headers = { 'Authorization': `Bearer ${token}` };
+  const loadParkingData = () => {
+      const token = sessionStorage.getItem('token');
+      const headers = { 'Authorization': `Bearer ${token}` };
 
-    Promise.all([
-      fetch('/api/parking-spaces/lots', { headers }).then((r) => (r.ok ? r.json() : [])),
-      fetch('/api/parking-spaces', { headers }).then((r) => (r.ok ? r.json() : [])),
-      fetch('/api/reservations', { headers }).then((r) => (r.ok ? r.json() : [])),
-    ])
-      .then(([lots, spaces, reservationsData]: [any[], any[], any]) => {
-        if (!Array.isArray(lots) || !Array.isArray(spaces)) return;
+      Promise.all([
+        fetch('/api/parking-spaces/lots', { headers }).then((r) => (r.ok ? r.json() : [])),
+        fetch('/api/parking-spaces', { headers }).then((r) => (r.ok ? r.json() : [])),
+        fetch('/api/reservations', { headers }).then((r) => (r.ok ? r.json() : [])),
+        // 1. New Active Sessions Fetch
+        fetch('/api/parking/active-sessions', { headers }).then((r) => (r.ok ? r.json() : [])),
+      ])
+        .then(([lots, spaces, reservationsData, activeSessionsData]) => {
+          if (!Array.isArray(lots) || !Array.isArray(spaces)) return;
 
-        // 1. Process Data (No changes to your processing logic)
-        const lotsById: Record<number, any> = {};
-        lots.forEach((lot) => { if (lot?.lot_id) lotsById[lot.lot_id] = lot; });
+          // --- YOUR ORIGINAL SLOTS LOGIC ---
+          const lotsById: Record<number, any> = {};
+          lots.forEach((lot) => { if (lot?.lot_id) lotsById[lot.lot_id] = lot; });
 
-        const slotList: Slot[] = spaces.map((s) => {
-          const { zone, level, number } = parseSpaceCode(s.space_code || '');
-          const lotRow = lotsById[s.lot_id];
-          const vehicleType = (lotRow?.vehicle_type || s.space_type || 'Car');
-          return { id: s.space_code, zone, level, number, status: mapDbStatus(s.status), vehicleType };
-        });
+          const slotList: Slot[] = spaces.map((s: any) => {
+            const { zone, level, number } = parseSpaceCode(s.space_code || '');
+            const lotRow = lotsById[s.lot_id];
+            const vehicleType = (lotRow?.vehicle_type || s.space_type || 'Car');
+            return { id: s.space_code, zone, level, number, status: mapDbStatus(s.status), vehicleType };
+          });
 
-        const spacesByLot = spaces.reduce((acc, s) => {
-          if (s.lot_id) { acc[s.lot_id] = acc[s.lot_id] || []; acc[s.lot_id].push(s); }
-          return acc;
-        }, {});
+          // --- YOUR ORIGINAL ZONES LOGIC ---
+          const spacesByLot = spaces.reduce((acc: any, s: any) => {
+            if (s.lot_id) { acc[s.lot_id] = acc[s.lot_id] || []; acc[s.lot_id].push(s); }
+            return acc;
+          }, {});
 
-        const lotByZoneId: Record<string, any> = {};
-        Object.keys(spacesByLot).forEach(lid => {
-          const lotRow = lots.find(l => l.lot_id === Number(lid));
-          if (lotRow) {
-            const counts = spacesByLot[lid].reduce((a, s) => {
-              const { zone } = parseSpaceCode(s.space_code || '');
-              if (zone) a[zone] = (a[zone] || 0) + 1;
-              return a;
-            }, {});
-            const topZone = Object.entries(counts).sort((a: any, b: any) => b[1] - a[1])[0]?.[0];
-            if (topZone) lotByZoneId[topZone] = lotRow;
-          }
-        });
+          const lotByZoneId: Record<string, any> = {};
+          Object.keys(spacesByLot).forEach(lid => {
+            const lotRow = lots.find(l => l.lot_id === Number(lid));
+            if (lotRow) {
+              const counts = spacesByLot[lid].reduce((a: any, s: any) => {
+                const { zone } = parseSpaceCode(s.space_code || '');
+                if (zone) a[zone] = (a[zone] || 0) + 1;
+                return a;
+              }, {});
+              const topZone = Object.entries(counts).sort((a: any, b: any) => b[1] - a[1])[0]?.[0];
+              if (topZone) lotByZoneId[topZone] = lotRow;
+            }
+          });
 
-        const zoneList: Zone[] = [...new Set(slotList.map(s => s.zone))].filter(Boolean).map(zoneId => {
-          const lot = lotByZoneId[zoneId];
-          return {
-            id: zoneId,
-            lotId: lot?.lot_id ?? -1,
-            name: lot?.name || `Zone ${zoneId}`,
-            vehicleType: lot?.vehicle_type || 'Car',
-            rows: lot?.rows || 1,
-            cols: lot?.cols || 5,
-          };
-        });
+          const zoneList: Zone[] = [...new Set(slotList.map(s => s.zone))].filter(Boolean).map(zoneId => {
+            const lot = lotByZoneId[zoneId];
+            return {
+              id: zoneId,
+              lotId: lot?.lot_id ?? -1,
+              name: lot?.name || `Zone ${zoneId}`,
+              vehicleType: lot?.vehicle_type || 'Car',
+              rows: lot?.rows || 1,
+              cols: lot?.cols || 5,
+            };
+          });
 
-        const fetchedReservations = Array.isArray(reservationsData) 
-          ? reservationsData 
-          : (reservationsData.reservations || []);
+          // --- RESERVATIONS & SESSIONS LOGIC ---
+          const fetchedReservations = Array.isArray(reservationsData) 
+            ? reservationsData 
+            : (reservationsData.reservations || []);
 
-        // 2. THE OPTIMIZATION: Deep comparison before updating state
-        // Only trigger a re-render if the NEW data is actually different from the current state
-        setSlots(prev => JSON.stringify(prev) === JSON.stringify(slotList) ? prev : slotList);
-        setZones(prev => JSON.stringify(prev) === JSON.stringify(zoneList) ? prev : zoneList);
-        setReservations(prev => JSON.stringify(prev) === JSON.stringify(fetchedReservations) ? prev : fetchedReservations);
-        
-      })
-      .catch((err) => console.error('Failed to load parking data:', err));
-  };
+          const fetchedActiveSessions = Array.isArray(activeSessionsData) 
+            ? activeSessionsData 
+            : [];
+
+          // --- SAFE STATE UPDATES ---
+          setSlots(prev => JSON.stringify(prev) === JSON.stringify(slotList) ? prev : slotList);
+          setZones(prev => JSON.stringify(prev) === JSON.stringify(zoneList) ? prev : zoneList);
+          setReservations(prev => JSON.stringify(prev) === JSON.stringify(fetchedReservations) ? prev : fetchedReservations);
+          setParkedVehicles(prev => JSON.stringify(prev) === JSON.stringify(fetchedActiveSessions) ? prev : fetchedActiveSessions);
+        })
+        .catch((err) => console.error('Failed to load parking data:', err));
+    };
 
   // Load parking lots and spaces from DB on mount
   useEffect(() => {

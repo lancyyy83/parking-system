@@ -139,5 +139,6 @@ def scan_image():
         return jsonify({"success": False, "error": str(e)}), 500
 
 if __name__ == '__main__':
-    print("--- AI Scanner API Ready (Anti-Noise Mode) ---")
-    app.run(port=5001)
+    PORT = 5001
+
+    app.run(host='0.0.0.0', port=PORT)

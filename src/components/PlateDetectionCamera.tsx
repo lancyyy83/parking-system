@@ -78,7 +78,7 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
     const base64Image = canvas.toDataURL('image/jpeg', 0.8);
 
     try {
-      const res = await fetch('http://localhost:5001/scan_image', {
+      const res = await fetch('http://100.111.208.31:5001/scan_image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image: base64Image })

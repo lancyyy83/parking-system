@@ -41,7 +41,7 @@ router.get('/parked-vehicles', authenticateToken, async (req, res) => {
       JOIN vehicle_types vt ON v.vehicle_type = vt.type_name
       JOIN rates r ON vt.type_id = r.type_id
       WHERE ce.event_type = 'Entry' 
-      AND ps.status = 'Occupied'
+      AND ps.status IN ('Occupied', 'Reserved')
       AND NOT EXISTS (
           SELECT 1 FROM checkinevent x 
           WHERE x.session_id = ce.session_id AND x.event_type = 'Exit'
@@ -130,24 +130,30 @@ router.post('/process', authenticateToken, async (req, res) => {
       [checkin_id, finalFee, paymentMethod || 'Cash', userId || null]
     );
 
-    // 5. Free the Space & Update Reservation
+   // 5. Free the Space & Update Reservation
     const reservationId = entryLookup.rows[0].reservation_id;
     
     if (reservationId) {
       const resInfo = await client.query(`SELECT end_at FROM public.reservation WHERE reservation_id = $1 LIMIT 1`, [reservationId]);
       const endsAt = resInfo.rows.length ? new Date(resInfo.rows[0].end_at) : null;
 
+      // If there is still a reservation time left, set to Reserved
       if (endsAt && endsAt > exitTime) {
         await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Reserved', spaceId]);
         await client.query(`UPDATE public.reservation SET status = 'Active' WHERE reservation_id = $1`, [reservationId]);
       } else {
+        // Reservation is finished
         await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Available', spaceId]);
         await client.query(`UPDATE public.reservation SET status = 'Completed' WHERE reservation_id = $1`, [reservationId]);
       }
     } else {
+      // MANUAL CHECK-IN: Always set to Available
       await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2', ['Available', spaceId]);
+      
+      // OPTIONAL: If you want to keep the session visible in the history for a bit,
+      // you could add a 'PendingExit' status here, but 'Available' is standard.
     }
-
+    
     await client.query('COMMIT');
     res.json({ success: true, fee: finalFee });
     
