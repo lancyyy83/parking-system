@@ -5,6 +5,7 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
+
   const token = sessionStorage.getItem('token');
   const userRole = sessionStorage.getItem('userRole');
 
@@ -21,6 +22,8 @@ const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
 
   // 3. If authenticated and authorized, render the child routes
   return <Outlet />;
+
+  
 };
 
 export default ProtectedRoute;

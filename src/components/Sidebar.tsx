@@ -15,6 +15,9 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   
+
+  // Force 'Admin' so all nav items (Rates, History, Reports) show up
+  //const userRole = sessionStorage.getItem('userRole') || 'Admin';
   // Updated to match your new "SystemAdmin" logic
   // If you are bypassing auth, remember App.jsx hardcodes this to 'SystemAdmin'
   const userRole = sessionStorage.getItem('userRole'); 

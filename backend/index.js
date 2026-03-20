@@ -20,11 +20,12 @@ import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
 import auditRoutes from "./Routes/audit.js";
 import carDetectorRoutes from "./Routes/carDetector.js";
+import FinancialeRoutes from "./Routes/Financial.js";
 
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5006;
 
 // Standard Middleware
 app.use(cors());
@@ -66,6 +67,7 @@ app.use("/api/user", userRoutes);
 app.use("/api/rates", ratesRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/car-detector", carDetectorRoutes); 
+app.use("/api/financial", FinancialeRoutes);
 
 initReservationSweeper(); 
 

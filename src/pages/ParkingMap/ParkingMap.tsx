@@ -601,16 +601,67 @@ const ParkingMap = () => {
                     <option value="Motorcycle">Motorcycle</option><option value="Car">Car</option><option value="Van">Van</option><option value="Truck">Truck</option>
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-6 items-center bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
+                <div className="grid grid-cols-3 gap-6 items-center bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
+                  {/* ROWS */}
                   <div className="space-y-2">
                     <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Rows</label>
-                    <input type="number" min="1" value={newZone.rows} onChange={(e) => setNewZone({ ...newZone, rows: Number(e.target.value) })} className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20" />
+                    <input
+                      type="number"
+                      min="1"
+                      value={newZone.rows}
+                      onChange={(e) =>
+                        setNewZone({
+                          ...newZone,
+                          rows: Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20"
+                    />
                   </div>
+
+                  {/* COLUMNS */}
                   <div className="space-y-2">
                     <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">Columns</label>
-                    <input type="number" min="1" value={newZone.cols} onChange={(e) => setNewZone({ ...newZone, cols: Number(e.target.value) })} className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20" />
+                    <input
+                      type="number"
+                      min="1"
+                      value={newZone.cols}
+                      onChange={(e) =>
+                        setNewZone({
+                          ...newZone,
+                          cols: Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+
+                  {/* TOTAL PARKING SPACES */}
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-slate-400 ml-1">
+                      Total Spaces
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={newZone.rows * newZone.cols}
+                      onChange={(e) => {
+                        // If total slots changed manually, try rebalancing rows proportionally
+                        const newTotal = Number(e.target.value);
+                        const currentTotal = newZone.rows * newZone.cols;
+
+                        // Adjust columns first (preserve ratio roughly)
+                        let ratio = newTotal / currentTotal;
+                        const newCols = Math.max(1, Math.round(newZone.cols * Math.sqrt(ratio)));
+                        const newRows = Math.max(1, Math.ceil(newTotal / newCols));
+
+                        setNewZone({ ...newZone, rows: newRows, cols: newCols });
+                      }}
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
                   </div>
                 </div>
+
               </div>
 
               <div className="pt-4 flex gap-4">
