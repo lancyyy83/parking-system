@@ -1,9 +1,8 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { ParkingProvider } from './context/ParkingContext'; 
-import ProtectedRoute from './components/Protectedroute'; 
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+// import ProtectedRoute from './components/Protectedroute'; // Commented out for now
 import LoginPage from './pages/Login/Login';      
 
-// Page Imports
+// === Page Imports ===
 import Dashboard from './pages/Dashboard/Dashboard';
 import CheckIn from './pages/CheckIn/CheckIn';
 import CheckOut from './pages/CheckOut/CheckOut';
@@ -15,16 +14,24 @@ import Settings from './pages/Settings/Settings';
 import AuditTrails from './pages/Settings/AuditTrail/AuditTrail';
 import Users from './pages/Settings/Users/Users';
 import RoleManagement from './pages/Settings/RoleManagement/RoleManagement';
+import Booking from './pages/Booking/Booking';
+import Validations from './pages/Validations/Validation';
+import StaffTenants from './pages/StaffTenants/StaffTenants';
+import Financials from './pages/Financial/Financial';
 
 // ==========================================
-// GLOBAL AUTH INTERCEPTOR (8-Hour Kick-out)
+// TEMPORARY DEV BYPASS: 
+// This acts as an open door, ignoring roles and tokens.
 // ==========================================
+const BypassAuth = () => <Outlet />;
+
+// ==========================================
+// TEMPORARILY DISABLED: GLOBAL AUTH INTERCEPTOR 
+// ==========================================
+/*
 const originalFetch = window.fetch;
-
 window.fetch = async (...args) => {
   const response = await originalFetch(...args);
-
-  // If backend returns 401 (Unauthorized / Expired Token)
   if (response.status === 401) {
     if (window.location.pathname !== '/login') {
       alert("Your session has expired (8 hours). Please log in again.");
@@ -32,36 +39,52 @@ window.fetch = async (...args) => {
       window.location.href = '/login'; 
     }
   }
-
   return response;
 };
+*/
 
 function App() {
+  // Optional: Hardcode a fake user into sessionStorage so your UI doesn't crash 
+  // if a component tries to read sessionStorage.getItem('userRole')
+  if (!sessionStorage.getItem('token')) {
+      sessionStorage.setItem('token', 'fake-dev-token');
+      sessionStorage.setItem('userRole', 'SystemAdmin'); 
+  }
+
   return (
-    <ParkingProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
 
-          {/* Root Redirect */}
-          <Route path="/" element={
-            sessionStorage.getItem('token') ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />
-          } />
+          {/* Root Redirect: Force to dashboard instead of checking tokens */}
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           {/* ========================================== */}
-          {/* SHARED PROTECTED ROUTES (Admin & Cashier)  */}
+          {/* ALL ROUTES NOW USE <BypassAuth /> INSTEAD OF <ProtectedRoute /> */}
           {/* ========================================== */}
-          <Route element={<ProtectedRoute allowedRoles={['Admin', 'Cashier']} />}>
+          
+          {/* TIER 1: GLOBAL ACCESS */}
+          <Route element={<BypassAuth />}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/check-in" element={<CheckIn />} />
-            <Route path="/check-out" element={<CheckOut />} />
             <Route path="/parking-map" element={<ParkingMap />} />
           </Route>
 
-          {/* ========================================== */}
-          {/* ADMIN ONLY ROUTES (Strictly Admin)         */}
-          {/* ========================================== */}
-          <Route element={<ProtectedRoute allowedRoles={['Admin']} />}>
+          {/* TIER 2: GATE OPERATIONS */}
+          <Route element={<BypassAuth />}>
+            <Route path="/check-in" element={<CheckIn />} />
+            <Route path="/check-out" element={<CheckOut />} />
+            <Route path="/booking" element={<Booking />} />
+          </Route>
+
+          {/* TIER 3: HOSPITAL MANAGEMENT & FINANCE */}
+        <Route element={<BypassAuth />}>
+          <Route path="/validations" element={<Validations />} />
+          <Route path="/staff-tenants" element={<StaffTenants />} />
+          <Route path="/financials" element={<Financials />} />
+        </Route>
+
+          {/* TIER 4: STRICTLY ADMIN */}
+          <Route element={<BypassAuth />}>
             <Route path="/reports" element={<Reports />} />
             <Route path="/rates" element={<Rates />} />
             <Route path="/history" element={<History />} />
@@ -75,7 +98,6 @@ function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
-    </ParkingProvider>
   );
 }
 

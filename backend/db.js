@@ -21,6 +21,7 @@ const pool = new Pool({
   max: 5,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
+  options: '-c search_path=test'
 });
 
 // Natively catch every database connection as it's created
