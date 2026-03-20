@@ -22,6 +22,7 @@ import auditRoutes from "./Routes/audit.js";
 import carDetectorRoutes from "./Routes/carDetector.js";
 import parkingMapRoutes from "./Routes/parkingMap.js";
 import { validationResult } from "express-validator";
+import staffTenantRoutes from "./Routes/staffTenants.js";
 
 dotenv.config();
 
@@ -66,9 +67,11 @@ app.use('/api/parking-history', parkingHistoryRoutes);
 app.use("/api/reports", reportsRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/audit", auditRoutes);
-app.use("/api/car-detector", carDetectorRoutes); 
 app.use("/api/rates", ratesRouter);
-app.use("/api/parking-map", parkingMapRoutes);
+app.use("/api/car-detector", carDetectorRoutes);
+app.use("/api/parking-map", parkingMapRoutes); 
+app.use("/api/staff-tenants", staffTenantRoutes);
+
 
 initReservationSweeper(); 
 

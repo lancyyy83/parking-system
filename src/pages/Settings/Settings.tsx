@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout'
 import PageWrapper from '@/components/PageWrapper';
-import { History, Users, Shield, Settings as SettingsIcon, ArrowRight} from 'lucide-react';
+import { History, Users, Shield, Settings as SettingsIcon, ArrowRight, Car, Award } from 'lucide-react';
 //breadcrumbs
 import {
   Breadcrumb,
