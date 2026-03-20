@@ -151,23 +151,7 @@ const AuditTrails = () => {
   };
 
   return (
-    <Layout>
-      <Breadcrumb className="mb-4">
-        <BreadcrumbList className="text-sm">
-          <BreadcrumbItem>
-            <BreadcrumbLink href="/dashboard" className="text-blue-500/80 hover:text-blue-600 transition-colors">Dashboard</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator className="text-blue-600" />
-          <BreadcrumbItem>
-            <BreadcrumbLink href="/settings" className="text-blue-500/80 hover:text-blue-600 transition-colors">Settings</BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator className="text-blue-600" />
-          <BreadcrumbItem>
-            <BreadcrumbPage className="font-medium text-blue-600">Audit Trails</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-      
+    <Layout>      
       <PageWrapper>
       <div className="min-h-screen bg-gray-50">
         

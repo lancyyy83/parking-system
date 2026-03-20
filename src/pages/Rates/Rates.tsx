@@ -19,9 +19,9 @@ import { motion, type Variants } from "framer-motion";
 
 
 const Rates = () => {
-  const [missingTypes, setMissingTypes] = useState<any[]>([]);
+  const [vehicleTypes, setVehicleTypes] = useState<any[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedType, setSelectedType] = useState<any>(null);
+  const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingRate, setPendingRate] = useState<any>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -64,19 +64,24 @@ const Rates = () => {
     return "border-gray-400";
   };
 
-  // 🔹 Fetch missing vehicle types for admin to add
-  const fetchMissingTypes = async () => {
+  const fetchVehicleTypes = async () => {
     const token = sessionStorage.getItem("token");
 
-    const res = await fetch("/api/rates/missing", {
+    const res = await fetch("/api/rates/vehicle-types", {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
     const data = await res.json();
-    setMissingTypes(data);
+    setVehicleTypes(data);
   };
+
+
+  // 🔹 Fetch rates from DB
+  useEffect(() => {
+    fetchRates();
+  }, []);
 
 
 const fetchRates = async () => {
@@ -106,7 +111,7 @@ const fetchRates = async () => {
   // 🔹 Add new vehicle type
   useEffect(() => {
     fetchRates();
-    fetchMissingTypes();
+    fetchVehicleTypes();
   }, []);
 
   // 🔹 Update form values
@@ -121,14 +126,14 @@ const fetchRates = async () => {
 
   // 🔹 Create new rate entry for missing type
   const createRate = async () => {
-    const token = sessionStorage.getItem("token");
-
-    if (!selectedType) {
-      alert("Please select a vehicle type first.");
+    if (!selectedTypeId) {
+      alert("Please select a vehicle type first");
       return;
     }
 
     try {
+      const token = sessionStorage.getItem("token");
+
       const res = await fetch("/api/rates", {
         method: "POST",
         headers: {
@@ -136,33 +141,32 @@ const fetchRates = async () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          type_id: selectedType.type_id,
+          type_id: selectedTypeId,           // ← use the id you already have
           base_rate: 0,
           hourly_rate: 0,
-          overnight_rate: null,
+          overnight_rate: 0,
         }),
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Failed to create rate");
+        const errorText = await res.text();
+        throw new Error(errorText || "Create failed");
       }
 
       const data = await res.json();
-      console.log("Created rate:", data);
+      console.log("Created:", data);
 
       setShowAddModal(false);
-      setSelectedType(null);
+      setSelectedTypeId(null);
 
       await fetchRates();
-      await fetchMissingTypes();
+      await fetchVehicleTypes();
 
     } catch (err) {
-      console.error("Create rate error:", err);
-      alert("Failed to create rate");
+      console.error("Create error:", err);
+      alert("Failed to create rate: " + (err.message || "Unknown error"));
     }
   };
-
 
   // 🔹 Save to database
   const confirmSave = async (rate: any) => {
@@ -218,14 +222,6 @@ const fetchRates = async () => {
     }
   };
 
-  useEffect(() => {
-    const init = async () => {
-      await fetchRates();
-      await fetchMissingTypes();
-    };
-
-    init();
-  }, []);
 
   // 🔹 Click outside handler
   useEffect(() => {
@@ -252,10 +248,7 @@ const fetchRates = async () => {
 
           <div className="flex justify-end mb-6">
             <button
-              onClick={async () => {
-                await fetchMissingTypes(); // 🔥 ALWAYS refresh fresh data
-                setShowAddModal(true);
-              }}
+              onClick={() => setShowAddModal(true)}
               className="px-5 py-3 bg-primary text-white rounded-xl font-bold shadow hover:shadow-lg transition"
             >
               + Add New Rate
@@ -482,36 +475,90 @@ const fetchRates = async () => {
         />
 
         {/* Add Rate Modal */}
-        <PopUpModal
-          isOpen={showAddModal}
-          onClose={() => setShowAddModal(false)}
-          onConfirm={createRate}
-          variant="confirm"
-          title="Add New Rate"
-          description="Select a vehicle type that has no rates yet"
-          confirmText="Create"
-        >
-          <div className="mt-4 space-y-2">
-            {missingTypes.length === 0 ? (
-              <p className="text-sm text-gray-400">
-                All vehicle types already have rates
+        {showAddModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+
+            <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 animate-in fade-in zoom-in duration-200">
+
+              {/* Header */}
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-black text-gray-900">
+                  Add New Rate
+                </h2>
+                <button
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setSelectedTypeId(null);
+                  }}
+                  className="text-gray-400 hover:text-red-500"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <p className="text-sm text-gray-500 mb-4">
+                Select a vehicle type
               </p>
-            ) : (
-              missingTypes.map((t) => (
-                <div
-                  key={t.type_id}
-                  onClick={() => setSelectedType(t)}
-                  className={`p-3 border rounded-xl cursor-pointer transition ${selectedType?.type_id === t.type_id
-                      ? "border-primary bg-primary/10"
-                      : "border-gray-200"
+
+              {/* Vehicle Type List */}
+              <div className="space-y-2 max-h-64 overflow-y-auto mb-6">
+                {vehicleTypes.map((t) => {
+                  const hasRate = !!t.rate_id;
+
+                  return (
+                    <div
+                      key={t.type_id}
+                      onClick={() => {
+                        setSelectedTypeId(t.type_id);
+                      }}
+                      className={`p-3 border rounded-xl transition ${hasRate
+                          ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                          : selectedTypeId === t.type_id
+                            ? "border-primary bg-primary/10 cursor-pointer"
+                            : "border-gray-200 cursor-pointer hover:border-primary"
+                        }`}
+                    >
+                      <div className="flex justify-between items-center">
+                        <span>{t.type_name}</span>
+
+                        {hasRate && (
+                          <span className="text-xs font-bold text-red-500">
+                            Already has rate
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Actions */}
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setSelectedTypeId(null);
+                  }}
+                  className="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 font-semibold"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  onClick={createRate}
+                  disabled={!selectedTypeId}
+                  className={`px-4 py-2 rounded-lg font-bold text-white ${!selectedTypeId || selectedTypeId.rate_id
+                      ? "bg-gray-300 cursor-not-allowed"
+                      : "bg-primary hover:bg-primary/90"
                     }`}
                 >
-                  {t.type_name}
-                </div>
-              ))
-            )}
+                  Create
+                </button>
+              </div>
+
+            </div>
           </div>
-        </PopUpModal>
+        )}
       </PageWrapper>
     </Layout>
   );

@@ -15,7 +15,7 @@ import checkoutRoutes from './Routes/checkout.js';
 import parkingHistoryRoutes from "./Routes/parkingHistory.js";
 import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
-import ratesRoutes from "./Routes/rates.js";
+import ratesRouter from "./Routes/rates.js";
 import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
 import auditRoutes from "./Routes/audit.js";
@@ -64,9 +64,9 @@ app.use('/api/checkout', checkoutRoutes);
 app.use('/api/parking-history', parkingHistoryRoutes);
 app.use("/api/reports", reportsRoutes);
 app.use("/api/user", userRoutes);
-app.use("/api/rates", ratesRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/car-detector", carDetectorRoutes); 
+app.use("/api/rates", ratesRouter);
 
 initReservationSweeper(); 
 
