@@ -4,7 +4,7 @@ import PageWrapper from '@/components/PageWrapper';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import axios from "axios";
-import Modal from "@/components/Modal";
+import PopUpModal from "@/components/pop_up_modal";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -37,6 +37,8 @@ const borderColorMap: any = {
 };
 
 const Rates = () => {
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [pendingRate, setPendingRate] = useState<any>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [rates, setRates] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -82,7 +84,7 @@ const fetchRates = async () => {
   };
 
   // 🔹 Save to database
-  const handleSave = async (rate: any) => {
+  const confirmSave = async (rate: any) => {
     try {
       const token = sessionStorage.getItem('token');
 
@@ -122,6 +124,7 @@ const fetchRates = async () => {
 
       // 3️⃣ Reset UI
       setEditingId(null);
+      setShowConfirmModal(false);
       setShowSuccessModal(true);
       fetchRates();
 
@@ -281,7 +284,11 @@ const fetchRates = async () => {
 
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); handleSave(rate); }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingRate(rate);
+                            setShowConfirmModal(true);
+                          }}
                           className="w-full px-6 py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl hover:from-emerald-700 hover:to-emerald-800 font-bold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2"
                         >
                           <Check size={20} />
@@ -366,40 +373,29 @@ const fetchRates = async () => {
           </div>
 
         </div>
-
+        
+        {/* Confirm Modal */}
+        <PopUpModal
+          isOpen={showConfirmModal}
+          onClose={() => setShowConfirmModal(false)}
+          onConfirm={() => confirmSave(pendingRate)}
+          variant="confirm"
+          title="Confirm Changes"
+          description="Are you sure you want to update these parking rates?"
+          confirmText="Confirm"
+          cancelText="Cancel"
+        />
+        
         {/* Success Modal */}
-        <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)}>
-          <div className="text-center py-8">
-            {/* Animated Icon */}
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              className="w-24 h-24 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner"
-            >
-              <Check size={56} className="text-white" strokeWidth={3} />
-            </motion.div>
-
-            {/* Header */}
-            <h2 className="text-3xl font-black text-gray-900 mb-3 tracking-tight">
-              Rates Updated!
-            </h2>
-
-            {/* Description */}
-            <p className="text-gray-600 text-lg mb-6">
-              Parking rates have been successfully updated in the system.
-            </p>
-
-            {/* Continue Button */}
-            <Button
-              variant="modalButton"
-              size="xl"
-              className="w-full py-4 bg-gradient-to-r from-primary to-primary/90 text-white rounded-2xl font-bold text-lg shadow-lg hover:text-white hover:shadow-xl transition-all duration-200"
-              onClick={() => setShowSuccessModal(false)}
-            >
-              Continue
-            </Button>
-          </div>
-        </Modal>
+        <PopUpModal
+          isOpen={showSuccessModal}
+          onClose={() => setShowSuccessModal(false)}
+          onConfirm={() => setShowSuccessModal(false)}
+          variant="success"
+          title="Rates Updated!"
+          description="Parking rates have been successfully updated in the system."
+          confirmText="Continue"
+        />
 
       </PageWrapper>
     </Layout>
