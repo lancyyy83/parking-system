@@ -73,17 +73,6 @@ const Validations = () => {
     <Layout>
       <PageWrapper>
         <div className="w-full pb-12">
-          
-          <div className="flex items-center gap-4 mb-10">
-            <div className="p-4 bg-gradient-to-br from-purple-600 to-indigo-600 rounded-2xl shadow-lg">
-              <Ticket className="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">Parking Validation</h1>
-              <p className="text-slate-500 font-medium">Apply hospital discounts and waivers to active parking sessions.</p>
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             
             {/* LEFT: Lookup Form */}

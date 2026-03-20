@@ -225,18 +225,6 @@ const Booking = () => {
     <Layout>
       <PageWrapper>
         <div className="w-full pb-12">
-          
-          {/* Header */}
-          <div className="flex items-center gap-4 mb-10">
-            <div className="p-4 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl shadow-lg">
-              <CalendarPlus className="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">Advance Booking</h1>
-              <p className="text-slate-500 font-medium">Schedule and reserve parking spaces ahead of time.</p>
-            </div>
-          </div>
-
           {/* Stepper */}
           <div className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-8">
             {[1, 2, 3].map((step, idx) => (

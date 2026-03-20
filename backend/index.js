@@ -20,6 +20,7 @@ import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
 import auditRoutes from "./Routes/audit.js";
 import carDetectorRoutes from "./Routes/carDetector.js";
+import { validationResult } from "express-validator";
 
 dotenv.config();
 

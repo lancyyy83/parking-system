@@ -16,37 +16,33 @@ const StaffTenants = () => {
     <Layout>
       <PageWrapper>
         <div className="w-full  pb-12">
-          
-          {/* Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
-            <div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">Organization Hub</h1>
-              <p className="text-slate-500 font-medium">Manage hospital departments, staff permits, and lease agreements.</p>
-            </div>
-            <button className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg">
-              <Plus size={20} /> New {activeTab.slice(0, -1)}
-            </button>
-          </div>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Navigation Tabs */}
+              <div className="flex gap-1 bg-slate-100 p-1.5 rounded-2xl w-fit mb-8 border border-slate-200">
+                <button 
+                  onClick={() => setActiveTab('staff')}
+                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'staff' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <Users size={18} /> Staff
+                </button>
+                <button 
+                  onClick={() => setActiveTab('tenants')}
+                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'tenants' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <Building2 size={18} /> Tenants
+                </button>
+                <button 
+                  onClick={() => setActiveTab('contracts')}
+                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'contracts' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                  <FileText size={18} /> Contracts
+                </button>
 
-          {/* Navigation Tabs */}
-          <div className="flex gap-1 bg-slate-100 p-1.5 rounded-2xl w-fit mb-8 border border-slate-200">
-            <button 
-              onClick={() => setActiveTab('staff')}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'staff' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-            >
-              <Users size={18} /> Staff
-            </button>
-            <button 
-              onClick={() => setActiveTab('tenants')}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'tenants' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-            >
-              <Building2 size={18} /> Tenants
-            </button>
-            <button 
-              onClick={() => setActiveTab('contracts')}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'contracts' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-            >
-              <FileText size={18} /> Contracts
+                
+              </div>
+
+            <button className="flex items-center gap-2 px-6 py-2.5 mb-8 w-fit bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg">
+              <Plus size={20} /> New {activeTab.slice(-0,1).toUpperCase() + activeTab.slice(1,)}
             </button>
           </div>
 

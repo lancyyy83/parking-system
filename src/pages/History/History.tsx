@@ -359,43 +359,9 @@ const History = () => {
 
   return (
     <Layout>
-      <Breadcrumb className="mb-4">
-          <BreadcrumbList className="text-sm">
-            <BreadcrumbItem>
-              <BreadcrumbLink 
-                href="/dashboard"
-                className="text-blue-500/80 hover:text-blue-600 transition-colors"
-              >
-                Dashboard
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-
-            <BreadcrumbSeparator className="text-blue-600" />
-
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium text-blue-600">
-                Parking History
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
       <PageWrapper>
         
         <div className="w-full pb-10">
-          {/* Header */}
-          <div className="mb-8 flex items-center space-x-4">
-            <div className="p-3 bg-gradient-to-br from-orange-500 to-yellow-600 rounded-xl shadow-md">
-              <ClipboardClock className="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent mb-1">Parking History</h1>
-              <p className="text-gray-600">view all completed parking sessions.</p>
-            </div>
-            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
-              <Clock className="text-blue-600" size={18} />
-              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{currentTime.toLocaleTimeString()}</span>
-            </div>
-          </div>
           
           {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
