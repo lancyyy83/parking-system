@@ -15,7 +15,7 @@ const StaffTenants = () => {
   return (
     <Layout>
       <PageWrapper>
-        <div className="w-full max-w-7xl mx-auto pb-12">
+        <div className="w-full  pb-12">
           
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
