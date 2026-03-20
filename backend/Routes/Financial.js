@@ -53,6 +53,27 @@ router.get('/', async (req, res) => {
   }
 });
 
+router.get('/tenants', async (req,res) => {
+  try{
+    const query = 'SELECT i.invoice_id, i.billing_period, i.amount_due, i.status AS invoice_status, t.name AS tenant_name, p.payment_method, p.paid_at FROM test.invoice i JOIN test.hospital_tenant t ON i.tenant_id = t.tenant_id LEFT JOIN test.payments p ON i.invoice_id = p.invoice_id ORDER BY p.paid_at DESC';
+    const result = await pool.query(query);
+
+    if (result.rows.length === 0){
+      return res.status(200).json([]);
+    }
+
+    return res.json(result.rows);
+
+  }catch (error) {
+    console.error('Database Error:', error);
+
+    return res.status(500).json({
+      error: 'Failed to fetch reports',
+      details: error.message
+    })
+
+  }
+})
 
 
 
