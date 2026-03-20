@@ -147,27 +147,7 @@ const fetchRates = async () => {
 
   return (
     <Layout>
-      <Breadcrumb className="mb-4">
-        <BreadcrumbList className="text-sm">
-          <BreadcrumbItem>
-            <BreadcrumbLink 
-              href="/dashboard"
-              className="text-blue-500/80 hover:text-blue-600 transition-colors"
-            >
-              Dashboard
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-
-          <BreadcrumbSeparator className="text-blue-600" />
-
-          <BreadcrumbItem>
-            <BreadcrumbPage className="font-medium text-blue-600">
-              Parking Rates
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-
+      
       <PageWrapper>
         <div className="w-full-7xl mx-auto">
 
