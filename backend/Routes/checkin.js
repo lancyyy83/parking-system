@@ -86,4 +86,21 @@ router.post('/event', authenticateToken, async (req, res) => {
   }
 });
 
+// GET ALL VEHICLE TYPES
+router.get('/vehicle-types', authenticateToken, async (req, res) => {
+  try {
+    // Aliasing type_name to 'name' to match what the frontend CheckIn.tsx expects
+    const result = await pool.query(`
+      SELECT type_id, type_name AS name 
+      FROM test.vehicle_types 
+      ORDER BY type_id ASC
+    `);
+    
+    res.json(result.rows);
+  } catch (err) {
+    console.error("Error fetching vehicle types:", err.message);
+    res.status(500).json({ error: 'Failed to fetch vehicle types' });
+  }
+});
+
 export default router;

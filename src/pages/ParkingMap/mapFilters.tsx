@@ -23,7 +23,9 @@ export const MapFilters = ({
   filterStatus, setFilterStatus, lots, onNewZoneClick
 }: MapFiltersProps) => {
   return (
-    <div className="flex flex-col xl:flex-row xl:items-center justify-between mb-8 gap-4 border-b border-slate-200 pb-6">
+    // REMOVED: mb-8, border-b, border-slate-200, pb-6
+    <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      
       {/* View Toggle */}
       <div className="flex bg-slate-100 p-1.5 rounded-xl w-fit border border-slate-200">
         <button 

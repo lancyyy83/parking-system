@@ -5,16 +5,15 @@ const router = express.Router();
 
 router.get('/stats', async (req, res) => {
   try {
-    // 1. Get KPI data from the PostgreSQL View we created earlier
-    const statsResult = await pool.query('SELECT * FROM dashboard_stats');
+    // 1. Get KPI data from the new PostgreSQL View in the test schema
+    const statsResult = await pool.query('SELECT * FROM test.vw_dashboard_stats');
     
-    // 2. Get the Total Capacity from the parkinglot table
-    const capacityResult = await pool.query('SELECT SUM(capacity) as total FROM parkinglot');
+    // 2. Get the Total Capacity from the test.parkinglot table
+    const capacityResult = await pool.query('SELECT SUM(capacity) as total FROM test.parkinglot');
     
-    // We use [0] because the View only returns one summary row
     const row = statsResult.rows[0];
 
-    // Format the data to ensure numbers are sent correctly (not strings)
+    // Format the data to ensure numbers are sent correctly
     const dashboardData = {
       total_revenue: parseFloat(row?.total_revenue || 0),
       active_parked_vehicles: parseInt(row?.active_parked_vehicles || 0),
@@ -32,7 +31,7 @@ router.get('/stats', async (req, res) => {
 
 router.get('/occupancy', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM lot_occupancy_summary');
+    const result = await pool.query('SELECT * FROM test.vw_lot_occupancy_summary');
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -41,7 +40,7 @@ router.get('/occupancy', async (req, res) => {
 
 router.get('/space-types', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM space_type_distribution');
+    const result = await pool.query('SELECT * FROM test.vw_space_type_distribution');
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });

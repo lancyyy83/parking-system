@@ -29,13 +29,26 @@ router.get('/zones', authenticateToken, async (req, res) => {
   }
 });
 
-// GET ALL SPACES
+// GET ALL SPACES WITH ZONE NAMES (This is the magic query that joins spaces with zones to get the zone name for each space)
 router.get('/spaces', authenticateToken, async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM test.parkingspace ORDER BY space_code ASC');
+    const query = `
+      SELECT 
+        s.space_id, 
+        s.space_code, 
+        s.space_type, 
+        s.status, 
+        s.lot_id, 
+        z.name AS zone_name,  -- THIS IS THE MAGIC LINE
+        z.color_code
+      FROM test.parkingspace s
+      LEFT JOIN test.parking_zone z ON s.zone_id = z.zone_id
+      ORDER BY s.space_code ASC;
+    `;
+    const result = await pool.query(query);
     res.json(result.rows);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch spaces' });
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -64,6 +77,28 @@ router.get('/active-sessions', authenticateToken, async (req, res) => {
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch active sessions' });
+  }
+});
+
+// SAVE SLOT POSITIONS
+router.post('/spaces/layout', authenticateToken, async (req, res) => {
+  const { layouts } = req.body; // Array of { space_id, pos_x, pos_y }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const item of layouts) {
+      await client.query(
+        'UPDATE test.parkingspace SET pos_x = $1, pos_y = $2 WHERE space_id = $3',
+        [item.pos_x, item.pos_y, item.space_id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 
