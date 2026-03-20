@@ -10,8 +10,11 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   
+
+  // Force 'Admin' so all nav items (Rates, History, Reports) show up
+  const userRole = sessionStorage.getItem('userRole') || 'Admin';
   // Get role from sessionStorage
-  const userRole = sessionStorage.getItem('userRole'); 
+  //const userRole = sessionStorage.getItem('userRole'); 
 
   // Define Navigation based on Role
   const navItems = [

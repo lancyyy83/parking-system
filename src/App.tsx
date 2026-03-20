@@ -41,7 +41,8 @@ function App() {
     <ParkingProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          {/* Login Route */}
+          {/*<Route path="/login" element={<LoginPage />} />*/}
 
           {/* Root Redirect */}
           <Route path="/" element={
