@@ -5,14 +5,9 @@ dotenv.config();
 
 export const authenticateToken = (req, res, next) => {
 
-    // 1. Fake a user object so the backend doesn't crash
-    req.user = { id: 1, role: 'Admin', name: 'DevUser' }; 
-    
-    // 2. Just call next() to skip the JWT verify logic
-    next();
     
     // 1. Get the token from the header
-    /*const authHeader = req.headers['authorization'];
+    const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
 
     // 2. If no token is provided, STOP and return 401 Unauthorized
@@ -31,5 +26,5 @@ export const authenticateToken = (req, res, next) => {
         req.user = decodedUser; 
         next();
     });
-    */
+
 };

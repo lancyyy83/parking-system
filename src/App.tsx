@@ -42,7 +42,7 @@ function App() {
       <BrowserRouter>
         <Routes>
           {/* Login Route */}
-          {/*<Route path="/login" element={<LoginPage />} />*/}
+          <Route path="/login" element={<LoginPage />} />
 
           {/* Root Redirect */}
           <Route path="/" element={
