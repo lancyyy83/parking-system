@@ -93,11 +93,16 @@ const Financials = () => {
               <h1 className="text-3xl font-black text-slate-900 tracking-tight">Financial Control</h1>
               <p className="text-slate-500 font-medium">Revenue tracking and tenant billing.</p>
             </div>
+          
             <div className="flex gap-3">
+              <button className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition-all shadow-sm">
+                New Invoice +
+              </button>
               <button className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition-all shadow-sm">
                 <Calendar size={18} /> Last 30 Days
               </button>
             </div>
+            
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
