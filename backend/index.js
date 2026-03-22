@@ -15,12 +15,14 @@ import checkoutRoutes from './Routes/checkout.js';
 import parkingHistoryRoutes from "./Routes/parkingHistory.js";
 import reservationRoutes from "./Routes/reservation.js";
 import parkingSpaceRoutes from "./Routes/parkingSpace.js";
-import ratesRoutes from "./Routes/rates.js";
+import ratesRouter from "./Routes/rates.js";
 import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
 import auditRoutes from "./Routes/audit.js";
 import carDetectorRoutes from "./Routes/carDetector.js";
 import FinancialeRoutes from "./Routes/Financial.js";
+import parkingMapRoutes from "./Routes/parkingMap.js";
+import { validationResult } from "express-validator";
 
 dotenv.config();
 
@@ -64,10 +66,11 @@ app.use('/api/checkout', checkoutRoutes);
 app.use('/api/parking-history', parkingHistoryRoutes);
 app.use("/api/reports", reportsRoutes);
 app.use("/api/user", userRoutes);
-app.use("/api/rates", ratesRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/car-detector", carDetectorRoutes); 
 app.use("/api/financial", FinancialeRoutes);
+app.use("/api/rates", ratesRouter);
+app.use("/api/parking-map", parkingMapRoutes);
 
 initReservationSweeper(); 
 

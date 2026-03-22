@@ -692,36 +692,7 @@ const UsersPage = () => {
   }
 
   return (
-  <Layout>
-    {/* Breadcrumb - Aligned with Settings page */}
-      <Breadcrumb className="mb-6">
-        <BreadcrumbList className="text-base">
-          <BreadcrumbItem>
-            <BreadcrumbLink 
-              href="/dashboard"
-              className="text-blue-500/80 hover:text-blue-600 transition-colors"
-            >
-              Dashboard
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator className="text-blue-600" />
-          <BreadcrumbItem>
-            <BreadcrumbLink 
-              href="/settings"
-              className="text-blue-500/80 hover:text-blue-600 transition-colors"
-            >
-              Settings
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator className="text-blue-600" />
-          <BreadcrumbItem>
-            <BreadcrumbPage className="font-medium text-blue-600">
-              Users
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-      
+  <Layout>  
     <div className="min-h-screen bg-gray-50 p-6 md:p-8">
       
 

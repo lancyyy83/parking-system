@@ -55,6 +55,10 @@
 }
 
 :root {
+  
+  /* Base radius for all components, easily adjustable for a consistent look */
+  --radius: 0.75rem;
+  
   /* A Trustworthy, Clinical Blue: OKLCH(Lightness Chroma Hue) */
   --primary: oklch(0.55 0.18 250); /* Royal Medical Blue */
   --primary-foreground: oklch(0.98 0.01 250); /* Almost pure white text on blue */

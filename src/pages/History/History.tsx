@@ -55,21 +55,17 @@ const History = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-    // Real-time clock
+  // Real-time clock
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
   
-
   const [searchQuery, setSearchQuery] = useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
   const [monthFilter, setMonthFilter] = useState('All Time');
   const [statusTab, setStatusTab] = useState<'all' | 'parked' | 'completed'>('all');
-  const tabIndex =
-    statusTab === 'all' ? 0 :
-    statusTab === 'parked' ? 1 :
-    2;
+  
   useEffect(() => {
     const tabIndex =
       statusTab === 'all' ? 0 :
@@ -115,12 +111,14 @@ const History = () => {
     if (minutes > 0) return `${minutes}m`;
     return 'Just now';
   };
+
+  // Fetch Available Months
   useEffect(() => {
     const fetchMonths = async () => {
       try {
         const token = sessionStorage.getItem('token');
         const res = await fetch('/api/parking-history/months', {
-          headers: { 'Authorization': `Bearer ${token}` } // <-- ADD THIS
+          headers: { 'Authorization': `Bearer ${token}` } 
         });
         const json = await res.json();
         if (json.success) {
@@ -132,6 +130,7 @@ const History = () => {
     };
     fetchMonths();
   }, []);
+
   // Fetch data
   useEffect(() => {
     const fetchHistory = async () => {
@@ -146,10 +145,10 @@ const History = () => {
 
         if (searchQuery.trim()) params.set('plate', searchQuery.trim());
         if (vehicleTypeFilter !== 'All Types') params.set('vehicle_type', vehicleTypeFilter);
+        
+        // --- THE FIX: Send the exact monthFilter string expected by the backend ---
         if (monthFilter !== 'All Time') {
-          const [year, month] = monthFilter.split('-'); // e.g., "2026-03"
-          params.set('year', year);
-          params.set('month', month);
+          params.set('monthFilter', monthFilter); 
         }
 
         const url = `/api/parking-history?${params.toString()}`;
@@ -219,7 +218,7 @@ const History = () => {
   const formatDuration = (minutes: number | null) => {
     if (minutes == null || minutes <= 0) return '< 1m';
     const hrs = Math.floor(minutes / 60);
-    const mins = minutes % 60;
+    const mins = Math.floor(minutes % 60);
     if (hrs > 0) return `${hrs}h ${mins}m`;
     return `${mins}m`;
   };
@@ -231,8 +230,6 @@ const History = () => {
       default: return <Car size={18} />;
     }
   };
-
-  
 
   const handleExport = () => {
     if (filteredHistory.length === 0) return;
@@ -260,25 +257,6 @@ const History = () => {
     URL.revokeObjectURL(url);
   };
 
-  const tabCounts = useMemo(() => {
-    let parked = 0;
-    let completed = 0;
-
-    history.forEach((entry) => {
-      if (entry.status?.toLowerCase() === 'completed') {
-        completed++;
-      } else {
-        parked++;
-      }
-    });
-
-    return {
-      all: history.length,
-      parked,
-      completed
-    };
-  }, [history]);
-
   const renderPageNumbers = () => {
     const pages: React.ReactNode[] = [];
     const current = pagination.page;
@@ -286,10 +264,7 @@ const History = () => {
 
     pages.push(
       <PaginationItem key={1}>
-        <PaginationLink
-          isActive={current === 1}
-          onClick={() => setPagination(prev => ({ ...prev, page: 1 }))}
-        >
+        <PaginationLink isActive={current === 1} onClick={() => setPagination(prev => ({ ...prev, page: 1 }))}>
           1
         </PaginationLink>
       </PaginationItem>
@@ -302,10 +277,7 @@ const History = () => {
     for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
       pages.push(
         <PaginationItem key={i}>
-          <PaginationLink
-            isActive={current === i}
-            onClick={() => setPagination(prev => ({ ...prev, page: i }))}
-          >
+          <PaginationLink isActive={current === i} onClick={() => setPagination(prev => ({ ...prev, page: i }))}>
             {i}
           </PaginationLink>
         </PaginationItem>
@@ -319,10 +291,7 @@ const History = () => {
     if (total > 1) {
       pages.push(
         <PaginationItem key={total}>
-          <PaginationLink
-            isActive={current === total}
-            onClick={() => setPagination(prev => ({ ...prev, page: total }))}
-          >
+          <PaginationLink isActive={current === total} onClick={() => setPagination(prev => ({ ...prev, page: total }))}>
             {total}
           </PaginationLink>
         </PaginationItem>
@@ -337,7 +306,8 @@ const History = () => {
 
     if (statusTab === 'parked') {
       return history.filter(
-        (entry) => entry.status?.toLowerCase() !== 'completed'
+        // Database defaults to "Active" for parked cars
+        (entry) => entry.status?.toLowerCase() === 'active' || entry.status?.toLowerCase() !== 'completed'
       );
     }
 
@@ -352,50 +322,16 @@ const History = () => {
 
   const indicatorColor =
   statusTab === 'all'
-    ? '#111827'     // gray-900
+    ? '#111827'    // gray-900
     : statusTab === 'parked'
-    ? '#2563eb'     // blue-600
-    : '#16a34a';    // green-600
+    ? '#2563eb'    // blue-600
+    : '#16a34a';   // green-600
 
   return (
     <Layout>
-      <Breadcrumb className="mb-4">
-          <BreadcrumbList className="text-sm">
-            <BreadcrumbItem>
-              <BreadcrumbLink 
-                href="/dashboard"
-                className="text-blue-500/80 hover:text-blue-600 transition-colors"
-              >
-                Dashboard
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-
-            <BreadcrumbSeparator className="text-blue-600" />
-
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium text-blue-600">
-                Parking History
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
       <PageWrapper>
         
         <div className="w-full pb-10">
-          {/* Header */}
-          <div className="mb-8 flex items-center space-x-4">
-            <div className="p-3 bg-gradient-to-br from-orange-500 to-yellow-600 rounded-xl shadow-md">
-              <ClipboardClock className="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent mb-1">Parking History</h1>
-              <p className="text-gray-600">view all completed parking sessions.</p>
-            </div>
-            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
-              <Clock className="text-blue-600" size={18} />
-              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{currentTime.toLocaleTimeString()}</span>
-            </div>
-          </div>
           
           {/* Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -489,21 +425,14 @@ const History = () => {
           
           {/* Modern Tabs */}
           <div className="relative inline-flex">
-
             {['all', 'parked', 'completed'].map((tab, idx) => {
               const isSelected = statusTab === tab;
               const label = tab.charAt(0).toUpperCase() + tab.slice(1);
-              const count = filteredHistory.length;
-
+              
               const selectedTextColor =
                 tab === 'all' ? 'text-gray-900' :
                 tab === 'parked' ? 'text-blue-600' :
                 'text-green-600';
-
-              const badgeColor =
-                tab === 'all' ? 'bg-gradient-to-r from-gray-900 to-gray-700 text-white shadow-md' :
-                tab === 'parked' ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-md' :
-                'bg-gradient-to-r from-green-600 to-green-500 text-white shadow-md';
 
               return (
                 <button
@@ -518,11 +447,6 @@ const History = () => {
                   `}
                 >
                   {label}
-                  {isSelected && (
-                    <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${badgeColor}`}>
-                      {count}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -610,9 +534,9 @@ const History = () => {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <span className={`px-3 py-1 text-xs font-semibold rounded-full shadow-sm ${
-                                entry.status?.toLowerCase() === 'completed' ? 'bg-gradient-to-r from-green-100 to-emerald-100 text-green-800' : 'bg-gradient-to-r from-gray-100 to-gray-200 text-gray-800'
+                                entry.status?.toLowerCase() === 'completed' ? 'bg-gradient-to-r from-green-100 to-emerald-100 text-green-800' : 'bg-gradient-to-r from-blue-100 to-blue-200 text-blue-800'
                               }`}>
-                                {entry.status || 'Completed'}
+                                {entry.status || 'Active'}
                               </span>
                             </td>
                           </tr>

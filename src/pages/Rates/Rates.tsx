@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import axios from "axios";
 import PopUpModal from "@/components/pop_up_modal";
+import PopUpModal from "@/components/pop_up_modal";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -15,28 +16,15 @@ import {
 } from "@/components/ui/breadcrumb";
 import { motion, type Variants } from "framer-motion";
 
-const iconMap: any = {
-  Motorcycle: Bike,
-  Car: Car,
-  Van: Truck,
-  Truck: Truck
-};
 
-const colorMap: any = {
-  Motorcycle: "from-blue-500 to-blue-600",
-  Car: "from-emerald-500 to-emerald-600",
-  Van: "from-purple-500 to-purple-600",
-  Truck: "from-rose-500 to-rose-600"
-};
 
-const borderColorMap: any = {
-  Motorcycle: "border-blue-500",
-  Car: "border-emerald-500",
-  Van: "border-purple-500",
-  Truck: "border-rose-500"
-};
 
 const Rates = () => {
+  const [vehicleTypes, setVehicleTypes] = useState<any[]>([]);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [pendingRate, setPendingRate] = useState<any>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingRate, setPendingRate] = useState<any>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -45,10 +33,59 @@ const Rates = () => {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
+  const getVehicleIcon = (type: string) => {
+    const t = type.toLowerCase();
+
+    if (t.includes("motor")) return Bike;
+    if (t.includes("car")) return Car;
+    if (t.includes("van")) return Truck;
+    if (t.includes("truck")) return Truck;
+
+    return Car; // default fallback
+  };
+
+  const getVehicleColor = (type: string) => {
+    const t = type.toLowerCase();
+
+    if (t.includes("motor")) return "from-blue-500 to-blue-600";
+    if (t.includes("car")) return "from-emerald-500 to-emerald-600";
+    if (t.includes("van")) return "from-purple-500 to-purple-600";
+    if (t.includes("truck")) return "from-rose-500 to-rose-600";
+
+    // 🔥 fallback for NEW types
+    return "from-gray-500 to-gray-600";
+  };
+
+  const getBorderColor = (type: string) => {
+    const t = type.toLowerCase();
+
+    if (t.includes("motor")) return "border-blue-500";
+    if (t.includes("car")) return "border-emerald-500";
+    if (t.includes("van")) return "border-purple-500";
+    if (t.includes("truck")) return "border-rose-500";
+
+    return "border-gray-400";
+  };
+
+  const fetchVehicleTypes = async () => {
+    const token = sessionStorage.getItem("token");
+
+    const res = await fetch("/api/rates/vehicle-types", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const data = await res.json();
+    setVehicleTypes(data);
+  };
+
+
   // 🔹 Fetch rates from DB
   useEffect(() => {
     fetchRates();
   }, []);
+
 
 const fetchRates = async () => {
     try {
@@ -67,10 +104,17 @@ const fetchRates = async () => {
     }
   };
 
+
   // 🔹 Current time for header
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  // 🔹 Add new vehicle type
+  useEffect(() => {
+    fetchRates();
+    fetchVehicleTypes();
   }, []);
 
   // 🔹 Update form values
@@ -83,10 +127,56 @@ const fetchRates = async () => {
     setRates(updated);
   };
 
+  // 🔹 Create new rate entry for missing type
+  const createRate = async () => {
+    if (!selectedTypeId) {
+      alert("Please select a vehicle type first");
+      return;
+    }
+
+    try {
+      const token = sessionStorage.getItem("token");
+
+      const res = await fetch("/api/rates", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type_id: selectedTypeId,           // ← use the id you already have
+          base_rate: 0,
+          hourly_rate: 0,
+          overnight_rate: 0,
+        }),
+      });
+
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(errorText || "Create failed");
+      }
+
+      const data = await res.json();
+      console.log("Created:", data);
+
+      setShowAddModal(false);
+      setSelectedTypeId(null);
+
+      await fetchRates();
+      await fetchVehicleTypes();
+
+    } catch (err) {
+      console.error("Create error:", err);
+      alert("Failed to create rate: " + (err.message || "Unknown error"));
+    }
+  };
+
   // 🔹 Save to database
+  const confirmSave = async (rate: any) => {
   const confirmSave = async (rate: any) => {
     try {
       const token = sessionStorage.getItem('token');
+
 
       // 1️⃣ Update the rate in the DB
       await fetch(`/api/rates/${rate.rate_id}`, {
@@ -101,6 +191,7 @@ const fetchRates = async () => {
           overnight_rate: rate.overnight_rate
         })
       });
+
 
       // 2️⃣ Log to audit trail
       await fetch('/api/audit-trail', {
@@ -122,21 +213,26 @@ const fetchRates = async () => {
         })
       });
 
+
       // 3️⃣ Reset UI
       setEditingId(null);
       setShowConfirmModal(false);
+      setShowConfirmModal(false);
       setShowSuccessModal(true);
       fetchRates();
+
 
     } catch (err) {
       console.error("Failed to update rate", err);
     }
   };
 
+
   // 🔹 Click outside handler
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (editingId === null) return;
+
 
       const card = cardRefs.current.get(editingId);
       if (card && !card.contains(event.target as Node)) {
@@ -144,39 +240,34 @@ const fetchRates = async () => {
       }
     };
 
+
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [editingId]);
 
+
   return (
     <Layout>
-      
       <PageWrapper>
         <div className="w-full-7xl mx-auto">
 
-        {/* Header */}
-        <div className="mb-8 flex items-center space-x-4">
-           <div className="p-3 bg-blue-500 rounded-xl">
-              <DollarSign className="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent mb-1">Parking Rates</h1>
-              <p className="text-gray-600">Subject to change without prior notice</p>
-            </div>
-            <div className="ml-auto flex items-center gap-3 bg-gradient-to-br from-blue-50 to-white px-4 py-2 rounded-lg border border-blue-200 shadow-md">
-              <Clock className="text-blue-600" size={18} />
-              <span className="font-mono font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{currentTime.toLocaleTimeString()}</span>
-            </div>
+          <div className="flex justify-end mb-6">
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="px-5 py-3 bg-primary text-white rounded-xl font-bold shadow hover:shadow-lg transition"
+            >
+              + Add New Rate
+            </button>
           </div>
-          
 
           {/* Rates Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
             {rates.map((rate, index) => {
-              const Icon = iconMap[rate.vehicle_type] || Car;
-              const gradientColor = colorMap[rate.vehicle_type] || "from-gray-400 to-gray-500";
-              const borderColor = borderColorMap[rate.vehicle_type] || "border-gray-400";
+              const Icon = getVehicleIcon(rate.vehicle_type);
+              const gradientColor = getVehicleColor(rate.vehicle_type);
+              const borderColor = getBorderColor(rate.vehicle_type);
               const isEditing = editingId === rate.rate_id;
+
 
               return (
                 <div
@@ -186,16 +277,17 @@ const fetchRates = async () => {
                     else cardRefs.current.delete(rate.rate_id);
                   }}
                   className={`group relative bg-white rounded-3xl shadow-lg border-2 transition-all duration-300 overflow-hidden ${
-                    isEditing 
-                      ? `${borderColor} shadow-2xl scale-[1.02]` 
+                    isEditing
+                      ? `${borderColor} shadow-2xl scale-[1.02]`
                       : 'border-gray-100 hover:border-gray-200 hover:shadow-xl'
                   }`}
                 >
                   {/* Gradient Header Bar */}
                   <div className={`absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${gradientColor}`}></div>
-                  
+                 
                   {/* Decorative Corner */}
                   <div className={`absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl ${gradientColor} opacity-5 rounded-bl-full`}></div>
+
 
                   <div className="relative p-8">
                     {/* Header Section */}
@@ -214,6 +306,7 @@ const fetchRates = async () => {
                         </div>
                       </div>
 
+
                       {!isEditing && (
                         <button
                           onClick={() => setEditingId(rate.rate_id)}
@@ -222,6 +315,7 @@ const fetchRates = async () => {
                           <Edit2 size={18} />
                         </button>
                       )}
+
 
                       {isEditing && (
                         <button
@@ -232,6 +326,7 @@ const fetchRates = async () => {
                         </button>
                       )}
                     </div>
+
 
                     {/* Rate Details */}
                     {isEditing ? (
@@ -262,8 +357,14 @@ const fetchRates = async () => {
                           )
                         })}
 
+
                         <button
                           type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingRate(rate);
+                            setShowConfirmModal(true);
+                          }}
                           onClick={(e) => {
                             e.stopPropagation();
                             setPendingRate(rate);
@@ -285,6 +386,7 @@ const fetchRates = async () => {
                           <p className="text-4xl font-black text-gray-900">₱{rate.base_rate}</p>
                         </div>
 
+
                         <div className="grid grid-cols-2 gap-4">
                           <div className="bg-gradient-to-br from-blue-50 to-white rounded-xl p-4 border border-blue-100">
                             <span className="text-xs font-bold text-blue-600 uppercase tracking-wider block mb-2">Extended</span>
@@ -292,12 +394,14 @@ const fetchRates = async () => {
                             <p className="text-xs text-gray-500 mt-1">per hour</p>
                           </div>
 
+
                           <div className="bg-gradient-to-br from-purple-50 to-white rounded-xl p-4 border border-purple-100">
                             <span className="text-xs font-bold text-purple-600 uppercase tracking-wider block mb-2">Overnight</span>
                             <p className="text-xl font-black text-gray-900">{rate.overnight_rate ? `₱${rate.overnight_rate}` : "N/A"}</p>
                             <p className="text-xs text-gray-500 mt-1">flat rate</p>
                           </div>
                         </div>
+
 
                         <div className="pt-3 border-t border-gray-100">
                           <p className="text-xs text-gray-400 text-center font-medium flex items-center justify-center gap-2">
@@ -313,10 +417,11 @@ const fetchRates = async () => {
             })}
           </div>
 
+
           {/* Important Information */}
           <div className="bg-white rounded-3xl shadow-xl border-2 border-gray-100 p-8 mb-8 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-bl from-primary/5 to-transparent rounded-bl-full"></div>
-            
+           
             <div className="relative">
               <div className="flex items-center gap-4 mb-6">
                 <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-amber-600 rounded-2xl flex items-center justify-center shadow-lg">
@@ -327,6 +432,7 @@ const fetchRates = async () => {
                   <p className="text-sm text-gray-500">Please read carefully before parking</p>
                 </div>
               </div>
+
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
@@ -352,8 +458,21 @@ const fetchRates = async () => {
             </div>
           </div>
 
+
         </div>
-        
+       
+        {/* Confirm Modal */}
+        <PopUpModal
+          isOpen={showConfirmModal}
+          onClose={() => setShowConfirmModal(false)}
+          onConfirm={() => confirmSave(pendingRate)}
+          variant="confirm"
+          title="Confirm Changes"
+          description="Are you sure you want to update these parking rates?"
+          confirmText="Confirm"
+          cancelText="Cancel"
+        />
+               
         {/* Confirm Modal */}
         <PopUpModal
           isOpen={showConfirmModal}
@@ -377,9 +496,106 @@ const fetchRates = async () => {
           confirmText="Continue"
         />
 
+        {/* Add Rate Modal */}
+        {showAddModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+
+            <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 animate-in fade-in zoom-in duration-200">
+
+              {/* Header */}
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-black text-gray-900">
+                  Add New Rate
+                </h2>
+                <button
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setSelectedTypeId(null);
+                  }}
+                  className="text-gray-400 hover:text-red-500"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <p className="text-sm text-gray-500 mb-4">
+                Select a vehicle type
+              </p>
+
+              {/* Vehicle Type List */}
+              <div className="space-y-2 max-h-64 overflow-y-auto mb-6">
+                {vehicleTypes.map((t) => {
+                  const hasRate = !!t.rate_id;
+
+                  return (
+                    <div
+                      key={t.type_id}
+                      onClick={() => {
+                        setSelectedTypeId(t.type_id);
+                      }}
+                      className={`p-3 border rounded-xl transition ${hasRate
+                          ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                          : selectedTypeId === t.type_id
+                            ? "border-primary bg-primary/10 cursor-pointer"
+                            : "border-gray-200 cursor-pointer hover:border-primary"
+                        }`}
+                    >
+                      <div className="flex justify-between items-center">
+                        <span>{t.type_name}</span>
+
+                        {hasRate && (
+                          <span className="text-xs font-bold text-red-500">
+                            Already has rate
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Actions */}
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setSelectedTypeId(null);
+                  }}
+                  className="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 font-semibold"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  onClick={createRate}
+                  disabled={!selectedTypeId}
+                  className={`px-4 py-2 rounded-lg font-bold text-white ${!selectedTypeId || selectedTypeId.rate_id
+                      ? "bg-gray-300 cursor-not-allowed"
+                      : "bg-primary hover:bg-primary/90"
+                    }`}
+                >
+                  Create
+                </button>
+              </div>
+
+            </div>
+          </div>
+        )}
+        <PopUpModal
+          isOpen={showSuccessModal}
+          onClose={() => setShowSuccessModal(false)}
+          onConfirm={() => setShowSuccessModal(false)}
+          variant="success"
+          title="Rates Updated!"
+          description="Parking rates have been successfully updated in the system."
+          confirmText="Continue"
+        />
+
       </PageWrapper>
     </Layout>
   );
 };
 
+
 export default Rates;
+

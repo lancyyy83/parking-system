@@ -2,18 +2,16 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
-import { Car, Printer, Motorbike, Truck, Van, Check, ArrowLeft, ArrowRight, Camera, ChevronDown, MapPin, Receipt, ShieldCheck } from 'lucide-react';
+import { Car, Printer, Bike, Truck, Caravan, Check, Camera, ChevronDown, MapPin, ShieldCheck, Loader2, CalendarDays, Clock, Ticket } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Modal from '../../components/Modal';
 import { Button } from "@/components/ui/button";
 import PrintingModal from '@/components/PrintingModal';
 import PlateDetectionCamera from '../../components/PlateDetectionCamera';
-
-type VehicleType = 'Motorcycle' | 'Car' | 'Van' | 'Truck';
-type Step = 1 | 2 | 3;
+import  { ParkingGridView } from '../ParkingMap/ParkingGridView';
 
 interface VehicleInfo {
-  vehicleType: VehicleType;
+  vehicleType: string;
   plateNumber: string;
   brand: string;
   model: string;
@@ -21,68 +19,107 @@ interface VehicleInfo {
 }
 
 const CheckIn = () => {
+  // --- CONFIGURATION ---
+  const API_BASE = "/api";
+  const MAP_PATH = `${API_BASE}/parking-map`;
+  const CHECKIN_PATH = `${API_BASE}`;
+
   const [showCamera, setShowCamera] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showTicketModal, setShowTicketModal] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false); // Toggle for Brand/Model/Color
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const navigate = useNavigate();
-  
-  
-  const [currentStep, setCurrentStep] = useState<Step>(1);
   const [vehicleInfo, setVehicleInfo] = useState<VehicleInfo>({
-    vehicleType: 'Car',
-    plateNumber: '',
-    brand: '',
-    model: '',
-    color: '',
+    vehicleType: 'Car', plateNumber: '', brand: '', model: '', color: '',
   });
 
   const [parkingLots, setParkingLots] = useState<any[]>([]);
+  const [dynamicVehicleTypes, setDynamicVehicleTypes] = useState<string[]>(['Motorcycle', 'Car', 'Van', 'Truck', 'Ambulance']);
   const [selectedSpaceId, setSelectedSpaceId] = useState<number | null>(null);
   const [selectedSlotCode, setSelectedSlotCode] = useState<string>('');
-  const [remarks, setRemarks] = useState('');
   const [plateError, setPlateError] = useState('');
   
+  const [activeLotTab, setActiveLotTab] = useState<number | null>(null);
   const [reservedReservationId, setReservedReservationId] = useState<number | null>(null);
   const [reservedSpaceId, setReservedSpaceId] = useState<number | null>(null);
   const isReservedFlow = reservedReservationId != null && reservedSpaceId != null;
 
   const isPlateValid = vehicleInfo.plateNumber.trim().length > 0 && !plateError;
-  const API_BASE = "/api";
+  const isReadyToConfirm = isPlateValid && selectedSpaceId !== null;
 
-  const vehicleTypes: { type: VehicleType; icon: typeof Car; label: string }[] = [
-    { type: 'Motorcycle', icon: Motorbike, label: 'Motorcycle' },
-    { type: 'Car', icon: Car, label: 'Car' },
-    { type: 'Van', icon: Van, label: 'Van' },
-    { type: 'Truck', icon: Truck, label: 'Truck' },
-  ];
-
-  const getAllowedSpaceTypes = (vt: VehicleType) => {
-    switch (vt) {
-      case 'Motorcycle': return ['General'];
-      case 'Car': return ['General', 'Reserved', 'EV', 'Physician'];
-      case 'Van':
-      case 'Truck': return ['General', 'Reserved'];
-      default: return ['General'];
-    }
-  };
-
+  // 1. LOAD DATA
   useEffect(() => {
     const loadData = async () => {
       try {
         const token = sessionStorage.getItem('token');
-        const res = await fetch(`${API_BASE}/parkinglots`, { headers: { 'Authorization': `Bearer ${token}` } });
-        setParkingLots(await res.json() || []);
-      } catch (err) { console.error('Failed to load parking lots', err); }
+        const headers = { 'Authorization': `Bearer ${token}` };
+        const [lotsRes, spacesRes, typesRes] = await Promise.all([
+          fetch(`${MAP_PATH}/parkinglots`, { headers }),
+          fetch(`${MAP_PATH}/spaces`, { headers }),
+          fetch(`${CHECKIN_PATH}/vehicle-types`, { headers }).catch(() => null)
+        ]);
+
+        const lots = await lotsRes.json();
+        const spaces = await spacesRes.json();
+        const merged = lots.map((lot: any) => ({
+          ...lot, spaces: spaces.filter((s: any) => s.lot_id === lot.lot_id)
+        }));
+        
+        setParkingLots(merged || []);
+        if (merged.length > 0) setActiveLotTab(merged[0].lot_id);
+
+        if (typesRes && typesRes.ok) {
+          const typesData = await typesRes.json();
+          if (typesData.length > 0) setDynamicVehicleTypes(typesData.map((t: any) => t.name || t.vehicle_type));
+        }
+      } catch (err) { console.error('Failed to load data', err); }
     };
     loadData();
   }, []);
 
+  const getVehicleIcon = (type: string) => {
+    const t = type.toLowerCase();
+    if (t.includes('motor') || t.includes('bike')) return <Bike size={24} className="mb-1" />;
+    if (t.includes('truck')) return <Truck size={24} className="mb-1" />;
+    if (t.includes('van') || t.includes('bus') || t.includes('amb')) return <Caravan size={24} className="mb-1" />;
+    return <Car size={24} className="mb-1" />;
+  };
+
+  // 2. AUTO-GRAB LOGIC
+  const handlePlateLookup = async (plateToSearch?: string) => {
+    const plate = plateToSearch || vehicleInfo.plateNumber.trim();
+    if (!plate) return;
+    setIsLoadingDetails(true);
+    try {
+      const headers = { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` };
+      const resResp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
+      if (resResp.ok) {
+        const { reservation: r } = await resResp.json();
+        if (r) {
+          setVehicleInfo(prev => ({ ...prev, vehicleType: r.vehicle_type || prev.vehicleType, brand: r.brand || prev.brand, model: r.model || prev.model, color: r.color || prev.color }));
+          setReservedReservationId(r.reservation_id); setReservedSpaceId(r.space_id); setSelectedSpaceId(r.space_id); setSelectedSlotCode(r.space_code || '');
+          setIsLoadingDetails(false); return; 
+        }
+      }
+      const vehResp = await fetch(`${CHECKIN_PATH}/vehicles?plate=${encodeURIComponent(plate)}`, { headers });
+      if (vehResp.ok) {
+        const vehData = await vehResp.json();
+        if (vehData?.length > 0) {
+          const v = vehData[0];
+          setVehicleInfo(prev => ({ ...prev, vehicleType: v.vehicle_type || prev.vehicleType, brand: v.brand || prev.brand, model: v.model || prev.model, color: v.color || prev.color }));
+        }
+      }
+    } catch (e) { console.error("Lookup failed", e); } finally { setIsLoadingDetails(false); }
+  };
+
+  // 3. FILTER LOTS
   const filteredLots = useMemo(() => {
-    const allowedCategories = getAllowedSpaceTypes(vehicleInfo.vehicleType);
+    const isMoto = vehicleInfo.vehicleType.toLowerCase().includes('motor');
+    const allowedCategories = isMoto ? ['General'] : ['General', 'Reserved', 'EV', 'Physician', 'PWD'];
     return parkingLots.map(lot => {
       let validSpaces = isReservedFlow 
         ? (lot.spaces || []).filter((s: any) => s.space_id === reservedSpaceId)
@@ -91,381 +128,276 @@ const CheckIn = () => {
     }).filter(lot => lot.spaces.length > 0);
   }, [parkingLots, vehicleInfo.vehicleType, isReservedFlow, reservedSpaceId]);
 
-  const totalAvailable = filteredLots.reduce((acc, lot) => acc + lot.spaces.length, 0);
+  const selectedLotName = parkingLots.find(l => l.spaces?.some((s:any) => s.space_id === selectedSpaceId))?.name || 'Unknown Lot';
 
+  // 4. RESET BAY IF TYPE CHANGES
   useEffect(() => {
-    if (!isReservedFlow) {
-      setSelectedSpaceId(null);
-      setSelectedSlotCode('');
-    }
+    if (!isReservedFlow) { setSelectedSpaceId(null); setSelectedSlotCode(''); }
   }, [vehicleInfo.vehicleType, isReservedFlow]);
 
-  const handleNext = () => {
-    if (currentStep === 1) {
-      if (!isPlateValid) {
-        setErrorMessage(plateError || 'Please enter a valid plate number.');
-        setShowErrorModal(true);
-        return;
-      }
-      if (isReservedFlow) {
-        setSelectedSpaceId(reservedSpaceId);
-        setCurrentStep(2);
-        return;
-      }
-      setCurrentStep(2);
-    } else if (currentStep === 2) {
-      if (!selectedSpaceId) {
-        setErrorMessage('Please assign a parking bay before continuing.');
-        setShowErrorModal(true);
-        return;
-      }
-      setCurrentStep(3);
-    }
-  };
-
-  const handleBack = () => {
-    if (currentStep > 1) setCurrentStep((prev) => (prev - 1) as Step);
-  };
-
+  // 5. SUBMIT HANDLER
   const confirmCheckIn = async () => {
+    if (!isReadyToConfirm) return;
+    setIsSubmitting(true);
     try {
       const token = sessionStorage.getItem('token'); 
       const payload = {
         vehicle: {
-          plate_number: vehicleInfo.plateNumber,
-          vehicle_type: vehicleInfo.vehicleType,
-          brand: vehicleInfo.brand,
-          model: vehicleInfo.model,
-          color: vehicleInfo.color,
+          plate_number: vehicleInfo.plateNumber.toUpperCase(), vehicle_type: vehicleInfo.vehicleType, brand: vehicleInfo.brand, model: vehicleInfo.model, color: vehicleInfo.color,
         },
-        space_id: selectedSpaceId,
-        reservation_id: reservedReservationId,
+        space_id: selectedSpaceId, reservation_id: reservedReservationId,
       };
 
-      const res = await fetch(`${API_BASE}/checkinevent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': token ? `Bearer ${token}` : '' },
-        body: JSON.stringify(payload),
+      const res = await fetch(`${CHECKIN_PATH}/event`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token ? `Bearer ${token}` : '' }, body: JSON.stringify(payload),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save check-in');
-
-      checkIn(vehicleInfo, selectedSlotCode || '', remarks); 
-      setVehicleInfo({ vehicleType: 'Car', plateNumber: '', brand: '', model: '', color: '' });
-      setSelectedSpaceId(null); setSelectedSlotCode(''); setReservedReservationId(null); setReservedSpaceId(null); setRemarks('');
-      
-      setShowSuccessModal(true);
+      setShowTicketModal(true);
     } catch (err: any) {
       setErrorMessage(err.message || 'Server error during check-in.');
       setShowErrorModal(true);
-    }
+    } finally { setIsSubmitting(false); }
   };
+
+  function resetFormFields() {
+    setVehicleInfo({ vehicleType: dynamicVehicleTypes[0] || 'Car', plateNumber: '', brand: '', model: '', color: '' });
+    setSelectedSpaceId(null); setSelectedSlotCode(''); setReservedReservationId(null); setReservedSpaceId(null); setShowTicketModal(false);
+  }
 
   return (
     <Layout>
       <PageWrapper>
-      <div className="w-full  pb-12">
+      {/* Removed the large pb-24 since we no longer have a sticky footer covering content */}
+      <div className="w-full h-full flex flex-col pb-8">
 
-        {/* --- COMPACT STEPPER --- */}
-        <div className="flex items-center justify-between bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-8">
-          {[1, 2, 3].map((step, idx) => (
-            <div key={step} className="flex items-center flex-1">
-              <div className={`flex items-center gap-3 ${step === currentStep ? 'opacity-100' : 'opacity-50'}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${
-                  step < currentStep ? 'bg-emerald-500 text-white' : step === currentStep ? 'bg-primary text-white ring-4 ring-primary/20' : 'bg-slate-100 text-slate-500'
-                }`}>
-                  {step < currentStep ? <Check size={16} strokeWidth={3} /> : step}
-                </div>
-                <span className={`font-semibold hidden sm:block ${step === currentStep ? 'text-primary' : 'text-slate-600'}`}>
-                  {step === 1 ? 'Vehicle Entry' : step === 2 ? 'Assign Bay' : 'Print & Confirm'}
-                </span>
-              </div>
-              {idx < 2 && <div className={`h-[2px] flex-1 mx-4 rounded-full ${step < currentStep ? 'bg-emerald-500' : 'bg-slate-100'}`} />}
-            </div>
-          ))}
-        </div>
-
-        {/* --- MAIN WIZARD CARD --- */}
-        <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-200 overflow-hidden relative">
+        {/* SPLIT DASHBOARD LAYOUT */}
+        <div className="flex flex-col lg:flex-row gap-6">
           
-          {/* Subtle top gradient bar */}
-          <div className="h-2 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500" />
+          {/* LEFT PANEL: DATA ENTRY */}
+          <div className="w-full lg:w-[400px] xl:w-[480px] flex flex-col gap-6">
+            <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+              <label className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-3 block">License Plate</label>
+              <div className="relative">
+                <input
+                  type="text" autoFocus value={vehicleInfo.plateNumber} placeholder="ABC 1234"
+                  className="w-full text-center text-5xl font-black font-mono tracking-wider text-slate-900 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-primary focus:bg-white py-6 outline-none transition-all uppercase placeholder:text-slate-300 shadow-inner"
+                  onChange={(e) => {
+                    const sanitized = e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
+                    setVehicleInfo({ ...vehicleInfo, plateNumber: sanitized });
+                    if (reservedReservationId) { setReservedReservationId(null); setReservedSpaceId(null); setSelectedSpaceId(null); setSelectedSlotCode(''); }
+                    if (!sanitized) setPlateError(''); else if (!/\d/.test(sanitized)) setPlateError('Requires a number'); else setPlateError('');
+                  }}
+                  onBlur={() => handlePlateLookup()}
+                />
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                  {isLoadingDetails && <Loader2 className="animate-spin text-primary" size={24} />}
+                  <button onClick={() => setShowCamera(true)} className="p-3 bg-white text-slate-600 rounded-xl shadow-sm border border-slate-200 hover:border-primary hover:text-primary transition-all"><Camera size={24} /></button>
+                </div>
+              </div>
+              {plateError && <p className="text-red-500 font-medium text-sm mt-3 text-center">{plateError}</p>}
+              {isReservedFlow && <div className="mt-4 bg-amber-50 text-amber-800 border border-amber-200 px-4 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2"><ShieldCheck size={18}/> Reservation Found & Locked</div>}
+            </div>
 
-          <div className="pt-10 px-8 sm:px-12 pb-6">
+            <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex-1">
+              <label className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-4 block">Vehicle Type</label>
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-3">
+                {dynamicVehicleTypes.map((type) => (
+                  <button
+                    key={type} onClick={() => setVehicleInfo({ ...vehicleInfo, vehicleType: type })} disabled={isReservedFlow}
+                    className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all ${
+                      vehicleInfo.vehicleType === type ? 'bg-primary border-primary text-white shadow-md scale-[1.02]' : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-primary/50 disabled:opacity-50 disabled:hover:scale-100'
+                    }`}
+                  >
+                    {getVehicleIcon(type)}
+                    <span className="font-bold text-[10px] uppercase tracking-wider text-center">{type}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-8 border-t border-slate-100 pt-6">
+                <button onClick={() => setShowAdvanced(!showAdvanced)} className="flex items-center justify-between w-full text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors">
+                  <span>Additional Details (Optional)</span>
+                  <ChevronDown size={18} className={`transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+                </button>
+                <AnimatePresence>
+                  {showAdvanced && (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                      <div className="space-y-3 pt-4">
+                        <input type="text" value={vehicleInfo.brand} onChange={(e) => setVehicleInfo({ ...vehicleInfo, brand: e.target.value })} placeholder="Brand (e.g. Toyota)" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm font-medium focus:border-primary focus:bg-white transition-all" />
+                        <div className="grid grid-cols-2 gap-3">
+                          <input type="text" value={vehicleInfo.model} onChange={(e) => setVehicleInfo({ ...vehicleInfo, model: e.target.value })} placeholder="Model" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm font-medium focus:border-primary focus:bg-white transition-all" />
+                          <input type="text" value={vehicleInfo.color} onChange={(e) => setVehicleInfo({ ...vehicleInfo, color: e.target.value })} placeholder="Color" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm font-medium focus:border-primary focus:bg-white transition-all" />
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT PANEL: BAY SELECTION */}
+          <div className="flex-1 bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden flex flex-col relative min-h-0">
             
-            {/* --- STEP 1: VEHICLE INFO --- */}
-            <AnimatePresence mode="wait">
-            {currentStep === 1 && (
-              <motion.div key="step1" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="space-y-8">
-                
-                {/* Plate Number HERO Input */}
-                <div className="flex flex-col items-center">
-                  <label className="text-sm font-bold tracking-widest text-slate-400 uppercase mb-4">License Plate</label>
-                  <div className="relative w-full max-w-lg">
-                    <input
-                      type="text"
-                      autoFocus
-                      value={vehicleInfo.plateNumber}
-                      placeholder="ABC 1234"
-                      className="w-full text-center text-5xl sm:text-6xl font-black font-mono tracking-wider text-slate-800 border-b-4 border-slate-200 focus:border-primary pb-4 bg-transparent outline-none transition-colors uppercase placeholder:text-slate-200"
-                      onChange={(e) => {
-                        const sanitized = e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
-                        setVehicleInfo({ ...vehicleInfo, plateNumber: sanitized });
-                        if (reservedReservationId) { setReservedReservationId(null); setReservedSpaceId(null); setSelectedSlotCode(''); }
-                        if (!sanitized) setPlateError(''); else if (!/\d/.test(sanitized)) setPlateError('Requires a number'); else setPlateError('');
-                      }}
-                      onBlur={async () => {
-                        const plate = vehicleInfo.plateNumber.trim();
-                        if (!plate) return;
-                        try {
-                          const headers = { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` };
-                          const resResp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
-                          if (resResp.ok) {
-                            const { reservation: r } = await resResp.json();
-                            if (r) {
-                              setVehicleInfo(prev => ({ ...prev, vehicleType: r.vehicle_type || prev.vehicleType, brand: r.brand || prev.brand, model: r.model || prev.model, color: r.color || prev.color }));
-                              setReservedReservationId(r.reservation_id); setReservedSpaceId(r.space_id); setSelectedSlotCode(r.space_code || '');
-                              return;
-                            }
-                          }
-                          const vehResp = await fetch(`${API_BASE}/vehicles?plate=${encodeURIComponent(plate)}`, { headers });
-                          if (vehResp.ok) {
-                            const vehData = await vehResp.json();
-                            if (vehData?.length > 0) {
-                              const v = vehData[0];
-                              setVehicleInfo(prev => ({ ...prev, vehicleType: v.vehicle_type || prev.vehicleType, brand: v.brand || prev.brand, model: v.model || prev.model, color: v.color || prev.color }));
-                            }
-                          }
-                        } catch (e) {}
+            {/* Right Panel Header */}
+            <div className="bg-slate-900 text-white p-6 flex items-center justify-between z-20 shrink-0 shadow-md">
+               <div className="flex items-center gap-3">
+                 <MapPin className="text-emerald-400" size={24} />
+                 <div>
+                   <h2 className="font-bold text-lg leading-tight">Assign Parking Bay</h2>
+                   <p className="text-slate-400 text-xs font-medium">Select an available spot on the map below.</p>
+                 </div>
+               </div>
+               {selectedSlotCode && (
+                 <div className="bg-white/10 px-4 py-2 rounded-lg border border-white/20 text-right">
+                   <p className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mb-0.5">Selected</p>
+                   <p className="text-2xl font-black text-emerald-400 leading-none">{selectedSlotCode}</p>
+                 </div>
+               )}
+            </div>
+
+            {isReservedFlow ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-12 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-amber-50 to-white">
+                <ShieldCheck size={80} className="text-amber-500 mb-6 drop-shadow-md" />
+                <h3 className="text-3xl font-black text-amber-900 mb-2">Reserved Slot Locked</h3>
+                <p className="text-amber-700 font-medium text-lg text-center max-w-md">This vehicle must park in its pre-booked location: <span className="font-black bg-amber-200 px-2 py-1 rounded">{selectedSlotCode}</span> in {selectedLotName}.</p>
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col bg-slate-50 min-h-0">
+                {/* Horizontal Tabs for Lots */}
+                <div className="flex overflow-x-auto bg-white border-b border-slate-200 custom-scroll shadow-sm z-10 shrink-0">
+                  {parkingLots.map(lot => (
+                    <button
+                      key={lot.lot_id} onClick={() => setActiveLotTab(lot.lot_id)}
+                      className={`px-6 py-4 font-bold text-sm whitespace-nowrap border-b-4 transition-all ${
+                        activeLotTab === lot.lot_id ? 'border-primary text-primary bg-blue-50/50' : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      {lot.name} <span className="ml-2 bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full text-[10px]">{lot.spaces?.length || 0}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* THE NEW SHARED MAP COMPONENT */}
+                <div className="flex-1 relative overflow-hidden">
+                  {parkingLots.find(l => l.lot_id === activeLotTab) && (
+                    <ParkingGridView 
+                      lot={parkingLots.find(l => l.lot_id === activeLotTab)}
+                      slots={parkingLots.find(l => l.lot_id === activeLotTab)?.spaces || []}
+                      selectedSpaceId={selectedSpaceId}
+                      handleSlotClick={(slot) => {
+                         // Validation: Prevent clicking occupied spaces
+                         if (slot.status?.toLowerCase() !== 'available') {
+                            setErrorMessage(`Bay ${slot.space_code} is currently ${slot.status}. Please select an Available bay.`);
+                            setShowErrorModal(true);
+                            return;
+                         }
+
+                         // Validation: Prevent clicking invalid space types for the vehicle
+                         const isMoto = vehicleInfo.vehicleType.toLowerCase().includes('motor');
+                         const allowedCategories = isMoto ? ['General'] : ['General', 'Reserved', 'EV', 'Physician', 'PWD'];
+                         if (!allowedCategories.includes(slot.space_type)) {
+                            setErrorMessage(`A ${vehicleInfo.vehicleType} cannot be parked in a ${slot.space_type} bay.`);
+                            setShowErrorModal(true);
+                            return;
+                         }
+
+                         setSelectedSpaceId(slot.space_id); 
+                         setSelectedSlotCode(slot.space_code);
                       }}
                     />
-                    <button
-                      onClick={() => setShowCamera(true)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 -mt-2 p-3 bg-slate-100 text-slate-600 rounded-full hover:bg-primary hover:text-white transition-all"
-                      title="Use LPR Camera"
-                    >
-                      <Camera size={24} />
-                    </button>
-                  </div>
-                  {plateError && <p className="text-red-500 font-medium mt-4">{plateError}</p>}
-                  {isReservedFlow && <span className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 bg-amber-100 text-amber-800 rounded-full text-sm font-bold"><ShieldCheck size={16}/> Reservation Found</span>}
+                  )}
                 </div>
-
-                {/* Vehicle Type Selection */}
-                <div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {vehicleTypes.map(({ type, icon: Icon, label }) => (
-                      <button
-                        key={type}
-                        onClick={() => setVehicleInfo({ ...vehicleInfo, vehicleType: type })}
-                        className={`flex flex-col items-center justify-center p-5 rounded-2xl border-2 transition-all cursor-pointer ${
-                          vehicleInfo.vehicleType === type ? 'bg-blue-50/50 border-primary text-primary shadow-sm ring-1 ring-primary/20' : 'bg-white border-slate-100 text-slate-500 hover:border-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        <Icon size={32} className="mb-2" />
-                        <span className="font-bold text-sm">{label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Expandable Details */}
-                <div className="border-t border-slate-100 pt-6">
-                  <button onClick={() => setShowAdvanced(!showAdvanced)} className="flex items-center gap-2 text-sm font-bold text-slate-400 hover:text-slate-600 transition-colors mx-auto">
-                    {showAdvanced ? 'Hide' : 'Add'} Optional Details <ChevronDown size={16} className={`transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
-                  </button>
-                  
-                  <AnimatePresence>
-                    {showAdvanced && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6">
-                          <div>
-                            <label className="text-xs font-bold text-slate-500 uppercase mb-2 block">Brand</label>
-                            <input type="text" value={vehicleInfo.brand} onChange={(e) => setVehicleInfo({ ...vehicleInfo, brand: e.target.value })} placeholder="Toyota" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-500 uppercase mb-2 block">Model</label>
-                            <input type="text" value={vehicleInfo.model} onChange={(e) => setVehicleInfo({ ...vehicleInfo, model: e.target.value })} placeholder="Vios" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all" />
-                          </div>
-                          <div>
-                            <label className="text-xs font-bold text-slate-500 uppercase mb-2 block">Color</label>
-                            <input type="text" value={vehicleInfo.color} onChange={(e) => setVehicleInfo({ ...vehicleInfo, color: e.target.value })} placeholder="Silver" className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all" />
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              </motion.div>
-            )}
-
-            {/* --- STEP 2: SLOT ASSIGNMENT --- */}
-            {currentStep === 2 && (
-              <motion.div key="step2" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }} className="space-y-8">
-                
-                <div className="flex items-center justify-between bg-slate-50 p-4 rounded-xl border border-slate-200">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-white rounded-lg border border-slate-200 flex items-center justify-center font-bold text-xl text-slate-800">
-                      {vehicleInfo.plateNumber.slice(0,3)}
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-slate-800">Assign Bay for {vehicleInfo.vehicleType}</h3>
-                      <p className="text-sm text-slate-500">{totalAvailable} slots open</p>
-                    </div>
-                  </div>
-                  <MapPin className="text-slate-300" size={32} />
-                </div>
-
-                {filteredLots.length === 0 ? (
-                  <div className="py-12 text-center">
-                    <div className="w-20 h-20 mx-auto bg-red-50 text-red-500 rounded-full flex items-center justify-center mb-4"><ShieldCheck size={40} /></div>
-                    <h3 className="text-2xl font-black text-slate-800">Capacity Reached</h3>
-                    <p className="text-slate-500 mt-2">No allowed bays available for this vehicle type.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-8 max-h-[50vh] overflow-y-auto custom-scroll pr-4">
-                    {filteredLots.map((lot) => (
-                      <div key={lot.lot_id}>
-                        <h4 className="text-sm font-bold tracking-widest text-slate-400 uppercase mb-4 sticky top-0 bg-white py-2 z-10">{lot.name}</h4>
-                        <div className="grid gap-3 grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-                          {lot.spaces.map((slot: any) => {
-                            const isSelected = selectedSpaceId === slot.space_id;
-                            return (
-                              <button
-                                key={slot.space_id}
-                                onClick={() => { if (!isReservedFlow) { setSelectedSpaceId(slot.space_id); setSelectedSlotCode(slot.space_code); } }}
-                                className={`relative aspect-[4/3] flex flex-col items-center justify-center rounded-lg border-2 transition-all ${
-                                  isSelected 
-                                    ? 'bg-primary border-primary text-white shadow-lg shadow-primary/30 scale-105 z-10' 
-                                    : 'bg-white border-dashed border-slate-300 text-slate-600 hover:border-primary hover:text-primary hover:bg-blue-50'
-                                }`}
-                              >
-                                <span className={`text-[10px] font-bold uppercase tracking-wider mb-1 ${isSelected ? 'text-blue-200' : 'text-slate-400'}`}>{slot.space_type}</span>
-                                <span className="text-lg font-black">{slot.space_code}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            )}
-
-            {/* --- STEP 3: TICKET CONFIRMATION --- */}
-            {currentStep === 3 && (
-              <motion.div key="step3" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col md:flex-row gap-12 items-center justify-center">
-                
-                {/* The Physical Ticket UI */}
-                <div className="w-full max-w-sm bg-white rounded-t-3xl rounded-b-md shadow-2xl relative border border-slate-200">
-                  {/* Ticket Header */}
-                  <div className="bg-slate-900 text-white p-8 rounded-t-3xl text-center relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -mr-10 -mt-10"></div>
-                    <Receipt className="mx-auto mb-3 text-emerald-400" size={32} />
-                    <h2 className="text-2xl font-black tracking-widest uppercase">Entry Pass</h2>
-                    <p className="text-slate-400 text-sm mt-1">{new Date().toLocaleDateString()} • {new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
-                  </div>
-                  
-                  {/* Perforated Edge Divider */}
-                  <div className="relative flex items-center justify-between -mt-3 -mb-3 z-10 px-[-10px]">
-                    <div className="w-6 h-6 bg-slate-50 rounded-full border-r border-slate-200 -ml-3"></div>
-                    <div className="flex-1 border-t-2 border-dashed border-slate-200 mx-2"></div>
-                    <div className="w-6 h-6 bg-slate-50 rounded-full border-l border-slate-200 -mr-3"></div>
-                  </div>
-
-                  {/* Ticket Body */}
-                  <div className="p-8 bg-white/50 space-y-6">
-                    <div className="text-center mb-8">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Plate Number</p>
-                      <p className="text-4xl font-black font-mono text-slate-900">{vehicleInfo.plateNumber}</p>
-                    </div>
-
-                    <div className="flex justify-between items-center border-b border-slate-100 pb-4">
-                      <div>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Assigned Bay</p>
-                        <p className="text-2xl font-black text-primary">{selectedSlotCode}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Type</p>
-                        <p className="text-lg font-bold text-slate-700">{vehicleInfo.vehicleType}</p>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">Operator Remarks</label>
-                      <input type="text" value={remarks} onChange={(e)=>setRemarks(e.target.value)} placeholder="Note damages, VIP, etc." className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none" />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Big Action Buttons */}
-                <div className="w-full max-w-sm space-y-4">
-                  <h3 className="text-2xl font-black text-slate-900 mb-2">Final Step</h3>
-                  <p className="text-slate-500 mb-8">Review the ticket. Printing will issue the receipt and lift the entry barrier.</p>
-                  
-                  <button onClick={() => setShowPrintModal(true)} className="w-full py-4 border-2 border-slate-200 text-slate-700 rounded-2xl font-bold text-lg hover:border-slate-300 hover:bg-slate-50 transition-all flex items-center justify-center gap-2">
-                     <Printer size={20} /> Preview Receipt
-                  </button>
-                  <button onClick={confirmCheckIn} className="w-full py-4 bg-emerald-500 text-white rounded-2xl font-black text-xl hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-500/30 active:scale-95 flex items-center justify-center gap-2">
-                     <ShieldCheck size={24} /> Confirm & Enter
-                  </button>
-                </div>
-
-              </motion.div>
-            )}
-            </AnimatePresence>
-
-          </div>
-
-          {/* --- WIZARD FOOTER CONTROLS --- */}
-          <div className="bg-slate-50 p-6 border-t border-slate-200 flex justify-between items-center">
-            {currentStep > 1 ? (
-              <button onClick={handleBack} className="px-6 py-2.5 rounded-xl font-bold text-slate-500 hover:bg-slate-200 transition-colors flex items-center gap-2">
-                <ArrowLeft size={18} /> Back
-              </button>
-            ) : <div />}
-
-            {currentStep < 3 && (
-              <button
-                onClick={handleNext}
-                disabled={(currentStep === 1 && !isPlateValid) || (currentStep === 2 && !selectedSpaceId)}
-                className="px-8 py-2.5 rounded-xl font-bold text-white bg-primary hover:bg-primary/90 disabled:bg-slate-300 disabled:text-slate-500 transition-all shadow-md disabled:shadow-none flex items-center gap-2"
-              >
-                Continue <ArrowRight size={18} />
-              </button>
+              </div>
             )}
           </div>
         </div>
-      </div>
 
-      {/* --- MODALS --- */}
-      <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)} size="sm">
-        <div className="text-center p-8">
-          <div className="w-16 h-16 mx-auto bg-red-100 text-red-600 rounded-full flex items-center justify-center mb-4"><span className="text-3xl font-black">!</span></div>
-          <h2 className="text-2xl font-bold text-slate-800 mb-2">Attention Needed</h2>
-          <p className="text-slate-600 mb-8">{errorMessage}</p>
-          <Button onClick={() => setShowErrorModal(false)} className="w-full py-6 text-lg">Acknowledge</Button>
-        </div>
-      </Modal>
-
-      <PrintingModal isOpen={showPrintModal} onClose={() => setShowPrintModal(false)} />
-
-      <Modal isOpen={showSuccessModal} onClose={() => { setShowSuccessModal(false); setCurrentStep(1); }} size="sm">
-        <div className="text-center p-8">
-          <div className="w-20 h-20 mx-auto bg-emerald-100 rounded-full flex items-center justify-center mb-6">
-            <Check size={40} className="text-emerald-600" strokeWidth={4} />
+        {/* BOTTOM ACTION BAR (Now part of the document flow, sitting cleanly below the panels) */}
+        <div className="mt-6 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-6">
+             <div className="hidden sm:block">
+               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Target Vehicle</p>
+               <p className="text-xl font-black font-mono text-slate-800">{vehicleInfo.plateNumber || 'WAITING...'}</p>
+             </div>
+             <div className="hidden sm:block w-px h-8 bg-slate-200"></div>
+             <div>
+               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Target Bay</p>
+               <p className={`text-xl font-black ${selectedSlotCode ? 'text-primary' : 'text-slate-300'}`}>{selectedSlotCode || 'UNASSIGNED'}</p>
+             </div>
           </div>
-          <h2 className="text-2xl font-black text-slate-800 mb-2">Gate Opened</h2>
-          <p className="text-slate-500 mb-8">Vehicle logged successfully. The system map is now updated.</p>
-          <button onClick={() => { setShowSuccessModal(false); setCurrentStep(1); }} className="w-full py-4 bg-emerald-500 text-white rounded-xl font-bold text-lg hover:bg-emerald-600 transition-colors">
-            New Check-In
+          
+          <button 
+             onClick={confirmCheckIn} 
+             disabled={!isReadyToConfirm || isSubmitting}
+             className="w-full sm:w-auto px-12 py-4 rounded-2xl font-black text-lg transition-all flex items-center justify-center gap-3 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none bg-emerald-500 hover:bg-emerald-600 text-white shadow-xl shadow-emerald-500/20 active:scale-95"
+          >
+             {isSubmitting ? <Loader2 className="animate-spin" size={24} /> : <Check size={24} strokeWidth={3} />}
+             {isSubmitting ? 'PROCESSING...' : 'CONFIRM ENTRY'}
           </button>
         </div>
+
+      </div>
+
+      {/* TICKET / SUCCESS MODAL */}
+      <Modal isOpen={showTicketModal} onClose={resetFormFields} size="md">
+        <div className="bg-slate-50 rounded-2xl overflow-hidden">
+          <div className="bg-emerald-500 p-6 text-center text-white relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
+            <Ticket size={48} className="mx-auto mb-3 text-emerald-100 drop-shadow-md" />
+            <h2 className="text-3xl font-black tracking-tight drop-shadow-sm">Check-In Complete</h2>
+            <p className="text-emerald-100 font-medium mt-1">Barrier lifted. Map updated.</p>
+          </div>
+
+          <div className="p-8 bg-white border-x border-slate-200 relative">
+             <div className="absolute -left-3 top-1/2 w-6 h-6 bg-slate-50 rounded-full shadow-inner border-r border-slate-200"></div>
+             <div className="absolute -right-3 top-1/2 w-6 h-6 bg-slate-50 rounded-full shadow-inner border-l border-slate-200"></div>
+             
+             <div className="text-center mb-8">
+               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Assigned Bay</p>
+               <p className="text-6xl font-black text-primary tracking-tighter">{selectedSlotCode}</p>
+               <p className="text-sm font-bold text-slate-500 mt-2 uppercase">{selectedLotName}</p>
+             </div>
+
+             <div className="space-y-4 border-t-2 border-dashed border-slate-100 pt-6">
+                <div className="flex justify-between items-end">
+                  <span className="text-slate-400 text-xs font-bold uppercase tracking-wider">License Plate</span>
+                  <span className="font-black font-mono text-xl text-slate-800">{vehicleInfo.plateNumber}</span>
+                </div>
+                <div className="flex justify-between items-end">
+                  <span className="text-slate-400 text-xs font-bold uppercase tracking-wider">Type</span>
+                  <span className="font-bold text-slate-700">{vehicleInfo.vehicleType}</span>
+                </div>
+                <div className="flex justify-between items-end">
+                  <span className="text-slate-400 text-xs font-bold uppercase tracking-wider">Time</span>
+                  <span className="font-bold text-slate-700">{new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                </div>
+             </div>
+          </div>
+
+          <div className="p-6 bg-slate-50 flex gap-4 border-t border-slate-200">
+             <button onClick={() => setShowPrintModal(true)} className="flex-1 py-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-700 hover:border-slate-300 hover:bg-slate-100 flex items-center justify-center gap-2 transition-colors"><Printer size={18}/> Print Ticket</button>
+             <button onClick={resetFormFields} className="flex-1 py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-colors">Next Vehicle</button>
+          </div>
+        </div>
       </Modal>
 
-      <PlateDetectionCamera isOpen={showCamera} onClose={() => setShowCamera(false)} onPlateDetected={(plate) => { setVehicleInfo(prev => ({ ...prev, plateNumber: plate })); setPlateError(''); setShowCamera(false); }} />
+      {/* ERROR MODAL */}
+      <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)} size="sm">
+        <div className="p-6 text-center">
+          <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4"><ShieldCheck size={32} /></div>
+          <h3 className="text-xl font-bold text-slate-800 mb-2">Notice</h3>
+          <p className="text-slate-600 mb-6">{errorMessage}</p>
+          <Button onClick={() => setShowErrorModal(false)} className="w-full">Close</Button>
+        </div>
+      </Modal>
+
+      <PlateDetectionCamera isOpen={showCamera} onClose={() => setShowCamera(false)} onPlateDetected={(plate) => { 
+        setVehicleInfo(prev => ({ ...prev, plateNumber: plate })); setShowCamera(false); handlePlateLookup(plate); 
+      }} />
+      <PrintingModal isOpen={showPrintModal} onClose={() => setShowPrintModal(false)} />
       </PageWrapper>
     </Layout>
   );

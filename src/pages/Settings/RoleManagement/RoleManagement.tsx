@@ -822,36 +822,6 @@ const RoleManagement = () => {
 
   return (
     <Layout>
-      <div className="px-6 md:px-8 pt-6">
-        <Breadcrumb className="mb-6">
-          <BreadcrumbList className="text-base">
-            <BreadcrumbItem>
-              <BreadcrumbLink 
-                href="/dashboard"
-                className="text-blue-500/80 hover:text-blue-600 transition-colors"
-              >
-                Dashboard
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator className="text-blue-600 text-lg" />
-            <BreadcrumbItem>
-              <BreadcrumbLink 
-                href="/settings"
-                className="text-blue-500/80 hover:text-blue-600 transition-colors"
-              >
-                Settings
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator className="text-blue-600 text-lg" />
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium text-blue-600 text-base">
-                Role Management
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-      </div>
-
       <PageWrapper>
         <div className="min-h-screen bg-gray-50 p-6 md:p-8">
           {/* Header */}

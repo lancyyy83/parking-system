@@ -18,41 +18,11 @@ const Settings = () => {
 
   return (
     <Layout>
-        <Breadcrumb className="mb-6">
-          <BreadcrumbList className="text-base">
-            <BreadcrumbItem>
-              <BreadcrumbLink 
-                href="/dashboard"
-                className="text-blue-500/80 hover:text-blue-600 transition-colors"
-              >
-                Dashboard
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-
-            <BreadcrumbSeparator className="text-blue-600 text-lg" />
-
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium text-blue-600 text-base">
-                Settings
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
       <PageWrapper>
-        <div className="min-h-screen bg-gray-50 p-6 md:p-8">
-          {/* Header */}
-          <div className="mb-8 flex items-center space-x-4">
-            <div className="p-3 bg-gray-100 rounded-xl">
-              <SettingsIcon className="w-8 h-8 text-gray-600" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-semibold text-gray-800">Settings</h1>
-              <p className="text-base text-gray-500">Manage system configuration and preferences</p>
-            </div>
-          </div>
+        <div className="w-full mx-auto">
 
           {/* Settings Grid - 2x2 Layout */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-6 lg:gap-8 mx-auto">
             
             {/* Audit Trails Card */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow flex flex-col h-full">
