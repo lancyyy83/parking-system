@@ -139,6 +139,6 @@ def scan_image():
         return jsonify({"success": False, "error": str(e)}), 500
 
 if __name__ == '__main__':
-    PORT = 5001
+    PORT = 5007
 
-    app.run(host='0.0.0.0', port=PORT)
+    app.run(host='0.0.0.0', port=PORT, ssl_context='adhoc')

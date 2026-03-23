@@ -1,16 +1,14 @@
 import express from 'express';
 import pool from '../db.js';
-import { randomUUID as uuidv4 } from 'crypto';
-// import { authenticateToken } from "./authmiddleware.js"; // Optional for AI if you want to protect the route
 
 const router = express.Router();
 
 /**
  * Handles automatic entry detection from the Python AI.
- * No authenticateToken here because the AI script usually runs as a service.
  */
 router.post('/entry', async (req, res) => {
-    const { plateNumber } = req.body || {};
+    // We default to 'Car' if the AI doesn't pass a vehicle type
+    const { plateNumber, vehicleType = 'Car' } = req.body || {};
 
     if (!plateNumber) {
         return res.status(400).json({ error: 'No plate detected' });
@@ -21,40 +19,39 @@ router.post('/entry', async (req, res) => {
     try {
         await client.query('BEGIN');
 
-        // 1. Check if vehicle exists (public.vehicle)
-        let vehicleResult = await client.query(
-            'SELECT vehicle_id FROM public.vehicle WHERE plate_number = $1',
-            [plateNumber.toUpperCase()]
+        // 1. Resolve the Vehicle Type ID (Matches against test.vehicle_types)
+        const typeRes = await client.query(
+            'SELECT type_id FROM test.vehicle_types WHERE LOWER(type_name) = LOWER($1)', 
+            [vehicleType]
         );
+        // Fallback to 1 (usually Motorcycle or Car depending on your DB) if not found
+        const typeId = typeRes.rows[0]?.type_id || 1; 
 
-        let vehicleId;
+        // 2. UPSERT Vehicle (Insert if new, do nothing if it exists)
+        const vehicleUpsert = await client.query(`
+            INSERT INTO test.vehicle (plate_number, type_id, brand, model)
+            VALUES ($1, $2, 'Unknown', 'Unknown')
+            ON CONFLICT (plate_number) 
+            DO UPDATE SET plate_number = EXCLUDED.plate_number
+            RETURNING vehicle_id
+        `, [plateNumber.toUpperCase(), typeId]);
 
-        // 2. Auto-Register if it's a new vehicle (Automation over manual typing)
-        if (vehicleResult.rows.length === 0) {
-            const newVehicle = await client.query(
-                `INSERT INTO public.vehicle (plate_number, brand, model, vehicle_type) 
-                 VALUES ($1, 'Unknown', 'Unknown', 'Car') 
-                 RETURNING vehicle_id`,
-                [plateNumber.toUpperCase()]
-            );
-            vehicleId = newVehicle.rows[0].vehicle_id;
-        } else {
-            vehicleId = vehicleResult.rows[0].vehicle_id;
-        }
+        const vehicleId = vehicleUpsert.rows[0].vehicle_id;
 
-        // 3. Log the Entry in public.checkinevent
+        // 3. Log the Entry into test.parking_session
+        // Note: space_id is null initially because the AI at the gate doesn't know where it will park yet
         const entryResult = await client.query(
-            `INSERT INTO public.checkinevent (vehicle_id, event_type, occurred_at, session_id) 
-             VALUES ($1, 'Entry', NOW(), $2) 
-             RETURNING checkin_id, occurred_at`,
-            [vehicleId, uuidv4()]
+            `INSERT INTO test.parking_session (vehicle_id, status) 
+             VALUES ($1, 'Active') 
+             RETURNING session_id, entry_time`,
+            [vehicleId]
         );
 
         await client.query('COMMIT');
 
         res.status(201).json({
             success: true,
-            plate: plateNumber,
+            plate: plateNumber.toUpperCase(),
             event: entryResult.rows[0]
         });
 
@@ -68,19 +65,24 @@ router.post('/entry', async (req, res) => {
 });
 
 /**
- * Fetches recent activity (Optional: for your dashboard)
+ * Fetches recent AI gate activity for a dashboard widget
  */
 router.get('/activity', async (req, res) => {
     try {
         const result = await pool.query(`
-            SELECT ce.*, v.plate_number 
-            FROM public.checkinevent ce
-            JOIN public.vehicle v ON ce.vehicle_id = v.vehicle_id
-            ORDER BY ce.occurred_at DESC
+            SELECT 
+                ps.session_id, 
+                ps.entry_time AS occurred_at, 
+                v.plate_number, 
+                'Entry' as event_type
+            FROM test.parking_session ps
+            JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id
+            ORDER BY ps.entry_time DESC
             LIMIT 10
         `);
         res.json(result.rows);
     } catch (err) {
+        console.error("Activity fetch error:", err.message);
         res.status(500).json({ error: 'Database error' });
     }
 });

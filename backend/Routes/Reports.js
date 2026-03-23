@@ -3,12 +3,6 @@ import pool from "../db.js";
 
 const router = express.Router();
 
-/**
- * Helper: Generates SQL filter and parameters based on date range
- * @param {string} columnName - The DB column to filter (e.g., 'paid_at')
- * @param {string} start - YYYY-MM-DD
- * @param {string} end - YYYY-MM-DD
- */
 const getDateFilter = (columnName, start, end) => {
     if (start && end) {
         return {
@@ -16,41 +10,61 @@ const getDateFilter = (columnName, start, end) => {
             params: [start, end]
         };
     }
-    // Default: Show last 30 days if no filter is applied
     return {
         sql: `AND ${columnName} >= CURRENT_DATE - INTERVAL '30 days'`,
         params: []
     };
 };
 
-// 1. Overview Analytics (KPI Cards)
+// 1. Overview KPI Analytics
 router.get('/', async (req, res) => {
     const { start, end } = req.query;
-    const filter = getDateFilter('paid_at', start, end); // Filtering the view's source data conceptually
+    const filter = getDateFilter('paid_at', start, end);
     try {
-        // Note: For a View, you might need to apply the filter inside a subquery 
-        // or filter the view results if it contains a date column.
-        const result = await pool.query(`SELECT * FROM vw_reports_analytics`);
-        res.json(result.rows);
+        const result = await pool.query(`
+            SELECT 
+                COALESCE(SUM(amount_paid), 0) as revenue,
+                COUNT(payment_id) as total_visits,
+                AVG(EXTRACT(EPOCH FROM (p.paid_at - s.entry_time))/60)::int as avg_duration_mins
+            FROM test.payments p
+            JOIN test.parking_session s ON p.session_id = s.session_id
+            WHERE 1=1 ${filter.sql}
+        `, filter.params);
+        
+        // Fetch vehicle type breakdown for the pie chart inside this same call
+        const typeResult = await pool.query(`
+            SELECT vt.type_name as vehicle_type, COUNT(s.session_id) as total_visits
+            FROM test.parking_session s
+            JOIN test.vehicle v ON s.vehicle_id = v.vehicle_id
+            JOIN test.vehicle_types vt ON v.type_id = vt.type_id
+            GROUP BY vt.type_name
+        `);
+
+        // Merge results: Overview data + Vehicle stats
+        const response = result.rows.map(row => ({
+            ...row,
+            vehicle_stats: typeResult.rows
+        }));
+
+        res.json(response);
     } catch (error) {
+        console.error(error);
         res.status(500).json({ error: 'Failed to fetch reports' });
     }
 });
 
-// 2. Daily Revenue (Bar Chart)
+// 2. Daily Revenue
 router.get("/daily-revenue", async (req, res) => {
     const { start, end } = req.query;
     const filter = getDateFilter('paid_at', start, end);
-
     try {
         const result = await pool.query(`
             SELECT 
                 DATE(paid_at) AS day, 
                 SUM(amount_paid) AS revenue
-            FROM payments
+            FROM test.payments
             WHERE 1=1 ${filter.sql}
-            GROUP BY day 
-            ORDER BY day
+            GROUP BY day ORDER BY day
         `, filter.params);
         res.json(result.rows);
     } catch (error) {
@@ -58,49 +72,39 @@ router.get("/daily-revenue", async (req, res) => {
     }
 });
 
-// 3. Payment Methods (Pie Chart)
+// 3. Peak Hours (Traffic Density)
+router.get("/peak-hours", async (req, res) => {
+    const { start, end } = req.query;
+    const filter = getDateFilter('entry_time', start, end);
+    try {
+        const result = await pool.query(`
+            SELECT 
+                EXTRACT(HOUR FROM entry_time)::int AS hour, 
+                COUNT(*) AS sessions
+            FROM test.parking_session
+            WHERE 1=1 ${filter.sql}
+            GROUP BY hour ORDER BY hour
+        `, filter.params);
+        res.json(result.rows);
+    } catch (error) {
+        res.status(500).json([]);
+    }
+});
+
+// 4. Payment Methods
 router.get("/payment-methods", async (req, res) => {
     const { start, end } = req.query;
     const filter = getDateFilter('paid_at', start, end);
-
     try {
         const result = await pool.query(`
             SELECT 
-                CASE 
-                    WHEN UPPER(payment_method) = 'CASH' THEN 'Cash'
-                    WHEN UPPER(payment_method) = 'GCASH' THEN 'GCash'
-                    WHEN UPPER(payment_method) = 'PAYMAYA' THEN 'PayMaya'
-                    ELSE payment_method 
-                END AS payment_method,
-                COUNT(*) AS total_transactions,
-                SUM(amount_paid) AS revenue
-            FROM payments
+                payment_method,
+                COUNT(*) AS total_transactions
+            FROM test.payments
             WHERE 1=1 ${filter.sql}
-            GROUP BY 1
-            ORDER BY total_transactions DESC
+            GROUP BY payment_method
         `, filter.params);
         res.json(result.rows);
-    } catch (error) {
-        res.status(500).json([]);
-    }
-});
-
-// 4. Peak Hours (Line Chart)
-router.get("/peak-hours", async (req, res) => {
-    const { start, end } = req.query;
-    const filter = getDateFilter('occurred_at', start, end);
-
-    try {
-        const result = await pool.query(`
-            SELECT 
-                EXTRACT(HOUR FROM occurred_at)::int AS hour, 
-                COUNT(*) AS sessions
-            FROM checkinevent
-            WHERE event_type ILIKE 'exit' ${filter.sql}
-            GROUP BY hour
-            ORDER BY hour
-        `, filter.params);
-        res.json(result.rows || []);
     } catch (error) {
         res.status(500).json([]);
     }

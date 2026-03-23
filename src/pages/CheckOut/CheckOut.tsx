@@ -162,14 +162,9 @@ const CheckOut = () => {
       if (response.ok) {
         setShowReceiptModal(false);
         setShowSuccessModal(true);
-        refreshParkingData(); 
         await fetchParkedVehicles();
       }
     } catch (error) { console.error(error); }
-  };
-
-  const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
   const feeDetails = getFeeDetails(selectedVehicle);
@@ -334,7 +329,7 @@ const CheckOut = () => {
                     <div>
                       <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Tender Type</label>
                       <div className="grid grid-cols-3 gap-2">
-                        {['Cash', 'Gcash', 'PayMaya'].map((method) => (
+                        {['Cash', 'GCash', 'PayMaya'].map((method) => (
                           <button
                             key={method}
                             onClick={() => setPaymentMethod(method)}

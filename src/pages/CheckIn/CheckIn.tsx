@@ -96,24 +96,49 @@ const CheckIn = () => {
     setIsLoadingDetails(true);
     try {
       const headers = { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` };
-      const resResp = await fetch(`${API_BASE}/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
+      
+      // 1. Check for Active Reservations first
+      const resResp = await fetch(`/api/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
+      
       if (resResp.ok) {
         const { reservation: r } = await resResp.json();
         if (r) {
-          setVehicleInfo(prev => ({ ...prev, vehicleType: r.vehicle_type || prev.vehicleType, brand: r.brand || prev.brand, model: r.model || prev.model, color: r.color || prev.color }));
-          setReservedReservationId(r.reservation_id); setReservedSpaceId(r.space_id); setSelectedSpaceId(r.space_id); setSelectedSlotCode(r.space_code || '');
-          setIsLoadingDetails(false); return; 
+          setVehicleInfo({
+            vehicleType: r.vehicle_type || 'Car',
+            plateNumber: r.plate_number,
+            brand: r.brand || '',
+            model: r.model || '',
+            color: r.color || '',
+          });
+          setReservedReservationId(r.reservation_id);
+          setReservedSpaceId(r.space_id);
+          setSelectedSpaceId(r.space_id);
+          setSelectedSlotCode(r.space_code || '');
+          setIsLoadingDetails(false);
+          return; // Stop here if reservation found
         }
       }
+
+      // 2. If no reservation, lookup vehicle history to auto-fill details
       const vehResp = await fetch(`${CHECKIN_PATH}/vehicles?plate=${encodeURIComponent(plate)}`, { headers });
       if (vehResp.ok) {
         const vehData = await vehResp.json();
         if (vehData?.length > 0) {
           const v = vehData[0];
-          setVehicleInfo(prev => ({ ...prev, vehicleType: v.vehicle_type || prev.vehicleType, brand: v.brand || prev.brand, model: v.model || prev.model, color: v.color || prev.color }));
+          setVehicleInfo(prev => ({ 
+            ...prev, 
+            vehicleType: v.vehicle_type || prev.vehicleType, 
+            brand: v.brand || prev.brand, 
+            model: v.model || prev.model, 
+            color: v.color || prev.color 
+          }));
         }
       }
-    } catch (e) { console.error("Lookup failed", e); } finally { setIsLoadingDetails(false); }
+    } catch (e) { 
+      console.error("Lookup failed", e); 
+    } finally { 
+      setIsLoadingDetails(false); 
+    }
   };
 
   // 3. FILTER LOTS

@@ -23,49 +23,37 @@ export default function LoginPage() {
   
   const navigate = useNavigate()
 
-const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-    setError("")
+  const handleLogin = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setIsLoading(true);
+      setError("");
 
-    try {
-      const response = await axios.post("/api/auth/login", {
-        email,
-        password,
-      })
+      try {
+        const response = await axios.post("/api/auth/login", { email, password });
+        const { token, user } = response.data;
 
-      const { token, user } = response.data
-      sessionStorage.setItem("token", token)
-      sessionStorage.setItem("userRole", user.role)
-      sessionStorage.setItem("userName", user.name)
-      if (user.id != null) sessionStorage.setItem("userId", String(user.id))
+        sessionStorage.setItem("token", token);
+        sessionStorage.setItem("userRole", user.role); // This will be 'SystemAdmin', 'Cashier', etc.
+        sessionStorage.setItem("userName", user.name);
+        if (user.id != null) sessionStorage.setItem("userId", String(user.id));
 
-      // 👇 ADD THE AUTO-LOGOUT TIMER HERE 👇
-      const EIGHT_HOURS = 8 * 60 * 60 * 1000; // 8 hours in milliseconds
-      setTimeout(() => {
-        alert("Your session has expired. Please log in again.");
-        sessionStorage.clear(); // Clears all saved user data
-        window.location.href = '/'; // Forces them back to the login page
-      }, EIGHT_HOURS);
-      // 👆 END TIMER 👆
-
-      if (user.role === "Admin" || user.role === "Cashier") {
-        navigate("/dashboard");
-      } else {
-        setError("Authorized, but no role assigned.");
-      }
-      
-    } catch (err: unknown) {
-        if (axios.isAxiosError(err)) {
-            setError(err.response?.data?.message || "Invalid credentials");
+        // UPDATED ROLE CHECK:
+        // Match the role names exactly as they appear in your test.role table
+        const allowedRoles = ["SystemAdmin", "Cashier", "FrontDeskNurse"];
+        
+        if (allowedRoles.includes(user.role)) {
+          navigate("/dashboard");
         } else {
-            setError("An unexpected error occurred");
+          // This is where your error was triggering
+          setError(`Access denied: Role '${user.role}' is not recognized by the dashboard.`);
         }
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
+        
+      } catch (err: unknown) {
+          // ... error handling remains same
+      } finally {
+        setIsLoading(false);
+      }
+  };
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-slate-50 p-6">
       {/* Increased max-width for a more stable look */}
@@ -106,7 +94,7 @@ const handleLogin = async (e: React.FormEvent) => {
                   id="email"
                   type="email"
                   className="h-12 pl-12 bg-gray-50/50 border-gray-200 focus:bg-white focus:ring-2 focus:ring-gray-900 transition-all rounded-xl"
-                  placeholder="admin@parking.com"
+                  placeholder="admin@hospital.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required

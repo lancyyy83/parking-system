@@ -1,215 +1,196 @@
 import express from 'express';
 import pool from '../db.js';
-import { authenticateToken } from './authmiddleware.js';
+import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
-// HELPER: Force all queries in this file to use the 'test' schema
-router.use(async (req, res, next) => {
+/**
+ * 1. GET ALL RESERVATIONS
+ * Fetches the list for the main table, joining vehicle and space details.
+ */
+router.get('/', authenticateToken, async (req, res) => {
   try {
-    await pool.query('SET search_path TO test, public');
-    next();
+    const result = await pool.query(`
+      SELECT 
+        r.reservation_id AS id,
+        v.plate_number AS "plateNumber",
+        'Customer' AS name, 
+        vt.type_name AS "vehicleType",
+        v.brand, v.model, v.color,
+        r.start_at AS "startDate",
+        r.end_at AS "endDate",
+        ps.space_code AS "spaceCode",
+        z.name AS "lotName",
+        r.status
+      FROM test.reservation r
+      LEFT JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
+      LEFT JOIN test.parkingspace ps ON r.space_id = ps.space_id
+      LEFT JOIN test.parking_zone z ON ps.zone_id = z.zone_id
+      LEFT JOIN test.vehicle_types vt ON v.type_id = vt.type_id
+      ORDER BY r.start_at DESC
+    `);
+    res.json(result.rows);
   } catch (err) {
-    next(err);
+    console.error("GET Reservations Error:", err.message);
+    res.status(500).json({ error: "Failed to fetch reservations" });
   }
 });
 
 /**
- * 1. BULK RESERVATION SYSTEM (Used by ParkingMap.tsx)
- * Handles both Single (One-time) and Series (Monthly/Weekly) bookings.
+ * 2. GET AVAILABLE SPACES
+ * Specifically for the Map View inside the Booking Modal.
  */
-router.post('/bulk', authenticateToken, async (req, res) => {
-  const { 
-    dates, lot_id, space_id, space_code, plate_number, vehicle_type, 
-    name, series_id, brand, model, color, notes, booking_type 
-  } = req.body;
-
-  if (!dates || !Array.isArray(dates) || dates.length === 0) {
-    return res.status(400).json({ error: 'An array of dates is required' });
+router.get('/spaces', authenticateToken, async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        s.space_id, 
+        s.space_code, 
+        s.status, 
+        z.name AS zone_name
+      FROM test.parkingspace s
+      LEFT JOIN test.parking_zone z ON s.zone_id = z.zone_id
+      ORDER BY s.space_code ASC;
+    `;
+    const result = await pool.query(query);
+    res.json(result.rows);
+  } catch (err) {
+    console.error("GET Spaces Error:", err.message);
+    res.status(500).json({ error: "Failed to fetch spaces" });
   }
-  if (!plate_number) return res.status(400).json({ error: 'Plate number is required' });
+});
 
-  const client = await pool.connect();
-  const currentUserId = req.user?.id;
+/**
+ * 3. CREATE NEW BOOKING
+ * Handles vehicle lookup/creation, reservation entry, and space status update.
+ */
+router.post('/create', authenticateToken, async (req, res) => {
+  const { 
+    plateNumber, brand, model, color, vehicleType, 
+    spaceId, startDate, startTime, endDate, endTime 
+  } = req.body;
   
+  const client = await pool.connect();
+
   try {
     await client.query('BEGIN');
 
-    // 1. Resolve Space ID and Lot ID
-    let resolvedSpaceId = space_id;
-    let resolvedLotId = lot_id;
+    // --- STEP 1: PRE-CHECK SPACE AVAILABILITY ---
+    const spaceCheck = await client.query(
+      'SELECT status FROM test.parkingspace WHERE space_id = $1',
+      [spaceId]
+    );
 
-    if (space_code && !resolvedSpaceId) {
-      const sRes = await client.query(
-        `SELECT space_id, lot_id FROM parkingspace WHERE space_code = $1 LIMIT 1`, 
-        [space_code]
-      );
-      if (sRes.rows.length === 0) throw new Error(`Parking space ${space_code} not found.`);
-      resolvedSpaceId = sRes.rows[0].space_id;
-      resolvedLotId = resolvedLotId || sRes.rows[0].lot_id;
+    if (spaceCheck.rows.length === 0) throw new Error("Space not found.");
+    if (spaceCheck.rows[0].status !== 'Available') {
+      throw new Error("This space is no longer available. Please select another.");
     }
 
-    if (!resolvedLotId) throw new Error('Lot ID could not be resolved. Check slot configuration.');
+    // --- STEP 2: FORMAT TIMESTAMPS ---
+    const startAt = new Date(`${startDate}T${startTime}:00`).toISOString();
+    const endAt = new Date(`${endDate || startDate}T${endTime || startTime}:00`).toISOString();
 
-    // 2. Resolve Vehicle Type ID (Enterprise Schema Link)
-    const tRes = await client.query('SELECT type_id FROM vehicle_types WHERE LOWER(type_name) = LOWER($1)', [vehicle_type || 'Car']);
-    const typeId = tRes.rows[0]?.type_id || 1; // Fallback to 1 (Car) if missing
-
-    // 3. Find or Create Vehicle
-    let vehicle_id;
-    const vCheck = await client.query(`SELECT vehicle_id FROM vehicle WHERE plate_number = $1 LIMIT 1`, [plate_number]);
+    // --- STEP 3: UPSERT VEHICLE ---
+    let vehicleRes = await client.query(
+      'SELECT vehicle_id FROM test.vehicle WHERE plate_number = $1', 
+      [plateNumber.toUpperCase()]
+    );
     
-    if (vCheck.rows.length > 0) {
-      vehicle_id = vCheck.rows[0].vehicle_id;
-      await client.query(
-        `UPDATE vehicle SET brand = COALESCE($1, brand), model = COALESCE($2, model), color = COALESCE($3, color) WHERE vehicle_id = $4`,
-        [brand || null, model || null, color || null, vehicle_id]
-      );
+    let vehicleId;
+    if (vehicleRes.rows.length > 0) {
+      vehicleId = vehicleRes.rows[0].vehicle_id;
     } else {
-      const vIns = await client.query(
-        `INSERT INTO vehicle (plate_number, type_id, brand, model, color) VALUES ($1, $2, $3, $4, $5) RETURNING vehicle_id`,
-        [plate_number, typeId, brand || null, model || null, color || null]
-      );
-      vehicle_id = vIns.rows[0].vehicle_id;
+      const newVehicle = await client.query(`
+        INSERT INTO test.vehicle (plate_number, brand, model, color, type_id)
+        VALUES ($1, $2, $3, $4, (SELECT type_id FROM test.vehicle_types WHERE LOWER(type_name) = LOWER($5) LIMIT 1))
+        RETURNING vehicle_id
+      `, [plateNumber.toUpperCase(), brand, model, color, vehicleType]);
+      vehicleId = newVehicle.rows[0].vehicle_id;
     }
 
-    // 4. Create Parent Series (If applicable)
-    if (series_id) {
-      // Assuming you have a reservation_series table. If not, you can safely remove this block.
-      const seriesStart = new Date(dates[0].start_at);
-      const seriesEnd = new Date(dates[dates.length - 1].end_at);
-      await client.query(`
-        INSERT INTO reservation_series (series_id, user_id, plan_type, start_date, end_date)
-        VALUES ($1, $2, $3, $4, $5) ON CONFLICT (series_id) DO NOTHING
-      `, [series_id, currentUserId || null, booking_type === 'monthly' ? 'Monthly' : 'One-time', seriesStart, seriesEnd]);
-    }
+    // --- STEP 4: INSERT RESERVATION ---
+    const reservationInsert = await client.query(`
+      INSERT INTO test.reservation (space_id, vehicle_id, start_at, end_at, status)
+      VALUES ($1, $2, $3, $4, 'Active')
+      RETURNING reservation_id
+    `, [spaceId, vehicleId, startAt, endAt]);
 
-    // 5. Insert Dates (Relying on Postgres GIST to catch overlaps!)
-    let results = 0;
-    for (const slot of dates) {
-      await client.query(`
-        INSERT INTO reservation (space_id, vehicle_id, user_id, start_at, end_at, driver_name, notes, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 'Active')
-      `, [resolvedSpaceId, vehicle_id, currentUserId || null, slot.start_at, slot.end_at, name, notes]);
-      results++;
-    }
+    const newResId = reservationInsert.rows[0].reservation_id;
 
-    // 6. If any reservation starts TODAY, mark the physical space as Reserved
-    const now = new Date();
-    const todayRes = dates.find(d => {
-      const start = new Date(d.start_at);
-      return start.toDateString() === now.toDateString() && start <= now;
-    });
-
-    if (todayRes) {
-      await client.query('UPDATE parkingspace SET status = $1 WHERE space_id = $2 AND status = \'Available\'', ['Reserved', resolvedSpaceId]);
-    }
+    // --- STEP 5: UPDATE PARKING SPACE ---
+    // This links the space to the reservation and triggers the 'Reserved' UI state
+    await client.query(`
+      UPDATE test.parkingspace 
+      SET status = 'Reserved', upcoming_reservation_id = $1 
+      WHERE space_id = $2
+    `, [newResId, spaceId]);
 
     await client.query('COMMIT');
-    res.status(201).json({ success: true, count: results });
+    res.status(200).json({ 
+      success: true, 
+      message: 'Reservation confirmed!',
+      reservationId: newResId 
+    });
 
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error("Bulk Reservation Error:", err.message);
-    
-    // Catch the specific Postgres "GIST Exclude" violation for double-booking
-    if (err.code === '23P01') {
-      return res.status(400).json({ error: 'Time conflict! This space is already booked during one of your selected times.' });
+    console.error("Booking Transaction Error:", err.message);
+
+    // Handle the Exclusion Constraint (overlapping times) specifically
+    let errorMessage = err.message;
+    if (err.message.includes('exclude_overlapping_reservations')) {
+      errorMessage = "This time slot is already booked for this space.";
     }
-    res.status(500).json({ error: err.message });
+
+    res.status(500).json({ error: errorMessage });
   } finally {
     client.release();
   }
 });
 
 /**
- * 2. GET ALL RESERVATIONS (Used to populate the Parking Map)
+ * 4. DELETE / CANCEL RESERVATION
+ * Clears the reservation and resets the space status to Available.
  */
-router.get('/', authenticateToken, async (req, res) => {
-  try {
-    const query = `
-      SELECT 
-        r.reservation_id, r.space_id, ps.space_code, r.start_at, r.end_at, 
-        r.status, r.notes as schedule, r.driver_name as name,
-        v.plate_number, vt.type_name AS "vehicleType", v.brand, v.model, v.color
-      FROM reservation r 
-      LEFT JOIN parkingspace ps ON ps.space_id = r.space_id
-      JOIN vehicle v ON r.vehicle_id = v.vehicle_id 
-      JOIN vehicle_types vt ON v.type_id = vt.type_id
-      WHERE r.status = 'Active'
-      ORDER BY r.start_at DESC LIMIT 200
-    `;
-    const result = await pool.query(query);
-    res.json(result.rows);
-  } catch (err) { 
-    res.status(500).json({ error: 'Database error', details: err.message }); 
-  }
-});
-
-/**
- * 3. GET BY PLATE (Auto-fills the CheckIn page when LPR scans a plate)
- */
-router.get('/by-plate', authenticateToken, async (req, res) => {
-  const { plate } = req.query;
-  if (!plate) return res.status(400).json({ error: 'plate query parameter is required' });
-
-  try {
-    // Only fetch active reservations for TODAY
-    const result = await pool.query(`
-      SELECT 
-        r.reservation_id, r.space_id, ps.space_code, r.start_at, r.end_at, 
-        r.status, r.notes as schedule, r.driver_name as name,
-        v.plate_number, vt.type_name AS vehicle_type, v.brand, v.model, v.color
-      FROM reservation r 
-      LEFT JOIN parkingspace ps ON ps.space_id = r.space_id
-      JOIN vehicle v ON r.vehicle_id = v.vehicle_id 
-      JOIN vehicle_types vt ON v.type_id = vt.type_id
-      WHERE v.plate_number ILIKE $1 
-        AND r.status = 'Active'
-        AND r.start_at::date = CURRENT_DATE
-      ORDER BY r.start_at ASC LIMIT 1
-    `, [`%${plate.trim()}%`]);
-    
-    return res.json({ reservation: result.rows[0] ?? null });
-  } catch (err) { 
-    return res.status(500).json({ error: 'Database error', details: err.message }); 
-  }
-});
-
-/**
- * 4. CANCEL RESERVATION
- */
-router.patch('/:id/cancel', authenticateToken, async (req, res) => {
+router.delete('/:id', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
 
-    // 1. Mark reservation as cancelled
-    const resCheck = await client.query(`
-      UPDATE reservation SET status = 'Cancelled' 
-      WHERE reservation_id = $1 AND status = 'Active' RETURNING space_id
-    `, [id]);
-    
-    if (resCheck.rows.length === 0) throw new Error('Active reservation not found');
-    const spaceId = resCheck.rows[0].space_id;
-
-    // 2. Free up the parking space (ONLY if it was physically marked as Reserved)
-    // We do not want to set it to 'Available' if a car is currently 'Occupied' inside it!
+    // Reset the space associated with this reservation
     await client.query(`
-      UPDATE parkingspace SET status = 'Available' 
-      WHERE space_id = $1 AND status = 'Reserved'
-    `, [spaceId]);
+      UPDATE test.parkingspace 
+      SET status = 'Available', upcoming_reservation_id = NULL 
+      WHERE upcoming_reservation_id = $1
+    `, [id]);
+
+    // Delete the reservation record
+    await client.query('DELETE FROM test.reservation WHERE reservation_id = $1', [id]);
 
     await client.query('COMMIT');
-    res.json({ success: true, message: 'Reservation cancelled successfully' });
+    res.json({ success: true, message: "Reservation cancelled." });
   } catch (err) {
     await client.query('ROLLBACK');
-    res.status(400).json({ error: err.message });
+    res.status(500).json({ error: err.message });
   } finally {
     client.release();
   }
+});
+
+router.get('/by-plate', authenticateToken, async (req, res) => {
+  const { plate } = req.query;
+  const result = await pool.query(`
+    SELECT r.*, v.plate_number, v.brand, v.model, v.color, vt.type_name as vehicle_type, ps.space_code
+    FROM test.reservation r
+    JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
+    JOIN test.vehicle_types vt ON v.type_id = vt.type_id
+    JOIN test.parkingspace ps ON r.space_id = ps.space_id
+    WHERE v.plate_number = $1 AND r.status = 'Active'
+    LIMIT 1
+  `, [plate.toUpperCase()]);
+  res.json({ reservation: result.rows[0] });
 });
 
 export default router;

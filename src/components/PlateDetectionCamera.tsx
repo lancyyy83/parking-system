@@ -63,26 +63,43 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
     handleClose();
   };
 
-  const captureAndAnalyze = async () => {
+ const captureAndAnalyze = async () => {
     if (!videoRef.current || !canvasRef.current) return null;
     
     const video = videoRef.current;
     const canvas = canvasRef.current;
     
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    // OPTIMIZATION: Downscale the image to a max width of 1280px to save bandwidth
+    // YOLO models typically resize inputs to 640x640 or 1280x1280 anyway.
+    const MAX_WIDTH = 1280;
+    let width = video.videoWidth;
+    let height = video.videoHeight;
+
+    if (width > MAX_WIDTH) {
+      height = Math.round((height * MAX_WIDTH) / width);
+      width = MAX_WIDTH;
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const base64Image = canvas.toDataURL('image/jpeg', 0.8);
+    // Draw the scaled video frame onto the canvas
+    ctx.drawImage(video, 0, 0, width, height);
+    
+    // Compress the JPEG to 70% quality (0.7). This cuts the base64 string size in half!
+    const base64Image = canvas.toDataURL('image/jpeg', 0.7);
 
     try {
-      const res = await fetch('http://100.111.208.31:5001/scan_image', {
+      
+      const res = await fetch('https://100.111.208.31:5007/scan_image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image: base64Image })
       });
+      
       const data = await res.json();
       
       if (res.ok && data.success) {
@@ -90,6 +107,7 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
       }
       return null; 
     } catch (error) {
+      console.error("AI Connection Error:", error);
       return 'ERROR'; 
     }
   };

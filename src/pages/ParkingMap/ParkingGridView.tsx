@@ -1,16 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Car, Zap, Accessibility, ShieldAlert, Layers } from 'lucide-react';
+import { VehicleDetailsModal } from './VehicleDetailsModal';
 
 interface GridProps {
   lot: any; 
   slots: any[];
   handleSlotClick: (slot: any) => void;
-  selectedSpaceId?: number | null; // NEW: Allows Check-In page to highlight a selected slot
+  selectedSpaceId?: number | null; 
 }
 
 export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }: GridProps) => {
   const [highlightedZone, setHighlightedZone] = useState<string | null>(null);
+  const [viewingVehicle, setViewingVehicle] = useState<any | null>(null);
 
   const uniqueZones = useMemo(() => {
     const zoneMap = new Map<string, string>();
@@ -51,13 +53,13 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
   };
 
   return (
-    <div className="h-full flex flex-col bg-slate-50 overflow-hidden">
+    <div className="h-full flex flex-col bg-slate-50 overflow-hidden relative">
       
       {/* HEADER */}
       <div className="p-4 md:p-5 border-b border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between bg-white shadow-sm z-10 gap-3 shrink-0">
         <div>
           <h2 className="text-xl md:text-2xl font-black text-slate-800 flex items-center gap-2">
-            <Layers className="text-primary" size={22} />
+            <Layers className="text-indigo-600" size={22} />
             {lot?.name || 'Loading Lot...'}
           </h2>
           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
@@ -71,8 +73,17 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
                 {slots.filter(s => s.status?.toLowerCase() === 'available').length}
               </p>
            </div>
-           <div className="px-4 py-2 bg-slate-50 rounded-lg border border-slate-200 text-center flex items-center gap-3">
-              <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Occupied</p>
+           
+           {/* RESERVED COUNTER */}
+           <div className="px-4 py-2 bg-orange-50 rounded-lg border border-orange-200 text-center flex items-center gap-3">
+              <p className="text-[9px] font-black text-orange-400 uppercase tracking-tighter">Reserved</p>
+              <p className="text-xl font-black text-orange-500 leading-none">
+                {slots.filter(s => s.status?.toLowerCase() === 'reserved').length}
+              </p>
+           </div>
+
+           <div className="px-4 py-2 bg-rose-50 rounded-lg border border-rose-200 text-center flex items-center gap-3">
+              <p className="text-[9px] font-black text-rose-400 uppercase tracking-tighter">Occupied</p>
               <p className="text-xl font-black text-rose-500 leading-none">
                 {slots.filter(s => s.status?.toLowerCase() === 'occupied').length}
               </p>
@@ -109,9 +120,8 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
           ))}
         </div>
       )}
-
       {/* GRID AREA */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scroll">
+      <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scroll relative">
         {slots.length === 0 ? (
           <div className="py-12 text-center text-slate-400 italic flex flex-col items-center">
             <Layers size={32} className="mb-3 opacity-20" />
@@ -137,27 +147,37 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
 
                   <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12 2xl:grid-cols-14 gap-2">
                     {zoneSlots.map((slot) => {
-                      // NEW: Check if this specific slot is selected by the Check-In page
                       const isSelected = selectedSpaceId === slot.space_id;
                       
                       return (
-                        <motion.button
+                        <button
                           key={slot.space_id}
-                          whileHover={{ y: isDimmed ? 0 : -2, scale: isDimmed ? 1 : 1.05 }}
-                          whileTap={{ scale: isDimmed ? 1 : 0.95 }}
-                          onClick={() => handleSlotClick(slot)}
-                          className={`aspect-square rounded-lg border flex flex-col items-center justify-center p-1 transition-all ${
+                          onClick={() => {
+                            // 1. Always call the parent handler first
+                            handleSlotClick(slot);
+
+                            // 2. MODAL LOGIC: 
+                            // Only show the info modal if the slot is NOT the one we are currently trying to select
+                            // and it is occupied or reserved by someone else.
+                            const isOccupied = slot.status?.toLowerCase() === 'occupied';
+                            const isReservedBySomeoneElse = slot.status?.toLowerCase() === 'reserved' && !isSelected;
+
+                            if (isOccupied || isReservedBySomeoneElse) {
+                              setViewingVehicle(slot);
+                            }
+                          }}
+                          className={`aspect-square rounded-lg border flex flex-col items-center justify-center p-1 transition-all duration-200 ${
                             isSelected 
-                              ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-500/50 scale-110 z-20 ring-4 ring-blue-200' // Selected Styling
-                              : getStatusColor(slot.status) // Normal Styling
-                          } ${isDimmed ? 'cursor-default' : 'shadow-sm'}`}
+                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/50 scale-110 z-20 ring-4 ring-indigo-200'
+                              : getStatusColor(slot.status)
+                          } ${isDimmed ? 'cursor-default' : 'shadow-sm hover:-translate-y-0.5 hover:scale-105 active:scale-95'}`}
                         >
                           <div className="opacity-40 mb-0.5">{getIcon(slot.space_type)}</div>
                           <span className="font-black text-[11px] leading-none tracking-tighter">{slot.space_code}</span>
                           {slot.space_type && slot.space_type !== 'General' && (
-                             <span className="text-[6px] font-bold uppercase opacity-60 mt-0.5">{slot.space_type}</span>
+                            <span className="text-[6px] font-bold uppercase opacity-60 mt-0.5">{slot.space_type}</span>
                           )}
-                        </motion.button>
+                        </button>
                       );
                     })}
                   </div>
@@ -167,6 +187,16 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
           </div>
         )}
       </div>
+
+      <AnimatePresence>
+        {viewingVehicle && (
+          <VehicleDetailsModal 
+            vehicle={viewingVehicle} 
+            onClose={() => setViewingVehicle(null)} 
+          />
+        )}
+      </AnimatePresence>
+
     </div>
   );
 };

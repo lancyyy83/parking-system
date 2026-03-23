@@ -171,7 +171,6 @@ const fetchRates = async () => {
 
   // 🔹 Save to database
   const confirmSave = async (rate: any) => {
-  const confirmSave = async (rate: any) => {
     try {
       const token = sessionStorage.getItem('token');
 
@@ -459,17 +458,6 @@ const fetchRates = async () => {
 
         </div>
        
-        {/* Confirm Modal */}
-        <PopUpModal
-          isOpen={showConfirmModal}
-          onClose={() => setShowConfirmModal(false)}
-          onConfirm={() => confirmSave(pendingRate)}
-          variant="confirm"
-          title="Confirm Changes"
-          description="Are you sure you want to update these parking rates?"
-          confirmText="Confirm"
-          cancelText="Cancel"
-        />
                
         {/* Confirm Modal */}
         <PopUpModal
@@ -593,7 +581,6 @@ const fetchRates = async () => {
     </Layout>
   );
 };
-}
 
 export default Rates;
 
