@@ -39,6 +39,37 @@ router.get('/', async (req, res) => {
   }
 });
 
+// GET Financial Summary Stats
+// GET /api/financial/summary
+router.get('/summary', async (req, res) => {
+  try {
+    const statsQuery = `
+      SELECT 
+        -- Total Revenue from all completed payments
+        (SELECT COALESCE(SUM(amount_paid), 0) FROM test.payments) as total_revenue,
+        
+        -- Cash only
+        (SELECT COALESCE(SUM(amount_paid), 0) FROM test.payments WHERE payment_method = 'Cash') as cash_collected,
+        
+        -- Count of invoices that are specifically 'unpaid'
+        (SELECT COUNT(*)::int FROM test.invoice WHERE status = 'Unpaid') as pending_count
+      `;
+
+    const result = await pool.query(statsQuery);
+    const row = result.rows[0];
+
+    res.json({
+      totalRevenue: parseFloat(row.total_revenue),
+      cashCollected: parseFloat(row.cash_collected),
+      digitalPayments: parseFloat(row.total_revenue) - parseFloat(row.cash_collected),
+      pendingInvoices: row.pending_count
+    });
+  } catch (error) {
+    console.error('Stats Error:', error);
+    res.status(500).json({ error: 'Failed to fetch summary' });
+  }
+});
+
 // GET Tenant Invoices
 router.get('/tenants', async (req,res) => {
   try {
