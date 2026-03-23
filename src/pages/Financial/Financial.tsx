@@ -11,17 +11,13 @@ import {
   Calendar,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import CreateInvoiceModal from './CreateInvoiceModal';  // ← adjust path if needed
+import CreateInvoiceModal from './CreateInvoiceModal';
 
-// Expanded interface to handle both Overview and Tenant data
 interface FinancialRecord {
-  // Recent Payments fields
   plate_number?: string;
   paid_at?: string;
   payment_method?: string;
   amount_paid?: number | string;
-  
-  // Tenant/Invoice specific fields
   invoice_id?: number;
   tenant_name?: string;
   billing_period?: string;
@@ -36,6 +32,15 @@ const Financials = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  // API-based stats state
+  const [summary, setSummary] = useState({
+    totalRevenue: 0,
+    cashCollected: 0,
+    digitalPayments: 0,
+    unpaidInvoices: 0
+  });
+
+  // Fetch Table Data
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
@@ -47,7 +52,6 @@ const Financials = () => {
 
       try {
         const response = await fetch(endpoint);
-        
         const contentType = response.headers.get("content-type");
         if (!contentType || !contentType.includes("application/json")) {
           setData([]);
@@ -55,7 +59,6 @@ const Financials = () => {
         }
 
         const result = await response.json();
-
         if (!response.ok) {
           throw new Error(result.error || result.message || `HTTP ${response.status}`);
         }
@@ -76,12 +79,57 @@ const Financials = () => {
     fetchData();
   }, [view]);
 
-  // Stats remain as placeholders for now
+  // Fetch Stats Summary
+  useEffect(() => {
+    const fetchSummary = async () => {
+      try {
+        const res = await fetch('/api/financial/summary');
+        if (res.ok) {
+          const statsData = await res.json();
+          setSummary({
+            totalRevenue: statsData.totalRevenue || 0,
+            cashCollected: statsData.cashCollected || 0,
+            digitalPayments: statsData.digitalPayments || 0,
+            unpaidInvoices: statsData.pendingInvoices || 0 // Counting 'unpaid' status
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch summary:", err);
+      }
+    };
+    fetchSummary();
+  }, [view, showInvoiceModal]);
+
+  // Dynamic Stats Mapping
   const stats = [
-    { label: 'Total Revenue', value: '₱124,500.00', trend: '+12%', icon: Wallet, color: 'bg-blue-500' },
-    { label: 'Cash Collected', value: '₱82,200.00', trend: '+5%', icon: Banknote, color: 'bg-emerald-500' },
-    { label: 'Digital Payments', value: '₱42,300.00', trend: '+18%', icon: CreditCard, color: 'bg-purple-500' },
-    { label: 'Pending Invoices', value: '14', trend: '-2%', icon: FileText, color: 'bg-amber-500' },
+    { 
+      label: 'Total Revenue', 
+      value: `₱${summary.totalRevenue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`, 
+      trend: '+12%', 
+      icon: Wallet, 
+      color: 'bg-blue-500' 
+    },
+    { 
+      label: 'Cash Collected', 
+      value: `₱${summary.cashCollected.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`, 
+      trend: '+5%', 
+      icon: Banknote, 
+      color: 'bg-emerald-500' 
+    },
+    { 
+      label: 'Digital Payments', 
+      value: `₱${summary.digitalPayments.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`, 
+      trend: '+18%', 
+      icon: CreditCard, 
+      color: 'bg-purple-500' 
+    },
+    { 
+      label: 'Unpaid Invoices', 
+      value: summary.unpaidInvoices.toString(), 
+      trend: '-2%', 
+      icon: FileText, 
+      color: 'bg-amber-500' 
+    },
   ];
 
   return (
@@ -234,16 +282,11 @@ const Financials = () => {
             </div>
           </div>
 
-          {/* Modal */}
           <CreateInvoiceModal 
             isOpen={showInvoiceModal}
             onClose={() => setShowInvoiceModal(false)}
-            // Optional: refresh invoices after creation
             onSuccess={() => {
-              if (view === 'invoices') {
-                // You can re-trigger fetch here if you want
-                // or use a refetch function / query key pattern later
-              }
+              // Automatically triggers the useEffects above to refresh data/stats
             }}
           />
         </div>
