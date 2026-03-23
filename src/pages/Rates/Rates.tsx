@@ -24,6 +24,7 @@ const Rates = () => {
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingRate, setPendingRate] = useState<any>(null);
+
   const [currentTime, setCurrentTime] = useState(new Date());
   const [rates, setRates] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -170,6 +171,7 @@ const fetchRates = async () => {
 
   // 🔹 Save to database
   const confirmSave = async (rate: any) => {
+  const confirmSave = async (rate: any) => {
     try {
       const token = sessionStorage.getItem('token');
 
@@ -212,6 +214,7 @@ const fetchRates = async () => {
 
       // 3️⃣ Reset UI
       setEditingId(null);
+      setShowConfirmModal(false);
       setShowConfirmModal(false);
       setShowSuccessModal(true);
       fetchRates();
@@ -360,6 +363,11 @@ const fetchRates = async () => {
                             setPendingRate(rate);
                             setShowConfirmModal(true);
                           }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingRate(rate);
+                            setShowConfirmModal(true);
+                          }}
                           className="w-full px-6 py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl hover:from-emerald-700 hover:to-emerald-800 font-bold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2"
                         >
                           <Check size={20} />
@@ -462,7 +470,19 @@ const fetchRates = async () => {
           confirmText="Confirm"
           cancelText="Cancel"
         />
-       
+               
+        {/* Confirm Modal */}
+        <PopUpModal
+          isOpen={showConfirmModal}
+          onClose={() => setShowConfirmModal(false)}
+          onConfirm={() => confirmSave(pendingRate)}
+          variant="confirm"
+          title="Confirm Changes"
+          description="Are you sure you want to update these parking rates?"
+          confirmText="Confirm"
+          cancelText="Cancel"
+        />
+        
         {/* Success Modal */}
         <PopUpModal
           isOpen={showSuccessModal}
@@ -559,11 +579,21 @@ const fetchRates = async () => {
             </div>
           </div>
         )}
+        <PopUpModal
+          isOpen={showSuccessModal}
+          onClose={() => setShowSuccessModal(false)}
+          onConfirm={() => setShowSuccessModal(false)}
+          variant="success"
+          title="Rates Updated!"
+          description="Parking rates have been successfully updated in the system."
+          confirmText="Continue"
+        />
+
       </PageWrapper>
     </Layout>
   );
 };
-
+}
 
 export default Rates;
 

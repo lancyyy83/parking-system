@@ -1,0 +1,120 @@
+import express from "express";
+import pool from "../db.js";
+
+const router = express.Router();
+
+router.use(async (req, res, next) => {
+  try {
+    await pool.query('SET search_path TO test, public');
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Health check
+router.get('/health', (req, res) => {
+    res.json({ status: 'ok', message: 'API is running' })
+})
+
+// GET Recent Payments (Overview)
+router.get('/', async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        p.amount_paid, 
+        p.payment_method, 
+        p.paid_at, 
+        v.plate_number 
+      FROM test.payments p 
+      INNER JOIN test.parking_session ps ON p.session_id = ps.session_id 
+      INNER JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id 
+      ORDER BY p.paid_at DESC
+    `;
+    const result = await pool.query(query);
+    return res.json(result.rows.length === 0 ? [] : result.rows);
+  } catch (error) {
+    console.error('Database Error:', error);
+    return res.status(500).json({ error: 'Failed to fetch reports', details: error.message });
+  }
+});
+
+// GET Tenant Invoices
+router.get('/tenants', async (req,res) => {
+  try {
+    const query = `
+      SELECT 
+        i.invoice_id, 
+        i.billing_period, 
+        i.amount_due, 
+        i.status AS invoice_status, 
+        t.name AS tenant_name, 
+        p.payment_method, 
+        p.paid_at 
+      FROM test.invoice i 
+      JOIN test.hospital_tenant t ON i.tenant_id = t.tenant_id 
+      LEFT JOIN test.payments p ON i.invoice_id = p.invoice_id 
+      ORDER BY i.invoice_id DESC
+    `;
+    const result = await pool.query(query);
+    return res.json(result.rows.length === 0 ? [] : result.rows);
+  } catch (error) {
+    console.error('Database Error:', error);
+    return res.status(500).json({ error: 'Failed to fetch reports', details: error.message });
+  }
+});
+
+// GET Active Tenants for Dropdown
+router.get('/tenants-list', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT tenant_id, name AS tenant_name 
+      FROM test.hospital_tenant 
+      WHERE status = 'Active' 
+      ORDER BY name ASC
+    `);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to load tenants' });
+  }
+});
+
+// POST Create New Invoice
+router.post('/', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { tenant_id, billing_period, total } = req.body;
+
+    if (!tenant_id || !total) {
+      throw new Error('Missing required fields: tenant_id or total');
+    }
+
+    // FIX: Ensure billing_period is never null for the DB constraint
+    const finalBillingPeriod = billing_period ? new Date(billing_period) : new Date();
+
+    const invoiceQuery = `
+      INSERT INTO test.invoice (tenant_id, billing_period, amount_due, status) 
+      VALUES ($1, $2, $3, $4) 
+      RETURNING invoice_id
+    `;
+
+    const result = await client.query(invoiceQuery, [
+      tenant_id,
+      finalBillingPeriod,
+      Number(total),
+      'Unpaid' // Consistent casing for DB
+    ]);
+
+    await client.query('COMMIT');
+    res.status(201).json({ success: true, invoice_id: result.rows[0].invoice_id });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Invoice creation failed:', error);
+    res.status(500).json({ error: 'Failed to create invoice', details: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+export default router;

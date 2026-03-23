@@ -54,6 +54,7 @@ function App() {
   return (
       <BrowserRouter>
         <Routes>
+          {/* Login Route */}
           <Route path="/login" element={<LoginPage />} />
 
           {/* Root Redirect: Force to dashboard instead of checking tokens */}

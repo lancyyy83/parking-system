@@ -3,15 +3,15 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-"scripts": {
-  "dev": "vite",
-  "server": "node backend/index.js",
-  "api": "node -e \"const os=require('os'); const cmd=os.platform()==='win32' ? '.\\\\ai-module\\\\venv\\\\Scripts\\\\python.exe' : './ai-module/venv/bin/python'; require('child_process').spawn(cmd, ['ai-module/scanner_api.py'], {stdio:'inherit', shell:true})\"",
-  "start:all": "concurrently --kill-others -n \"Vite,Node,PyAPI\" -c \"blue,green,yellow\" \"npm run dev\" \"npm run server\" \"npm run api\"",
-  "build": "tsc -b && vite build",
-  "lint": "eslint .",
-  "preview": "vite preview"
-},
+  "scripts": {
+    "dev": "vite",
+    "server": "node backend/index.js",
+    "api": "node -e \"const os=require('os'); const cmd=os.platform()==='win32' ? '.\\\\ai-module\\\\venv\\\\Scripts\\\\python.exe' : './ai-module/venv/bin/python'; require('child_process').spawn(cmd, ['ai-module/scanner_api.py'], {stdio:'inherit', shell:true})\"",
+    "start:all": "concurrently --kill-others -n \"Vite,Node,PyAPI\" -c \"blue,green,yellow\" \"npm run dev\" \"npm run server\" \"npm run api\"",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.8",
     "axios": "^1.13.6",
