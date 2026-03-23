@@ -95,6 +95,7 @@ router.get('/', async (req, res) => {
       FROM test.parking_session ps
       LEFT JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id
       LEFT JOIN test.vehicle_types vt ON v.type_id = vt.type_id
+      LEFT JOIN test.rates r ON vt.type_id = r.type_id
       LEFT JOIN test.parkingspace s ON ps.space_id = s.space_id
     `;
     
@@ -134,16 +135,23 @@ router.get('/', async (req, res) => {
     // 2. Paginated data
     // ────────────────────────────────────────────────
     const dataQuery = `
-      SELECT 
-        ps.session_id,
-        ps.entry_time,
-        ps.exit_time,
-        ps.total_fee,
-        ps.status,
-        v.plate_number,
-        vt.type_name AS vehicle_type,
-        s.space_code AS slot,
-        EXTRACT(EPOCH FROM (COALESCE(ps.exit_time, CURRENT_TIMESTAMP) - ps.entry_time)) / 60 AS duration_minutes
+    SELECT
+      ps.session_id,
+      ps.entry_time,
+      ps.exit_time,
+      ps.total_fee,
+      ps.status,
+      v.plate_number,
+      vt.type_name AS vehicle_type,
+      s.space_code AS slot,
+
+      -- ✅ ADD THESE
+      r.base_rate,
+      r.hourly_rate,
+      r.grace_period_minutes,
+      r.overnight_rate,
+
+      EXTRACT(EPOCH FROM (COALESCE(ps.exit_time, CURRENT_TIMESTAMP) - ps.entry_time)) / 60 AS duration_minutes
       ${baseFrom}
       ${baseWhere}
       ORDER BY ${sortColumn} ${sortDirection}

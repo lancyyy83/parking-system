@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
-import { Car, Printer, Bike, Truck, Caravan, Check, Camera, ChevronDown, MapPin, ShieldCheck, Loader2, CalendarDays, Clock, Ticket } from 'lucide-react';
+import { Car, Printer, Bike, Truck, Caravan, Check, Camera, ChevronDown, MapPin, ShieldCheck, Loader2, CalendarDays, Clock, Ticket, Bus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Modal from '../../components/Modal';
 import { Button } from "@/components/ui/button";
@@ -85,7 +85,7 @@ const CheckIn = () => {
     const t = type.toLowerCase();
     if (t.includes('motor') || t.includes('bike')) return <Bike size={24} className="mb-1" />;
     if (t.includes('truck')) return <Truck size={24} className="mb-1" />;
-    if (t.includes('van') || t.includes('bus') || t.includes('amb')) return <Caravan size={24} className="mb-1" />;
+    if (t.includes('van') || t.includes('bus') || t.includes('amb')) return <Bus size={24} className="mb-1" />;
     return <Car size={24} className="mb-1" />;
   };
 

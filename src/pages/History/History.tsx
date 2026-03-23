@@ -33,6 +33,12 @@ interface ParkingHistoryEntry {
   status: string;
   slot?: string;
   payment_method?: string;
+
+  // ✅ ADD THESE
+  base_rate?: number;
+  hourly_rate?: number;
+  grace_period_minutes?: number;
+  overnight_rate?: number;
 }
 
 const History = () => {
@@ -110,6 +116,44 @@ const History = () => {
     if (hours > 0) return `${hours}h ${remainingMinutes}m`;
     if (minutes > 0) return `${minutes}m`;
     return 'Just now';
+  };
+
+  const calculateLiveFee = (entry: ParkingHistoryEntry) => {
+    if (!entry.entry_time) return 0;
+
+    const start = new Date(entry.entry_time);
+    const diffMs = currentTime.getTime() - start.getTime();
+
+    if (diffMs <= 0) return 0;
+
+    const minutes = Math.floor(diffMs / 60000);
+
+    const baseRate = Number(entry.base_rate || 0);
+    const hourlyRate = Number(entry.hourly_rate || 0);
+    const grace = Number(entry.grace_period_minutes || 0);
+    const overnightRate = Number(entry.overnight_rate || 0);
+
+    // ✅ 1. Grace period
+    if (minutes <= grace) return 0;
+
+    // ✅ 2. First 4 hours = base rate
+    const baseMinutes = 4 * 60;
+
+    let total = baseRate;
+
+    if (minutes > baseMinutes) {
+      const extraMinutes = minutes - baseMinutes;
+      const extraHours = Math.ceil(extraMinutes / 60);
+
+      total += extraHours * hourlyRate;
+    }
+
+    // ✅ 3. Overnight penalty (apply once if exceeded 24h)
+    if (overnightRate > 0 && minutes >= 24 * 60) {
+      total += overnightRate;
+    }
+
+    return total;
   };
 
   // Fetch Available Months
@@ -325,7 +369,8 @@ const History = () => {
     ? '#111827'    // gray-900
     : statusTab === 'parked'
     ? '#2563eb'    // blue-600
-    : '#16a34a';   // green-600
+        : '#16a34a';   // green-600
+  
 
   return (
     <Layout>
@@ -529,14 +574,37 @@ const History = () => {
                                 ? formatDuration(entry.duration_minutes)
                                 : calculateDuration(entry.entry_time)}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-emerald-700">
-                              ₱{Number(entry.total_fee || 0).toFixed(2)}
+                            <td
+                              className={`px-6 py-4 whitespace-nowrap text-sm font-bold ${entry.status?.toLowerCase() === 'completed'
+                                  ? 'text-emerald-700'
+                                  : 'text-red-600'
+                                }`}
+                            >
+                              ₱{
+                                entry.status?.toLowerCase() === 'completed' || entry.exit_time
+                                  ? Number(entry.total_fee || 0).toFixed(2)
+                                  : calculateLiveFee(entry).toFixed(2)
+                              }
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <span className={`px-3 py-1 text-xs font-semibold rounded-full shadow-sm ${
-                                entry.status?.toLowerCase() === 'completed' ? 'bg-gradient-to-r from-green-100 to-emerald-100 text-green-800' : 'bg-gradient-to-r from-blue-100 to-blue-200 text-blue-800'
-                              }`}>
-                                {entry.status || 'Active'}
+                              <span
+                                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ${entry.status?.toLowerCase() === 'completed'
+                                    ? 'bg-green-50 text-green-700 border-green-200'
+                                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                                  }`}
+                              >
+                                {/* Indicator */}
+                                {entry.status?.toLowerCase() === 'completed' ? (
+                                  <span className="h-2 w-2 rounded-full bg-green-500"></span>
+                                ) : (
+                                  <span className="relative flex h-2 w-2">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-60"></span>
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+                                  </span>
+                                )}
+
+                                {/* Label */}
+                                {entry.status?.toLowerCase() === 'completed' ? 'Completed' : 'Active'}
                               </span>
                             </td>
                           </tr>

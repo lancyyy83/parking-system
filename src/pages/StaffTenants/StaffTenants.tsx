@@ -1,48 +1,924 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
-import { 
-  Users, Building2, Plus, Search, FileText, 
-  ShieldCheck, MoreVertical, Calendar, Clock, DollarSign 
+import {
+  Users, Building2, Plus, Search, FileText,
+  ShieldCheck, MoreVertical, Calendar, Clock, DollarSign,
+  Loader2, AlertCircle, Edit2, Trash2, X, CheckCircle,
+  Eye, Mail, Phone, Car, Tag, Filter, Save
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 
+// Types based on your hospital_tenant table
+interface Staff {
+  staff_id: number;
+  name: string;
+  email: string | null;
+  tenant_type: string;
+  status: 'Active' | 'Suspended' | 'Inactive';
+  created_at: string;
+  updated_at: string;
+}
+
+interface Tenant {
+  tenant_id: number;
+  name: string;
+  tenant_type: string;
+  billing_email: string | null;
+  status: 'Active' | 'Suspended' | 'Inactive';
+  contract_count?: number;
+  staff_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface Contract {
+  contract_id: number;
+  tenant_id: number;
+  start_date: string;
+  end_date: string;
+  monthly_rate: number;
+  max_slots: number;
+  status: string;
+  tenant_name?: string;
+  tenant_type?: string;
+  days_remaining?: number;
+  computed_status?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface Stats {
+  active_staff: number;
+  active_tenants: number;
+  verified_staff: number;
+  active_contracts: number;
+  total_monthly_revenue: number;
+  expiring_soon: number;
+}
+
+// Notification Modal Props
+interface NotificationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  message: string;
+  type: 'success' | 'error';
+}
+
+// Success/Error Notification Modal Component
+const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, title, message, type }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg p-8">
+        <div className="text-center">
+          {type === 'success' ? (
+            <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-5">
+              <CheckCircle className="h-8 w-8 text-green-600" />
+            </div>
+          ) : (
+            <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-red-100 mb-5">
+              <AlertCircle className="h-8 w-8 text-red-600" />
+            </div>
+          )}
+          <h3 className="text-xl font-semibold text-gray-900 mb-3">{title}</h3>
+          <p className="text-base text-gray-500 mb-8">{message}</p>
+          <button
+            onClick={onClose}
+            className={`w-full px-5 py-3 rounded-md text-base font-medium text-white ${type === 'success' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'
+              } transition-colors`}
+          >
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Staff Modal Component
+interface StaffModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (staffData: any) => void;
+  staff?: Staff | null;
+  loading: boolean;
+}
+
+const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff, loading }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    tenant_type: 'Internal_Department',
+    billing_email: '',
+    status: 'Active'
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (staff) {
+      setFormData({
+        name: staff.name || '',
+        tenant_type: staff.tenant_type || 'Internal_Department',
+        billing_email: staff.email || '',
+        status: staff.status || 'Active'
+      });
+    } else {
+      setFormData({
+        name: '',
+        tenant_type: 'Internal_Department',
+        billing_email: '',
+        status: 'Active'
+      });
+    }
+    setErrors({});
+  }, [staff, isOpen]);
+
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = 'Name is required';
+    }
+
+    if (!formData.billing_email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(formData.billing_email)) {
+      newErrors.email = 'Email is invalid';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (validateForm()) {
+      onSave(formData);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8 max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-semibold text-gray-800">
+            {staff ? 'Edit Staff Member' : 'Add New Staff Member'}
+          </h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.name ? 'border-red-500' : 'border-gray-300'
+                }`}
+              placeholder="Enter full name"
+            />
+            {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+            <input
+              type="email"
+              value={formData.billing_email}
+              onChange={(e) => setFormData({ ...formData, billing_email: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.email ? 'border-red-500' : 'border-gray-300'
+                }`}
+              placeholder="email@example.com"
+            />
+            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
+          </div>
+
+          {staff && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Active">Active</option>
+                <option value="Suspended">Suspended</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+          )}
+
+          <div className="flex justify-end space-x-4 pt-4">
+            <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+              Cancel
+            </button>
+            <button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50">
+              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> {staff ? 'Update' : 'Create'}</>}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Tenant Modal Component
+interface TenantModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (tenantData: any) => void;
+  tenant?: Tenant | null;
+  loading: boolean;
+}
+
+const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tenant, loading }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    tenant_type: 'External_Clinic',
+    billing_email: '',
+    status: 'Active'
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (tenant) {
+      setFormData({
+        name: tenant.name || '',
+        tenant_type: tenant.tenant_type || 'External_Clinic',
+        billing_email: tenant.billing_email || '',
+        status: tenant.status || 'Active'
+      });
+    } else {
+      setFormData({
+        name: '',
+        tenant_type: 'External_Clinic',
+        billing_email: '',
+        status: 'Active'
+      });
+    }
+    setErrors({});
+  }, [tenant, isOpen]);
+
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = 'Tenant name is required';
+    }
+
+    if (!formData.billing_email.trim()) {
+      newErrors.email = 'Billing email is required';
+    } else if (!/\S+@\S+\.\S+/.test(formData.billing_email)) {
+      newErrors.email = 'Email is invalid';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (validateForm()) {
+      onSave(formData);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-semibold text-gray-800">
+            {tenant ? 'Edit Tenant' : 'Add New Tenant'}
+          </h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Tenant Name *</label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.name ? 'border-red-500' : 'border-gray-300'
+                }`}
+              placeholder="e.g., NKTI Dialysis Center"
+            />
+            {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Billing Email *</label>
+            <input
+              type="email"
+              value={formData.billing_email}
+              onChange={(e) => setFormData({ ...formData, billing_email: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.email ? 'border-red-500' : 'border-gray-300'
+                }`}
+              placeholder="billing@example.com"
+            />
+            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
+          </div>
+
+          {tenant && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Active">Active</option>
+                <option value="Suspended">Suspended</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+          )}
+
+          <div className="flex justify-end space-x-4 pt-4">
+            <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+              Cancel
+            </button>
+            <button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50">
+              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> {tenant ? 'Update' : 'Create'}</>}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Contract Modal Component
+interface ContractModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (contractData: any) => void;
+  contract?: Contract | null;
+  tenants: Tenant[];
+  loading: boolean;
+}
+
+const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, contract, tenants, loading }) => {
+  const [formData, setFormData] = useState({
+    tenant_id: '',
+    start_date: '',
+    end_date: '',
+    monthly_rate: '',
+    max_slots: '',
+    status: 'Active'
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (contract) {
+      setFormData({
+        tenant_id: contract.tenant_id?.toString() || '',
+        start_date: contract.start_date?.split('T')[0] || '',
+        end_date: contract.end_date?.split('T')[0] || '',
+        monthly_rate: contract.monthly_rate?.toString() || '',
+        max_slots: contract.max_slots?.toString() || '',
+        status: contract.status || 'Active'
+      });
+    } else {
+      const today = new Date().toISOString().split('T')[0];
+      const nextYear = new Date();
+      nextYear.setFullYear(nextYear.getFullYear() + 1);
+
+      setFormData({
+        tenant_id: '',
+        start_date: today,
+        end_date: nextYear.toISOString().split('T')[0],
+        monthly_rate: '',
+        max_slots: '',
+        status: 'Active'
+      });
+    }
+    setErrors({});
+  }, [contract, isOpen]);
+
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+    if (!formData.tenant_id) newErrors.tenant_id = 'Tenant is required';
+    if (!formData.start_date) newErrors.start_date = 'Start date is required';
+    if (!formData.end_date) newErrors.end_date = 'End date is required';
+    if (!formData.monthly_rate) newErrors.monthly_rate = 'Monthly rate is required';
+    if (!formData.max_slots) newErrors.max_slots = 'Max slots is required';
+
+    if (formData.start_date && formData.end_date) {
+      if (new Date(formData.end_date) <= new Date(formData.start_date)) {
+        newErrors.end_date = 'End date must be after start date';
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (validateForm()) {
+      onSave(formData);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8 max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-semibold text-gray-800">
+            {contract ? 'Edit Contract' : 'Add New Contract'}
+          </h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Tenant *</label>
+            <select
+              value={formData.tenant_id}
+              onChange={(e) => setFormData({ ...formData, tenant_id: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.tenant_id ? 'border-red-500' : 'border-gray-300'
+                }`}
+            >
+              <option value="">Select Tenant</option>
+              {tenants.map(tenant => (
+                <option key={tenant.tenant_id} value={tenant.tenant_id}>
+                  {tenant.name}
+                </option>
+              ))}
+            </select>
+            {errors.tenant_id && <p className="text-red-500 text-xs mt-1">{errors.tenant_id}</p>}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Start Date *</label>
+              <input
+                type="date"
+                value={formData.start_date}
+                onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.start_date ? 'border-red-500' : 'border-gray-300'
+                  }`}
+              />
+              {errors.start_date && <p className="text-red-500 text-xs mt-1">{errors.start_date}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">End Date *</label>
+              <input
+                type="date"
+                value={formData.end_date}
+                onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.end_date ? 'border-red-500' : 'border-gray-300'
+                  }`}
+              />
+              {errors.end_date && <p className="text-red-500 text-xs mt-1">{errors.end_date}</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Rate (₱) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.monthly_rate}
+                onChange={(e) => setFormData({ ...formData, monthly_rate: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.monthly_rate ? 'border-red-500' : 'border-gray-300'
+                  }`}
+                placeholder="15000.00"
+              />
+              {errors.monthly_rate && <p className="text-red-500 text-xs mt-1">{errors.monthly_rate}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Max Slots *</label>
+              <input
+                type="number"
+                min="1"
+                value={formData.max_slots}
+                onChange={(e) => setFormData({ ...formData, max_slots: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.max_slots ? 'border-red-500' : 'border-gray-300'
+                  }`}
+                placeholder="10"
+              />
+              {errors.max_slots && <p className="text-red-500 text-xs mt-1">{errors.max_slots}</p>}
+            </div>
+          </div>
+
+          {contract && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Active">Active</option>
+                <option value="Expired">Expired</option>
+              </select>
+            </div>
+          )}
+
+          <div className="flex justify-end space-x-4 pt-4">
+            <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+              Cancel
+            </button>
+            <button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50">
+              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> {contract ? 'Update' : 'Create'}</>}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Main Component
 const StaffTenants = () => {
-  // Now supports three tabs
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'staff' | 'tenants' | 'contracts'>('staff');
   const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [modalLoading, setModalLoading] = useState(false);
+
+  // Data states
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [stats, setStats] = useState<Stats>({
+    active_staff: 0,
+    active_tenants: 0,
+    verified_staff: 0,
+    active_contracts: 0,
+    total_monthly_revenue: 0,
+    expiring_soon: 0
+  });
+
+  // Modal states
+  const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+  const [isTenantModalOpen, setIsTenantModalOpen] = useState(false);
+  const [isContractModalOpen, setIsContractModalOpen] = useState(false);
+  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
+  const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
+  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+
+  // Notification state
+  const [notification, setNotification] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    type: 'success' | 'error';
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'success'
+  });
+
+  // Fetch data based on active tab
+  useEffect(() => {
+    if (activeTab === 'staff') {
+      fetchStaff();
+    } else if (activeTab === 'tenants') {
+      fetchTenants();
+    } else if (activeTab === 'contracts') {
+      fetchContracts();
+    }
+    fetchStats();
+  }, [activeTab, searchQuery]);
+
+  const API_BASE = '/api/staff-tenants';
+
+  const fetchStaff = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch(
+        `${API_BASE}/staff?search=${encodeURIComponent(searchQuery)}`,
+        { headers: { 'Authorization': `Bearer ${token}` } }
+      );
+      const data = await response.json();
+      if (data.success) {
+        setStaff(data.data);
+      } else {
+        console.error('Failed to fetch staff:', data.message);
+      }
+    } catch (error) {
+      console.error('Error fetching staff:', error);
+      showNotification('Error', 'Failed to load staff data', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchTenants = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch(
+        `${API_BASE}/tenants?search=${encodeURIComponent(searchQuery)}`,
+        { headers: { 'Authorization': `Bearer ${token}` } }
+      );
+      const data = await response.json();
+      if (data.success) {
+        setTenants(data.data);
+      } else {
+        console.error('Failed to fetch tenants:', data.message);
+      }
+    } catch (error) {
+      console.error('Error fetching tenants:', error);
+      showNotification('Error', 'Failed to load tenant data', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchContracts = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch(
+        `${API_BASE}/contracts?search=${encodeURIComponent(searchQuery)}`,
+        { headers: { 'Authorization': `Bearer ${token}` } }
+      );
+      const data = await response.json();
+      if (data.success) {
+        setContracts(data.data);
+      } else {
+        console.error('Failed to fetch contracts:', data.message);
+      }
+    } catch (error) {
+      console.error('Error fetching contracts:', error);
+      showNotification('Error', 'Failed to load contract data', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchStats = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/stats`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setStats(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+    }
+  };
+
+  const showNotification = (title: string, message: string, type: 'success' | 'error') => {
+    setNotification({ isOpen: true, title, message, type });
+  };
+
+  // Handlers for Staff
+  const handleAddStaff = () => {
+    setSelectedStaff(null);
+    setIsStaffModalOpen(true);
+  };
+
+  const handleEditStaff = (staff: Staff) => {
+    setSelectedStaff(staff);
+    setIsStaffModalOpen(true);
+  };
+
+  const handleSaveStaff = async (staffData: any) => {
+    try {
+      setModalLoading(true);
+      const token = localStorage.getItem('token');
+      const url = selectedStaff
+        ? `${API_BASE}/${selectedStaff.staff_id}`
+        : `${API_BASE}/`;
+
+      const response = await fetch(url, {
+        method: selectedStaff ? 'PUT' : 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(staffData)
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        await fetchStaff();
+        setIsStaffModalOpen(false);
+        showNotification(
+          selectedStaff ? 'Staff Updated' : 'Staff Created',
+          data.message,
+          'success'
+        );
+      } else {
+        showNotification('Error', data.message || 'Failed to save staff', 'error');
+      }
+    } catch (error) {
+      console.error('Error saving staff:', error);
+      showNotification('Error', 'An error occurred while saving', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Handlers for Tenants
+  const handleAddTenant = () => {
+    setSelectedTenant(null);
+    setIsTenantModalOpen(true);
+  };
+
+  const handleEditTenant = (tenant: Tenant) => {
+    setSelectedTenant(tenant);
+    setIsTenantModalOpen(true);
+  };
+
+  const handleSaveTenant = async (tenantData: any) => {
+    try {
+      setModalLoading(true);
+      const token = localStorage.getItem('token');
+      const url = selectedTenant
+        ? `${API_BASE}/${selectedTenant.tenant_id}`
+        : `${API_BASE}/`;
+
+      const response = await fetch(url, {
+        method: selectedTenant ? 'PUT' : 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(tenantData)
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        await fetchTenants();
+        setIsTenantModalOpen(false);
+        showNotification(
+          selectedTenant ? 'Tenant Updated' : 'Tenant Created',
+          data.message,
+          'success'
+        );
+      } else {
+        showNotification('Error', data.message || 'Failed to save tenant', 'error');
+      }
+    } catch (error) {
+      console.error('Error saving tenant:', error);
+      showNotification('Error', 'An error occurred while saving', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Handlers for Contracts
+  const handleAddContract = () => {
+    setSelectedContract(null);
+    setIsContractModalOpen(true);
+  };
+
+  const handleEditContract = (contract: Contract) => {
+    setSelectedContract(contract);
+    setIsContractModalOpen(true);
+  };
+
+  const handleSaveContract = async (contractData: any) => {
+    try {
+      setModalLoading(true);
+      const token = localStorage.getItem('token');
+      const url = selectedContract
+        ? `${API_BASE}/contracts/${selectedContract.contract_id}`
+        : `${API_BASE}/contracts`;
+
+      const response = await fetch(url, {
+        method: selectedContract ? 'PUT' : 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(contractData)
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        await fetchContracts();
+        setIsContractModalOpen(false);
+        showNotification(
+          selectedContract ? 'Contract Updated' : 'Contract Created',
+          data.message,
+          'success'
+        );
+      } else {
+        showNotification('Error', data.message || 'Failed to save contract', 'error');
+      }
+    } catch (error) {
+      console.error('Error saving contract:', error);
+      showNotification('Error', 'An error occurred while saving', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
 
   return (
     <Layout>
+
       <PageWrapper>
-        <div className="w-full  pb-12">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            {/* Navigation Tabs */}
-              <div className="flex gap-1 bg-slate-100 p-1.5 rounded-2xl w-fit mb-8 border border-slate-200">
-                <button 
-                  onClick={() => setActiveTab('staff')}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'staff' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  <Users size={18} /> Staff
-                </button>
-                <button 
-                  onClick={() => setActiveTab('tenants')}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'tenants' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  <Building2 size={18} /> Tenants
-                </button>
-                <button 
-                  onClick={() => setActiveTab('contracts')}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'contracts' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  <FileText size={18} /> Contracts
-                </button>
+        <div className="w-full pb-12">
+          {/* Stats Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
+              <p className="text-xs text-gray-500">Active Staff</p>
+              <p className="text-2xl font-bold text-gray-800">{stats.active_staff}</p>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
+              <p className="text-xs text-gray-500">Active Tenants</p>
+              <p className="text-2xl font-bold text-gray-800">{stats.active_tenants}</p>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
+              <p className="text-xs text-gray-500">Active Contracts</p>
+              <p className="text-2xl font-bold text-gray-800">{stats.active_contracts}</p>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
+              <p className="text-xs text-gray-500">Monthly Revenue</p>
+              <p className="text-2xl font-bold text-blue-600">
+                ₱{stats.total_monthly_revenue.toLocaleString()}
+              </p>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
+              <p className="text-xs text-gray-500">Expiring Soon</p>
+              <p className="text-2xl font-bold text-amber-600">{stats.expiring_soon}</p>
+            </div>
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
+              <p className="text-xs text-gray-500">Verified Staff</p>
+              <p className="text-2xl font-bold text-green-600">{stats.verified_staff}</p>
+            </div>
+          </div>
 
-                
-              </div>
+          {/* Header and Tabs */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div className="flex gap-1 bg-slate-100 p-1.5 rounded-2xl w-fit border border-slate-200">
+              <button
+                onClick={() => setActiveTab('staff')}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'staff' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
+              >
+                <Users size={18} /> Staff
+              </button>
+              <button
+                onClick={() => setActiveTab('tenants')}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'tenants' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
+              >
+                <Building2 size={18} /> Tenants
+              </button>
+              <button
+                onClick={() => setActiveTab('contracts')}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'contracts' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
+              >
+                <FileText size={18} /> Contracts
+              </button>
+            </div>
 
-            <button className="flex items-center gap-2 px-6 py-2.5 mb-8 w-fit bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg">
-              <Plus size={20} /> New {activeTab.slice(-0,1).toUpperCase() + activeTab.slice(1,)}
+            <button
+              onClick={() => {
+                if (activeTab === 'staff') handleAddStaff();
+                else if (activeTab === 'tenants') handleAddTenant();
+                else handleAddContract();
+              }}
+              className="flex items-center gap-2 px-6 py-2.5 w-fit bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg"
+            >
+              <Plus size={20} />
+              New {activeTab === 'staff' ? 'Staff Member' :
+                activeTab === 'tenants' ? 'Tenant' : 'Contract'}
             </button>
           </div>
 
@@ -50,9 +926,11 @@ const StaffTenants = () => {
           <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-6">
             <div className="relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
-              <input 
-                type="text" 
-                placeholder={`Search ${activeTab}...`} 
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Search ${activeTab}...`}
                 className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-600/20 outline-none transition-all font-medium"
               />
             </div>
@@ -60,62 +938,209 @@ const StaffTenants = () => {
 
           {/* Table Container */}
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-50 border-b border-slate-200">
-                <tr>
+            {loading ? (
+              <div className="p-12 text-center">
+                <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
+                <p className="text-gray-500">Loading data...</p>
+              </div>
+            ) : (
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200">
+                  <tr>
+                    {activeTab === 'contracts' ? (
+                      <>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Tenant / Dept</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Start Date</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">End Date</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Monthly Rate</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Slots</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
+                      </>
+                    ) : activeTab === 'staff' ? (
+                      <>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Name</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Email</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
+                      </>
+                    ) : (
+                      <>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Tenant Name</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Type</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Billing Email</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Contracts</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
                   {activeTab === 'contracts' ? (
-                    <>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Tenant / Dept</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Monthly Rate</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Allocation</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
-                    </>
-                  ) : (
-                    <>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Name / Entity</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">{activeTab === 'staff' ? 'Plate' : 'Email'}</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Verification</th>
-                      <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {activeTab === 'contracts' ? (
-                  // CONTRACTS VIEW
-                  [1, 2].map((item) => (
-                    <tr key={item} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><FileText size={20}/></div>
+                    contracts.length > 0 ? contracts.map((contract) => (
+                      <tr key={`contract-${contract.contract_id}`} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-6 py-5">
                           <div>
-                            <p className="font-bold text-slate-900">NKTI Dialysis Center</p>
-                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">Expires: Dec 2026</p>
+                            <p className="font-bold text-slate-900">{contract.tenant_name}</p>
+                            <p className="text-xs text-slate-400">{contract.tenant_type}</p>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-5 font-black text-slate-700">₱15,000.00</td>
-                      <td className="px-6 py-5 text-sm font-bold text-slate-500">10 Dedicated Slots</td>
-                      <td className="px-6 py-5">
-                        <span className="px-3 py-1 bg-emerald-50 text-emerald-600 text-[10px] font-black rounded-full uppercase">Active</span>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  // STAFF / TENANTS VIEW (Standard Table)
-                  [1, 2, 3].map((item) => (
-                    <tr key={item} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-5 font-bold text-slate-900">{activeTab === 'staff' ? 'Dr. Smith' : 'Laboratory A'}</td>
-                      <td className="px-6 py-5 font-mono font-bold text-slate-500 uppercase">{activeTab === 'staff' ? 'ABC 123' : 'lab@nkti.gov'}</td>
-                      <td className="px-6 py-5"><ShieldCheck className="text-emerald-500" size={18}/></td>
-                      <td className="px-6 py-5"><MoreVertical className="text-slate-300" size={20}/></td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="px-6 py-5 text-sm text-slate-600">
+                          {new Date(contract.start_date).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-5 text-sm text-slate-600">
+                          {new Date(contract.end_date).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-5 font-bold text-slate-700">
+                          ₱{parseFloat(contract.monthly_rate.toString()).toLocaleString()}.00
+                        </td>
+                        <td className="px-6 py-5 text-sm text-slate-600">
+                          {contract.max_slots} slots
+                        </td>
+                        <td className="px-6 py-5">
+                          <span className={`px-3 py-1 text-[10px] font-black rounded-full uppercase ${contract.computed_status === 'Active' ? 'bg-emerald-50 text-emerald-600' :
+                              contract.computed_status === 'Expiring' ? 'bg-amber-50 text-amber-600' :
+                                'bg-slate-50 text-slate-600'
+                            }`}>
+                            {contract.computed_status || contract.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-5">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleEditContract(contract)}
+                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Edit contract"
+                            >
+                              <Edit2 className="w-4 h-4 text-slate-400" />
+                            </button>
+                            <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                              <MoreVertical className="w-4 h-4 text-slate-400" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )) : (
+                      <tr>
+                        <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
+                          No contracts found
+                        </td>
+                      </tr>
+                    )
+                  ) : activeTab === 'staff' ? (
+                    staff.length > 0 ? staff.map((member) => (
+                      <tr key={`staff-${member.staff_id}`} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-6 py-5 font-bold text-slate-900">{member.name}</td>
+                        <td className="px-6 py-5 text-sm text-slate-600">{member.email || '—'}</td>
+                        <td className="px-6 py-5">
+                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${member.status === 'Active' ? 'bg-green-50 text-green-600' :
+                              member.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
+                                'bg-slate-50 text-slate-600'
+                            }`}>
+                            {member.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-5">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleEditStaff(member)}
+                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                            >
+                              <Edit2 className="w-4 h-4 text-slate-400" />
+                            </button>
+                            <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                              <MoreVertical className="w-4 h-4 text-slate-400" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )) : (
+                      <tr>
+                        <td colSpan={4} className="px-6 py-12 text-center text-slate-400">
+                          No staff members found
+                        </td>
+                      </tr>
+                    )
+                  ) : (
+                    tenants.length > 0 ? tenants.map((tenant) => (
+                      <tr key={`tenant-${tenant.tenant_id}`} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-6 py-5 font-bold text-slate-900">{tenant.name}</td>
+                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.tenant_type}</td>
+                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.billing_email || '—'}</td>
+                        <td className="px-6 py-5">
+                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${tenant.status === 'Active' ? 'bg-green-50 text-green-600' :
+                              tenant.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
+                                'bg-slate-50 text-slate-600'
+                            }`}>
+                            {tenant.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-5 text-sm text-slate-600">
+                          {tenant.contract_count || 0} active
+                        </td>
+                        <td className="px-6 py-5">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleEditTenant(tenant)}
+                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                            >
+                              <Edit2 className="w-4 h-4 text-slate-400" />
+                            </button>
+                            <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                              <MoreVertical className="w-4 h-4 text-slate-400" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )) : (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                          No tenants found
+                        </td>
+                      </tr>
+                    )
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
+
+        {/* Modals */}
+        <StaffModal
+          isOpen={isStaffModalOpen}
+          onClose={() => setIsStaffModalOpen(false)}
+          onSave={handleSaveStaff}
+          staff={selectedStaff}
+          loading={modalLoading}
+        />
+
+        <TenantModal
+          isOpen={isTenantModalOpen}
+          onClose={() => setIsTenantModalOpen(false)}
+          onSave={handleSaveTenant}
+          tenant={selectedTenant}
+          loading={modalLoading}
+        />
+
+        <ContractModal
+          isOpen={isContractModalOpen}
+          onClose={() => setIsContractModalOpen(false)}
+          onSave={handleSaveContract}
+          contract={selectedContract}
+          tenants={tenants}
+          loading={modalLoading}
+        />
+
+        {/* Notification Modal */}
+        <NotificationModal
+          isOpen={notification.isOpen}
+          onClose={() => setNotification({ ...notification, isOpen: false })}
+          title={notification.title}
+          message={notification.message}
+          type={notification.type}
+        />
       </PageWrapper>
     </Layout>
   );

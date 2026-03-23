@@ -234,4 +234,65 @@ router.put('/zone/:lot_id', authenticateToken, async (req, res) => {
   }
 })
 
+
+// 👇 UPDATED /lots → now returns full structure with spaces (what Booking.tsx needs)
+router.get('/lots', authenticateToken, async (req, res) => {
+  try {
+    const lotsRes = await pool.query(`
+      SELECT lot_id, name, address, capacity, vehicle_type, rows, cols 
+      FROM public.parkinglot 
+      ORDER BY lot_id
+    `);
+
+    const spacesRes = await pool.query(`
+      SELECT space_id, lot_id, space_code, space_type, status 
+      FROM public.parkingspace 
+      ORDER BY lot_id, space_code
+    `);
+
+    const lots = lotsRes.rows;
+    const spacesMap = {};
+
+    spacesRes.rows.forEach(s => {
+      if (!spacesMap[s.lot_id]) spacesMap[s.lot_id] = [];
+      spacesMap[s.lot_id].push(s);
+    });
+
+    lots.forEach(lot => {
+      lot.spaces = spacesMap[lot.lot_id] || [];
+    });
+
+    res.json(lots);   // ← exactly what Booking.tsx expects
+  } catch (err) {
+    console.error('Error fetching lots+spaces:', err);
+    res.status(500).json({ error: 'Database error', details: err.message });
+  }
+});
+
+// 👇 NEW: Vehicle lookup for plate autofill
+router.get('/vehicles', authenticateToken, async (req, res) => {
+  const { plate } = req.query;
+  if (!plate) return res.status(400).json({ error: 'plate query parameter required' });
+
+  try {
+    const result = await pool.query(`
+      SELECT 
+        plate_number, 
+        brand, 
+        model, 
+        color, 
+        vt.type_name AS vehicle_type
+      FROM vehicle v
+      LEFT JOIN vehicle_types vt ON v.type_id = vt.type_id
+      WHERE v.plate_number ILIKE $1
+      LIMIT 1
+    `, [`%${plate.trim()}%`]);
+
+    res.json(result.rows.length ? result.rows[0] : []);
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+
 export default router
