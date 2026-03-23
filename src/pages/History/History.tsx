@@ -583,7 +583,10 @@ const History = () => {
                               ₱{
                                 entry.status?.toLowerCase() === 'completed' || entry.exit_time
                                   ? Number(entry.total_fee || 0).toFixed(2)
-                                  : calculateLiveFee(entry).toFixed(2)
+                                  : Math.max(
+                                    Number(entry.base_rate || 0),
+                                    calculateLiveFee(entry)
+                                  ).toFixed(2)
                               }
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
