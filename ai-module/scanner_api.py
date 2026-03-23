@@ -5,24 +5,35 @@ import easyocr
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import base64
-import re
 import os
+import requests
 
 app = Flask(__name__)
-CORS(app)
+# Allows React (port 5176) to talk to Python (port 5007)
+CORS(app, resources={r"/*": {"origins": "*"}})
 
 # --- INITIALIZATION ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "model", "anpr_best.pt")
 
 model = YOLO(MODEL_PATH)
-# Set gpu=True if you have an NVIDIA GPU with CUDA configured
 reader = easyocr.Reader(['en'], gpu=False)
-
 ALLOWED_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
+def sync_to_node(plate_text):
+    """Sends the detected plate to the Node.js backend to log the entry."""
+    try:
+        # Your Node server is running on port 5006 according to logs
+        node_url = "http://127.0.0.1:5006/api/ai/entry" 
+        payload = {"plateNumber": plate_text, "vehicleType": "Car"}
+        
+        # We use a quick timeout so it doesn't freeze the camera if Node is offline
+        response = requests.post(node_url, json=payload, timeout=3)
+        print(f">>> Node.js Sync Success: {response.json()}")
+    except Exception as e:
+        print(f">>> Node.js Sync Failed: {e}")
+
 def order_points(pts):
-    """Orders 4 points for perspective transform: top-left, top-right, bottom-right, bottom-left."""
     rect = np.zeros((4, 2), dtype="float32")
     s = pts.sum(axis=1)
     rect[0] = pts[np.argmin(s)]
@@ -33,7 +44,6 @@ def order_points(pts):
     return rect
 
 def deskew_plate(image):
-    """Attempts to straighten the plate using contour detection."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     blur = cv2.GaussianBlur(gray, (5,5), 0)
     edged = cv2.Canny(blur, 50, 200)
@@ -83,56 +93,43 @@ def scan_image():
         nparr = np.frombuffer(base64.b64decode(image_data), np.uint8)
         frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
-        # 1. AI Detection
         results = model(frame, imgsz=1280, conf=0.35) 
         
         for res in results:
             for box in res.boxes:
                 x1, y1, x2, y2 = map(int, box.xyxy[0])
                 
-                # Tighten crop to avoid 'REGION 7' or 'HONDA' if possible
                 h_img, w_img, _ = frame.shape
                 plate_crop = frame[max(0, y1):min(h_img, y2), max(0, x1):min(w_img, x2)]
                 
                 if plate_crop.size > 0:
-                    # 2. Pre-processing
                     straightened = deskew_plate(plate_crop)
                     processed = cv2.resize(straightened, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
                     gray = cv2.cvtColor(processed, cv2.COLOR_BGR2GRAY)
                     cleaned = cv2.bilateralFilter(gray, 11, 17, 17)
 
-                    # 3. OCR Reading
                     text_results = reader.readtext(cleaned, allowlist=ALLOWED_CHARS)
                     
                     if text_results:
-                        # --- FILTERING LOGIC ---
-                        # Sort by the AREA of the bounding box (Width * Height)
-                        # The actual plate number characters are physically the largest on the plate
                         text_results.sort(key=lambda x: (x[0][2][0] - x[0][0][0]) * (x[0][2][1] - x[0][0][1]), reverse=True)
                         
                         for (bbox, text, prob) in text_results:
                             cleaned_text = text.upper().replace(" ", "")
                             
-                            # 1. Ignore short noise strings
                             if len(cleaned_text) < 4:
                                 continue
                             
-                            # 2. Check for "Mix" pattern (Letters + Numbers)
-                            # This filters out "HONDA" (all letters) or "REGION" (all letters)
                             has_alpha = any(c.isalpha() for c in cleaned_text)
                             has_digit = any(c.isdigit() for c in cleaned_text)
                             
-                            if has_alpha and has_digit:
-                                print(f">>> Correct Plate Identified: {cleaned_text}")
-                                return jsonify({"success": True, "plate": cleaned_text})
-                            
-                            # Fallback if the plate is just numbers or just letters (older plates)
-                            # but only if it's the largest detected block
-                            if len(cleaned_text) >= 5:
-                                print(f">>> Potential Plate (Single Type): {cleaned_text}")
+                            if (has_alpha and has_digit) or len(cleaned_text) >= 5:
+                                print(f">>> Plate Identified: {cleaned_text}")
+                                # Push to Node.js database immediately!
+                                sync_to_node(cleaned_text)
                                 return jsonify({"success": True, "plate": cleaned_text})
 
-        return jsonify({"success": False, "error": "No valid plate pattern found"}), 404
+        # FIX: Ensure we always return JSON to prevent 404 errors if no plate is found
+        return jsonify({"success": False, "message": "No valid plate pattern found"}), 200
 
     except Exception as e:
         print(f"Error: {e}")
@@ -140,5 +137,6 @@ def scan_image():
 
 if __name__ == '__main__':
     PORT = 5007
-
-    app.run(host='0.0.0.0', port=PORT, ssl_context='adhoc')
+    print(f"Starting Local AI Server on http://127.0.0.1:{PORT} ...")
+    # HTTP version with Debug active for local development
+    app.run(host='0.0.0.0', port=PORT, debug=True)

@@ -618,7 +618,7 @@ const StaffTenants = () => {
   const fetchStaff = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(
         `${API_BASE}/staff?search=${encodeURIComponent(searchQuery)}`,
         { headers: { 'Authorization': `Bearer ${token}` } }
@@ -640,7 +640,7 @@ const StaffTenants = () => {
   const fetchTenants = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(
         `${API_BASE}/tenants?search=${encodeURIComponent(searchQuery)}`,
         { headers: { 'Authorization': `Bearer ${token}` } }
@@ -662,7 +662,7 @@ const StaffTenants = () => {
   const fetchContracts = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(
         `${API_BASE}/contracts?search=${encodeURIComponent(searchQuery)}`,
         { headers: { 'Authorization': `Bearer ${token}` } }
@@ -683,7 +683,7 @@ const StaffTenants = () => {
 
   const fetchStats = async () => {
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(`${API_BASE}/stats`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -714,7 +714,7 @@ const StaffTenants = () => {
   const handleSaveStaff = async (staffData: any) => {
     try {
       setModalLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const url = selectedStaff
         ? `${API_BASE}/${selectedStaff.staff_id}`
         : `${API_BASE}/`;
@@ -763,7 +763,7 @@ const StaffTenants = () => {
   const handleSaveTenant = async (tenantData: any) => {
     try {
       setModalLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const url = selectedTenant
         ? `${API_BASE}/${selectedTenant.tenant_id}`
         : `${API_BASE}/`;
@@ -812,7 +812,7 @@ const StaffTenants = () => {
   const handleSaveContract = async (contractData: any) => {
     try {
       setModalLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const url = selectedContract
         ? `${API_BASE}/contracts/${selectedContract.contract_id}`
         : `${API_BASE}/contracts`;

@@ -1,13 +1,13 @@
 import express from 'express';
-import pool from '../db.js';
+import pool from '../db.js'; // Ensure path is correct
 
 const router = express.Router();
 
 /**
- * Handles automatic entry detection from the Python AI.
+ * POST /api/ai/entry 
+ * Receives the plate from Python and logs it to Postgres
  */
 router.post('/entry', async (req, res) => {
-    // We default to 'Car' if the AI doesn't pass a vehicle type
     const { plateNumber, vehicleType = 'Car' } = req.body || {};
 
     if (!plateNumber) {
@@ -19,30 +19,42 @@ router.post('/entry', async (req, res) => {
     try {
         await client.query('BEGIN');
 
-        // 1. Resolve the Vehicle Type ID (Matches against test.vehicle_types)
+        // 1. Resolve Vehicle Type
         const typeRes = await client.query(
             'SELECT type_id FROM test.vehicle_types WHERE LOWER(type_name) = LOWER($1)', 
             [vehicleType]
         );
-        // Fallback to 1 (usually Motorcycle or Car depending on your DB) if not found
         const typeId = typeRes.rows[0]?.type_id || 1; 
 
-        // 2. UPSERT Vehicle (Insert if new, do nothing if it exists)
+        // 2. UPSERT Vehicle
         const vehicleUpsert = await client.query(`
             INSERT INTO test.vehicle (plate_number, type_id, brand, model)
             VALUES ($1, $2, 'Unknown', 'Unknown')
-            ON CONFLICT (plate_number) 
-            DO UPDATE SET plate_number = EXCLUDED.plate_number
+            ON CONFLICT (plate_number) DO UPDATE SET plate_number = EXCLUDED.plate_number
             RETURNING vehicle_id
         `, [plateNumber.toUpperCase(), typeId]);
 
         const vehicleId = vehicleUpsert.rows[0].vehicle_id;
 
-        // 3. Log the Entry into test.parking_session
-        // Note: space_id is null initially because the AI at the gate doesn't know where it will park yet
+        // 3. Prevent Duplicates (Don't create a new session if they are already Active)
+        const activeCheck = await client.query(
+            "SELECT session_id FROM test.parking_session WHERE vehicle_id = $1 AND status = 'Active'",
+            [vehicleId]
+        );
+
+        if (activeCheck.rows.length > 0) {
+            await client.query('COMMIT');
+            return res.status(200).json({ 
+                success: true, 
+                message: 'Vehicle already has an active session',
+                session_id: activeCheck.rows[0].session_id 
+            });
+        }
+
+        // 4. Log the Entry Session
         const entryResult = await client.query(
-            `INSERT INTO test.parking_session (vehicle_id, status) 
-             VALUES ($1, 'Active') 
+            `INSERT INTO test.parking_session (vehicle_id, status, entry_time) 
+             VALUES ($1, 'Active', CURRENT_TIMESTAMP) 
              RETURNING session_id, entry_time`,
             [vehicleId]
         );
@@ -65,7 +77,8 @@ router.post('/entry', async (req, res) => {
 });
 
 /**
- * Fetches recent AI gate activity for a dashboard widget
+ * GET /api/ai/activity
+ * Fetches recent AI gate activity for the React frontend
  */
 router.get('/activity', async (req, res) => {
     try {

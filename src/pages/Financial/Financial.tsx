@@ -41,64 +41,84 @@ const Financials = () => {
   });
 
   // Fetch Table Data
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      setError(null);
-      
-      const endpoint = view === 'overview' 
-        ? '/api/financial/' 
-        : '/api/financial/tenants';
+    useEffect(() => {
+      const fetchData = async () => {
+        setLoading(true);
+        setError(null);
+        
+        // 1. Get the token from storage
+        const token = sessionStorage.getItem('token');
 
-      try {
-        const response = await fetch(endpoint);
-        const contentType = response.headers.get("content-type");
-        if (!contentType || !contentType.includes("application/json")) {
-          setData([]);
-          return;
+        const endpoint = view === 'overview' 
+          ? '/api/financial/' 
+          : '/api/financial/tenants';
+
+        try {
+          // 2. Add headers to the fetch request
+          const response = await fetch(endpoint, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          });
+
+          const contentType = response.headers.get("content-type");
+          if (!contentType || !contentType.includes("application/json")) {
+            setData([]);
+            return;
+          }
+
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.error || result.message || `HTTP ${response.status}`);
+          }
+
+          if (result.message === "NO Data Found") {
+            setData([]);
+          } else {
+            setData(Array.isArray(result) ? result : []);
+          }
+        } catch (err: any) {
+          console.error('Fetch Error:', err);
+          setError(err.message || 'Failed to load data');
+        } finally {
+          setLoading(false);
         }
+      };
 
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result.error || result.message || `HTTP ${response.status}`);
-        }
-
-        if (result.message === "NO Data Found") {
-          setData([]);
-        } else {
-          setData(Array.isArray(result) ? result : []);
-        }
-      } catch (err: any) {
-        console.error('Fetch Error:', err);
-        setError(err.message || 'Failed to load data');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [view]);
+      fetchData();
+    }, [view]);
 
   // Fetch Stats Summary
-  useEffect(() => {
-    const fetchSummary = async () => {
-      try {
-        const res = await fetch('/api/financial/summary');
-        if (res.ok) {
-          const statsData = await res.json();
-          setSummary({
-            totalRevenue: statsData.totalRevenue || 0,
-            cashCollected: statsData.cashCollected || 0,
-            digitalPayments: statsData.digitalPayments || 0,
-            unpaidInvoices: statsData.pendingInvoices || 0 // Counting 'unpaid' status
+    useEffect(() => {
+      const fetchSummary = async () => {
+        // 1. Get the token
+        const token = sessionStorage.getItem('token');
+
+        try {
+          // 2. Add headers to this fetch as well
+          const res = await fetch('/api/financial/summary', {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
           });
+
+          if (res.ok) {
+            const statsData = await res.json();
+            setSummary({
+              totalRevenue: statsData.totalRevenue || 0,
+              cashCollected: statsData.cashCollected || 0,
+              digitalPayments: statsData.digitalPayments || 0,
+              unpaidInvoices: statsData.pendingInvoices || 0 
+            });
+          }
+        } catch (err) {
+          console.error("Failed to fetch summary:", err);
         }
-      } catch (err) {
-        console.error("Failed to fetch summary:", err);
-      }
-    };
-    fetchSummary();
-  }, [view, showInvoiceModal]);
+      };
+      fetchSummary();
+    }, [view, showInvoiceModal]);
 
   // Dynamic Stats Mapping
   const stats = [

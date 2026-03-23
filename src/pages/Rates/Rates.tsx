@@ -362,11 +362,6 @@ const fetchRates = async () => {
                             setPendingRate(rate);
                             setShowConfirmModal(true);
                           }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setPendingRate(rate);
-                            setShowConfirmModal(true);
-                          }}
                           className="w-full px-6 py-4 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl hover:from-emerald-700 hover:to-emerald-800 font-bold shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2"
                         >
                           <Check size={20} />
