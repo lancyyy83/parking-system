@@ -5,7 +5,6 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import axios from "axios";
 import PopUpModal from "@/components/pop_up_modal";
-import PopUpModal from "@/components/pop_up_modal";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -25,8 +24,7 @@ const Rates = () => {
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingRate, setPendingRate] = useState<any>(null);
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [pendingRate, setPendingRate] = useState<any>(null);
+
   const [currentTime, setCurrentTime] = useState(new Date());
   const [rates, setRates] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -595,7 +593,7 @@ const fetchRates = async () => {
     </Layout>
   );
 };
-
+}
 
 export default Rates;
 
