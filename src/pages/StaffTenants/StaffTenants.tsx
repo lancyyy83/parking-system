@@ -385,7 +385,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
     end_date: '',
     monthly_rate: '',
     max_slots: '',
-    status: 'Active'
+    status: 'Inactive'
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -397,7 +397,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
         end_date: contract.end_date?.split('T')[0] || '',
         monthly_rate: contract.monthly_rate?.toString() || '',
         max_slots: contract.max_slots?.toString() || '',
-        status: contract.status || 'Active'
+        status: contract.status || 'Inactive'
       });
     } else {
       const today = new Date().toISOString().split('T')[0];
@@ -410,7 +410,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
         end_date: nextYear.toISOString().split('T')[0],
         monthly_rate: '',
         max_slots: '',
-        status: 'Active'
+        status: 'Inactive'
       });
     }
     setErrors({});
@@ -532,18 +532,23 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
           </div>
 
           {contract && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-              <select
-                value={formData.status}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
-              >
-                <option value="Active">Active</option>
-                <option value="Expired">Expired</option>
-              </select>
-            </div>
-          )}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                <select
+                  value={formData.status}
+                  onChange={(e) => setFormData({...formData, status: e.target.value})}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Expired">Expired</option>
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Note: Contract status will be automatically updated based on dates when set to Active
+                </p>
+              </div>
+            )}
 
           <div className="flex justify-end space-x-4 pt-4">
             <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
