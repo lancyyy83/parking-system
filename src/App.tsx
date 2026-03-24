@@ -18,6 +18,7 @@ import Booking from './pages/Booking/Booking';
 import Validations from './pages/Validations/Validation';
 import StaffTenants from './pages/StaffTenants/StaffTenants';
 import Financials from './pages/Financial/Financial';
+import SRates from './pages/Settings/sRates/Rates';
 
 const originalFetch = window.fetch;
 window.fetch = async (...args) => {
@@ -76,6 +77,7 @@ function App() {
             <Route path="/settings/audit-trails" element={<AuditTrails />} />
             <Route path="/settings/users" element={<Users />} />
             <Route path="/settings/role-management" element={<RoleManagement />} />
+            <Route path="/settings/rates" element={<SRates />} />
           </Route>
 
           {/* Catch-all Redirect */}
