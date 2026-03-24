@@ -4,6 +4,7 @@ import PageWrapper from '@/components/PageWrapper';
 import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import axios from "axios";
+
 import PopUpModal from "@/components/pop_up_modal";
 import {
   Breadcrumb,
@@ -170,6 +171,7 @@ const fetchRates = async () => {
   };
 
   // 🔹 Save to database
+
   const confirmSave = async (rate: any) => {
     try {
       const token = sessionStorage.getItem('token');
@@ -213,7 +215,7 @@ const fetchRates = async () => {
 
       // 3️⃣ Reset UI
       setEditingId(null);
-      setShowConfirmModal(false);
+
       setShowConfirmModal(false);
       setShowSuccessModal(true);
       fetchRates();

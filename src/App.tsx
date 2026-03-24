@@ -11,6 +11,7 @@ import History from './pages/History/History';
 import Reports from './pages/Reports/Reports';
 import Rates from './pages/Rates/Rates';
 import Settings from './pages/Settings/Settings';
+import Help from './pages/Help/Help';
 import AuditTrails from './pages/Settings/AuditTrail/AuditTrail';
 import Users from './pages/Settings/Users/Users';
 import RoleManagement from './pages/Settings/RoleManagement/RoleManagement';
@@ -19,19 +20,19 @@ import Validations from './pages/Validations/Validation';
 import StaffTenants from './pages/StaffTenants/StaffTenants';
 import Financials from './pages/Financial/Financial';
 
+// Global Fetch Interceptor for Session Expiry
 const originalFetch = window.fetch;
 window.fetch = async (...args) => {
   const response = await originalFetch(...args);
   if (response.status === 401) {
     if (window.location.pathname !== '/login') {
-      alert("Your session has expired (8 hours). Please log in again.");
+      alert("Your session has expired. Please log in again.");
       sessionStorage.clear(); 
       window.location.href = '/login'; 
     }
   }
   return response;
 };
-
 
 function App() {
   return (
@@ -44,36 +45,59 @@ function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           {/* ========================================== */}
-          {/* PROTECTED ROUTES - ROLE BASED ACCESS      */}
+          {/* PROTECTED ROUTES - PERMISSION BASED ACCESS */}
           {/* ========================================== */}
           
-          {/* TIER 1: GLOBAL ACCESS (All Auth Users) */}
-          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin', 'Cashier', 'FrontDeskNurse']} />}>
+          {/* 1. DASHBOARD & MAP (Requires view_dashboard) */}
+          <Route element={<ProtectedRoute requiredPermission="view_dashboard" />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/parking-map" element={<ParkingMap />} />
           </Route>
 
-          {/* TIER 2: GATE OPERATIONS (Admin & Cashier) */}
-          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin', 'Cashier']} />}>
+          {/* 2. GATE OPERATIONS (Requires specific gate perms) */}
+          <Route element={<ProtectedRoute requiredPermission="process_checkin" />}>
             <Route path="/check-in" element={<CheckIn />} />
-            <Route path="/check-out" element={<CheckOut />} />
             <Route path="/booking" element={<Booking />} />
           </Route>
 
-          {/* TIER 3: HOSPITAL MANAGEMENT & CLINICAL (Admin & Nurse) */}
-          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin', 'FrontDeskNurse']} />}>
+          <Route element={<ProtectedRoute requiredPermission="process_checkout" />}>
+            <Route path="/check-out" element={<CheckOut />} />
+          </Route>
+
+          {/* 3. CLINICAL VALIDATIONS */}
+          <Route element={<ProtectedRoute requiredPermission="show_nav_validations" />}>
             <Route path="/validations" element={<Validations />} />
           </Route>
 
-          {/* TIER 4: STRICTLY ADMIN (SystemAdmin only) */}
-          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin']} />}>
+          {/* 4. HOSPITAL MANAGEMENT (Staff & Tenants) */}
+          <Route element={<ProtectedRoute requiredPermission="view_users" />}>
             <Route path="/staff-tenants" element={<StaffTenants />} />
+          </Route>
+
+          {/* 5. FINANCIALS & REPORTS */}
+          <Route element={<ProtectedRoute requiredPermission="view_reports" />}>
             <Route path="/financials" element={<Financials />} />
             <Route path="/reports" element={<Reports />} />
-            <Route path="/rates" element={<Rates />} />
+          </Route>
+
+          {/* 6. HISTORY & AUDIT (Requires view_checkin_history or view_stats) */}
+          <Route element={<ProtectedRoute requiredPermission="view_checkin_history" />}>
             <Route path="/history" element={<History />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route path="/help" element={<Help />} />
+          </Route>
+
+          <Route element={<ProtectedRoute requiredPermission="view_stats" />}>
             <Route path="/settings/audit-trails" element={<AuditTrails />} />
+          </Route>
+
+          {/* 7. SYSTEM CONFIGURATION (Rates) */}
+          <Route element={<ProtectedRoute requiredPermission="manage_rates" />}>
+            <Route path="/rates" element={<Rates />} />
+          </Route>
+
+          {/* 8. USER & ROLE MANAGEMENT (The "Admin Only" stuff) */}
+          <Route element={<ProtectedRoute requiredPermission="manage_permissions" />}>
+            <Route path="/settings" element={<Settings />} />
             <Route path="/settings/users" element={<Users />} />
             <Route path="/settings/role-management" element={<RoleManagement />} />
           </Route>
