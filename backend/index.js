@@ -24,6 +24,7 @@ import FinancialeRoutes from "./Routes/Financial.js";
 import parkingMapRoutes from "./Routes/parkingMap.js";
 import { validationResult } from "express-validator";
 import staffTenantRoutes from "./Routes/staffTenants.js";
+import roleRoutes from './routes/role.js';
 import notificationsRoutes from "./Routes/notifications.js";
 
 dotenv.config();
@@ -75,6 +76,7 @@ app.use("/api/financial", FinancialeRoutes);
 app.use("/api/rates", ratesRouter);
 app.use("/api/parking-map", parkingMapRoutes);
 app.use("/api/staff-tenants", staffTenantRoutes);
+app.use('/api/role', roleRoutes);
 app.use("/api/notifications", notificationsRoutes);
 
 

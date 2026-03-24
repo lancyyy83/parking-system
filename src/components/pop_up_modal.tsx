@@ -1,9 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Info, CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 
-
 type Variant = "confirm" | "success" | "warning" | "error";
-
 
 type PopUpModalProps = {
     isOpen: boolean;
@@ -15,7 +13,6 @@ type PopUpModalProps = {
     confirmText?: string;
     cancelText?: string;
 };
-
 
 const variantConfig: Record<Variant, any> = {
     confirm: {
@@ -40,7 +37,6 @@ const variantConfig: Record<Variant, any> = {
     },
 };
 
-
 const PopUpModal = ({
     isOpen,
     onClose,
@@ -54,12 +50,10 @@ const PopUpModal = ({
     const config = variantConfig[variant];
     const Icon = config.icon;
 
-
     return (
         <AnimatePresence>
             {isOpen && (
                 <div className="fixed inset-0 z-[9999] flex items-center justify-center px-4">
-
 
                     {/* BACKDROP */}
                     <motion.div
@@ -69,7 +63,6 @@ const PopUpModal = ({
                         exit={{ opacity: 0 }}
                         onClick={onClose}
                     />
-
 
                     {/* MODAL */}
                     <motion.div
@@ -103,7 +96,6 @@ const PopUpModal = ({
                             ✕
                         </button>
 
-
                         {/* ICON */}
                         <div className="flex justify-center mb-4">
                             <div className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${config.gradient} flex items-center justify-center shadow-lg`}>
@@ -111,22 +103,18 @@ const PopUpModal = ({
                             </div>
                         </div>
 
-
                         {/* TITLE */}
                         <h2 className="text-center text-2xl font-bold text-gray-900">
                             {title}
                         </h2>
-
 
                         {/* DESCRIPTION */}
                         <p className="text-center text-gray-500 mt-2 text-sm leading-relaxed">
                             {description}
                         </p>
 
-
                         {/* BUTTONS */}
                         <div className="mt-6 flex flex-col sm:flex-row gap-3">
-
 
                             {config.showCancel && (
                                 <button
@@ -143,7 +131,6 @@ const PopUpModal = ({
                                 </button>
                             )}
 
-
                             <button
                                 onClick={onConfirm}
                                 className={`
@@ -157,9 +144,7 @@ const PopUpModal = ({
                                 {confirmText}
                             </button>
 
-
                         </div>
-
 
                     </motion.div>
                 </div>
@@ -168,6 +153,4 @@ const PopUpModal = ({
     );
 };
 
-
 export default PopUpModal;
-

@@ -2,28 +2,41 @@ import { Navigate, Outlet } from 'react-router-dom';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
+  requiredPermission?: string; // New: Check for specific JSONB permission
 }
 
-const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
-
+const ProtectedRoute = ({ allowedRoles, requiredPermission }: ProtectedRouteProps) => {
   const token = sessionStorage.getItem('token');
   const userRole = sessionStorage.getItem('userRole');
+  
+  // 1. Get permissions from session storage (saved during login)
+  const storedPerms = sessionStorage.getItem('permissions');
+  const userPermissions: string[] = storedPerms ? JSON.parse(storedPerms) : [];
 
-  // 1. If there's no token, redirect to the login page
+  // If no token, kick to login
   if (!token) {
     return <Navigate to="/login" replace />;
   }
 
-  // 2. If specific roles are required and the user doesn't match, redirect them
+  // 👑 ADMIN BYPASS: SystemAdmin ignores all restrictions
+  if (userRole === 'SystemAdmin') {
+    return <Outlet />;
+  }
+
+  // 2. Role-Based Guard (Legacy check)
   if (allowedRoles && userRole && !allowedRoles.includes(userRole)) {
-    // You can redirect to a dedicated "Unauthorized" page, or back to the dashboard
     return <Navigate to="/dashboard" replace />; 
   }
 
-  // 3. If authenticated and authorized, render the child routes
-  return <Outlet />;
+  // 3. PERMISSION-BASED GUARD (The Checkbox Logic)
+  // If the route requires a permission (e.g., 'manage_rates') 
+  // and the user doesn't have it in their array, block them.
+  if (requiredPermission && !userPermissions.includes(requiredPermission)) {
+    console.warn(`Access denied: Missing permission ${requiredPermission}`);
+    return <Navigate to="/dashboard" replace />;
+  }
 
-  
+  return <Outlet />;
 };
 
 export default ProtectedRoute;
