@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout'
 import PageWrapper from '@/components/PageWrapper';
-import { History, Users, Shield, Settings as SettingsIcon, ArrowRight, Car, Award } from 'lucide-react';
+import { History, Users, Shield, Settings as SettingsIcon, ArrowRight, ClipboardClock } from 'lucide-react';
 //breadcrumbs
 import {
   Breadcrumb,
@@ -115,6 +115,44 @@ const Settings = () => {
                   className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center w-full justify-center"
                 >
                   Manage Roles
+                  <ArrowRight className="w-5 h-5 ml-3" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Rates Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow flex flex-col h-full">
+              <div className="flex-1">
+
+                {/* Header */}
+                <div className="flex items-start justify-between mb-6">
+                  <div className="flex items-center space-x-4">
+                    <div className="p-3 bg-emerald-50 rounded-xl">
+                      <ClipboardClock className="w-8 h-8 text-emerald-600" />
+                    </div>
+                    <h2 className="text-2xl font-semibold text-gray-800">
+                      Parking Rates
+                    </h2>
+                  </div>
+
+                  <SettingsIcon className="w-5 h-5 text-gray-400" />
+                </div>
+
+                {/* Description */}
+                <p className="text-gray-600 text-base mb-8 leading-relaxed">
+                  Manage base rates, hourly charges, grace periods, and overnight fees.
+                  Configure pricing rules for different vehicle types and parking durations.
+                </p>
+
+              </div>
+
+              {/* Button */}
+              <div className="mt-auto">
+                <Link
+                  to="/settings/rates"
+                  className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center w-full justify-center"
+                >
+                  Configure Rates
                   <ArrowRight className="w-5 h-5 ml-3" />
                 </Link>
               </div>
