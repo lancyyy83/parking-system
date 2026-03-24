@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   Car, ArrowRight, ArrowLeft, MapPin, Clock, 
   BarChart3, DollarSign, LogOut, Settings, 
-  ShieldCheck, Users, Landmark, 
+  ShieldCheck, Users, Landmark, HelpCircle,
   CalendarPlus
 } from 'lucide-react';
 
@@ -100,13 +100,23 @@ const Sidebar = ({ isCollapsed, setIsCollapsed }: SidebarProps) => {
         
         {/* Settings Tab - Only visible to those who can manage permissions */}
         {hasPermission('manage_permissions') && (
-          <Link
-            to="/settings"
-            className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all group ${isActive('/settings') ? 'bg-blue-50 text-blue-700' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}
-          >
-            <Settings size={20} className={`min-w-[20px] ${isActive('/settings') ? 'text-blue-700' : 'group-hover:text-gray-900'}`} />
-            {!isCollapsed && <span className="text-[13px] font-bold">Settings</span>}
-          </Link>
+          <>
+            <Link
+              to="/settings"
+              className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all group ${isActive('/settings') ? 'bg-blue-50 text-blue-700' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}
+            >
+              <Settings size={20} className={`min-w-[20px] ${isActive('/settings') ? 'text-blue-700' : 'group-hover:text-gray-900'}`} />
+              {!isCollapsed && <span className="text-[13px] font-bold">Settings</span>}
+            </Link>
+
+            <Link
+              to="/help"
+              className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all group ${isActive('/help') ? 'bg-blue-50 text-blue-700' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}
+            >
+              <HelpCircle size={20} className={`min-w-[20px] ${isActive('/help') ? 'text-blue-700' : 'group-hover:text-gray-900'}`} />
+              {!isCollapsed && <span className="text-[13px] font-bold">Help</span>}
+            </Link>
+          </>
         )}
 
         <button onClick={handleLogout} className="w-full flex items-center gap-4 px-3 py-3 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all">

@@ -5,6 +5,9 @@ dotenv.config();
 
 // 1. Verifies WHO the user is
 export const authenticateToken = (req, res, next) => {
+
+    
+    // 1. Get the token from the header
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
 

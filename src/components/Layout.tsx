@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { LayoutDashboard, LogIn, LogOut, ClipboardClock, MapPin, Settings, Ticket, Building2, BadgeCent, BanknoteArrowUp, ChartColumnStacked } from 'lucide-react';
+import { LayoutDashboard, LogIn, LogOut, ClipboardClock, MapPin, Settings, Ticket, Building2, BadgeCent, BanknoteArrowUp, ChartColumnStacked, HelpCircle } from 'lucide-react';
 
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
@@ -23,6 +23,7 @@ const headerConfig: Record<string, any> = {
   '/financials': { title: 'Financial Control', desc: 'Revenue tracking, tenant billing, and payment auditing.', icon: BadgeCent, color: 'from-fuchsia-500 to-pink-600' },
   '/rates': { title: 'Parking Rates', desc: 'Subject to change without prior notice.', icon: BanknoteArrowUp, color: 'from-sky-500 to-blue-600' },
   '/reports': { title: 'Reports & Analytics', desc: 'Comprehensive parking operation insights', icon: ChartColumnStacked, color: 'from-purple-500 to-indigo-600' },
+  '/help': { title: 'Help Center', desc: 'User manual for each module in the system.', icon: HelpCircle, color: 'from-teal-500 to-cyan-600' },
 };
 
 const Layout = ({ children }: LayoutProps) => {

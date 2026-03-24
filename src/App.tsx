@@ -11,6 +11,7 @@ import History from './pages/History/History';
 import Reports from './pages/Reports/Reports';
 import Rates from './pages/Rates/Rates';
 import Settings from './pages/Settings/Settings';
+import Help from './pages/Help/Help';
 import AuditTrails from './pages/Settings/AuditTrail/AuditTrail';
 import Users from './pages/Settings/Users/Users';
 import RoleManagement from './pages/Settings/RoleManagement/RoleManagement';
@@ -82,6 +83,7 @@ function App() {
           {/* 6. HISTORY & AUDIT (Requires view_checkin_history or view_stats) */}
           <Route element={<ProtectedRoute requiredPermission="view_checkin_history" />}>
             <Route path="/history" element={<History />} />
+            <Route path="/help" element={<Help />} />
           </Route>
 
           <Route element={<ProtectedRoute requiredPermission="view_stats" />}>
