@@ -1,16 +1,14 @@
 import express from 'express';
-import pool from '../db.js';
-import { randomUUID as uuidv4 } from 'crypto';
-// import { authenticateToken } from "./authmiddleware.js"; // Optional for AI if you want to protect the route
+import pool from '../db.js'; // Ensure path is correct
 
 const router = express.Router();
 
 /**
- * Handles automatic entry detection from the Python AI.
- * No authenticateToken here because the AI script usually runs as a service.
+ * POST /api/ai/entry 
+ * Receives the plate from Python and logs it to Postgres
  */
 router.post('/entry', async (req, res) => {
-    const { plateNumber } = req.body || {};
+    const { plateNumber, vehicleType = 'Car' } = req.body || {};
 
     if (!plateNumber) {
         return res.status(400).json({ error: 'No plate detected' });
@@ -21,40 +19,51 @@ router.post('/entry', async (req, res) => {
     try {
         await client.query('BEGIN');
 
-        // 1. Check if vehicle exists (public.vehicle)
-        let vehicleResult = await client.query(
-            'SELECT vehicle_id FROM public.vehicle WHERE plate_number = $1',
-            [plateNumber.toUpperCase()]
+        // 1. Resolve Vehicle Type
+        const typeRes = await client.query(
+            'SELECT type_id FROM test.vehicle_types WHERE LOWER(type_name) = LOWER($1)', 
+            [vehicleType]
+        );
+        const typeId = typeRes.rows[0]?.type_id || 1; 
+
+        // 2. UPSERT Vehicle
+        const vehicleUpsert = await client.query(`
+            INSERT INTO test.vehicle (plate_number, type_id, brand, model)
+            VALUES ($1, $2, 'Unknown', 'Unknown')
+            ON CONFLICT (plate_number) DO UPDATE SET plate_number = EXCLUDED.plate_number
+            RETURNING vehicle_id
+        `, [plateNumber.toUpperCase(), typeId]);
+
+        const vehicleId = vehicleUpsert.rows[0].vehicle_id;
+
+        // 3. Prevent Duplicates (Don't create a new session if they are already Active)
+        const activeCheck = await client.query(
+            "SELECT session_id FROM test.parking_session WHERE vehicle_id = $1 AND status = 'Active'",
+            [vehicleId]
         );
 
-        let vehicleId;
-
-        // 2. Auto-Register if it's a new vehicle (Automation over manual typing)
-        if (vehicleResult.rows.length === 0) {
-            const newVehicle = await client.query(
-                `INSERT INTO public.vehicle (plate_number, brand, model, vehicle_type) 
-                 VALUES ($1, 'Unknown', 'Unknown', 'Car') 
-                 RETURNING vehicle_id`,
-                [plateNumber.toUpperCase()]
-            );
-            vehicleId = newVehicle.rows[0].vehicle_id;
-        } else {
-            vehicleId = vehicleResult.rows[0].vehicle_id;
+        if (activeCheck.rows.length > 0) {
+            await client.query('COMMIT');
+            return res.status(200).json({ 
+                success: true, 
+                message: 'Vehicle already has an active session',
+                session_id: activeCheck.rows[0].session_id 
+            });
         }
 
-        // 3. Log the Entry in public.checkinevent
+        // 4. Log the Entry Session
         const entryResult = await client.query(
-            `INSERT INTO public.checkinevent (vehicle_id, event_type, occurred_at, session_id) 
-             VALUES ($1, 'Entry', NOW(), $2) 
-             RETURNING checkin_id, occurred_at`,
-            [vehicleId, uuidv4()]
+            `INSERT INTO test.parking_session (vehicle_id, status, entry_time) 
+             VALUES ($1, 'Active', CURRENT_TIMESTAMP) 
+             RETURNING session_id, entry_time`,
+            [vehicleId]
         );
 
         await client.query('COMMIT');
 
         res.status(201).json({
             success: true,
-            plate: plateNumber,
+            plate: plateNumber.toUpperCase(),
             event: entryResult.rows[0]
         });
 
@@ -68,19 +77,25 @@ router.post('/entry', async (req, res) => {
 });
 
 /**
- * Fetches recent activity (Optional: for your dashboard)
+ * GET /api/ai/activity
+ * Fetches recent AI gate activity for the React frontend
  */
 router.get('/activity', async (req, res) => {
     try {
         const result = await pool.query(`
-            SELECT ce.*, v.plate_number 
-            FROM public.checkinevent ce
-            JOIN public.vehicle v ON ce.vehicle_id = v.vehicle_id
-            ORDER BY ce.occurred_at DESC
+            SELECT 
+                ps.session_id, 
+                ps.entry_time AS occurred_at, 
+                v.plate_number, 
+                'Entry' as event_type
+            FROM test.parking_session ps
+            JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id
+            ORDER BY ps.entry_time DESC
             LIMIT 10
         `);
         res.json(result.rows);
     } catch (err) {
+        console.error("Activity fetch error:", err.message);
         res.status(500).json({ error: 'Database error' });
     }
 });

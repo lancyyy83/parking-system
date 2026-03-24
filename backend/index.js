@@ -20,6 +20,7 @@ import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
 import auditRoutes from "./Routes/audit.js";
 import carDetectorRoutes from "./Routes/carDetector.js";
+import FinancialeRoutes from "./Routes/Financial.js";
 import parkingMapRoutes from "./Routes/parkingMap.js";
 import { validationResult } from "express-validator";
 import staffTenantRoutes from "./Routes/staffTenants.js";
@@ -55,6 +56,7 @@ app.use((req, res, next) => {
   });
 });
 
+
 // ==========================================
 // 4. PROTECTED ROUTES
 // ==========================================
@@ -67,11 +69,15 @@ app.use('/api/parking-history', parkingHistoryRoutes);
 app.use("/api/reports", reportsRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/audit", auditRoutes);
+app.use("/api/car-detector", carDetectorRoutes); 
+app.use("/api/financial", FinancialeRoutes);
 app.use("/api/rates", ratesRouter);
-app.use("/api/car-detector", carDetectorRoutes);
-app.use("/api/parking-map", parkingMapRoutes); 
+app.use("/api/parking-map", parkingMapRoutes);
 app.use("/api/staff-tenants", staffTenantRoutes);
 
+
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 initReservationSweeper(); 
 

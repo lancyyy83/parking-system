@@ -21,21 +21,19 @@ const userValidationRules = [
 // ==========================================
 router.get('/', async (req, res) => {
     try {
-        // ENHANCEMENT: JOIN with role and hospital_tenant so the frontend gets the names, not just IDs
         const result = await pool.query(`
             SELECT 
                 u.user_id, u.email, u.name, u.status,
                 u.role_id, r.role_name,
                 u.tenant_id, t.name AS tenant_name
-            FROM "User" u
-            LEFT JOIN role r ON u.role_id = r.role_id
-            LEFT JOIN hospital_tenant t ON u.tenant_id = t.tenant_id
+            FROM test."User" u                    -- Added test. prefix
+            LEFT JOIN test.role r ON u.role_id = r.role_id -- Added test. prefix
+            LEFT JOIN test.hospital_tenant t ON u.tenant_id = t.tenant_id -- Added test. prefix
             ORDER BY u.user_id DESC
         `);
         res.json({ success: true, data: result.rows });
     } catch (error) {
-        console.error('Error fetching users:', error);
-        res.status(500).json({ success: false, message: 'Error fetching users', error: error.message });
+        res.status(500).json({ success: false, error: error.message });
     }
 });
 

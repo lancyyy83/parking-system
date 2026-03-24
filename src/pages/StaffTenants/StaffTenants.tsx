@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
-import { 
-  Users, Building2, Plus, Search, FileText, 
+import {
+  Users, Building2, Plus, Search, FileText,
   ShieldCheck, MoreVertical, Calendar, Clock, DollarSign,
   Loader2, AlertCircle, Edit2, Trash2, X, CheckCircle,
-  Eye, Mail, Phone, Car, Tag, Filter
+  Eye, Mail, Phone, Car, Tag, Filter, Save
 } from 'lucide-react';
 import {
   Breadcrumb,
@@ -95,9 +95,8 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
           <p className="text-base text-gray-500 mb-8">{message}</p>
           <button
             onClick={onClose}
-            className={`w-full px-5 py-3 rounded-md text-base font-medium text-white ${
-              type === 'success' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'
-            } transition-colors`}
+            className={`w-full px-5 py-3 rounded-md text-base font-medium text-white ${type === 'success' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'
+              } transition-colors`}
           >
             OK
           </button>
@@ -188,10 +187,9 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => setFormData({...formData, name: e.target.value})}
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                errors.name ? 'border-red-500' : 'border-gray-300'
-              }`}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.name ? 'border-red-500' : 'border-gray-300'
+                }`}
               placeholder="Enter full name"
             />
             {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
@@ -202,10 +200,9 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
             <input
               type="email"
               value={formData.billing_email}
-              onChange={(e) => setFormData({...formData, billing_email: e.target.value})}
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                errors.email ? 'border-red-500' : 'border-gray-300'
-              }`}
+              onChange={(e) => setFormData({ ...formData, billing_email: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.email ? 'border-red-500' : 'border-gray-300'
+                }`}
               placeholder="email@example.com"
             />
             {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
@@ -216,7 +213,7 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
               <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
               <select
                 value={formData.status}
-                onChange={(e) => setFormData({...formData, status: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
               >
                 <option value="Active">Active</option>
@@ -321,10 +318,9 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => setFormData({...formData, name: e.target.value})}
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                errors.name ? 'border-red-500' : 'border-gray-300'
-              }`}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.name ? 'border-red-500' : 'border-gray-300'
+                }`}
               placeholder="e.g., NKTI Dialysis Center"
             />
             {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
@@ -335,10 +331,9 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
             <input
               type="email"
               value={formData.billing_email}
-              onChange={(e) => setFormData({...formData, billing_email: e.target.value})}
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                errors.email ? 'border-red-500' : 'border-gray-300'
-              }`}
+              onChange={(e) => setFormData({ ...formData, billing_email: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.email ? 'border-red-500' : 'border-gray-300'
+                }`}
               placeholder="billing@example.com"
             />
             {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
@@ -349,7 +344,7 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
               <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
               <select
                 value={formData.status}
-                onChange={(e) => setFormData({...formData, status: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
               >
                 <option value="Active">Active</option>
@@ -408,7 +403,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
       const today = new Date().toISOString().split('T')[0];
       const nextYear = new Date();
       nextYear.setFullYear(nextYear.getFullYear() + 1);
-      
+
       setFormData({
         tenant_id: '',
         start_date: today,
@@ -428,13 +423,13 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
     if (!formData.end_date) newErrors.end_date = 'End date is required';
     if (!formData.monthly_rate) newErrors.monthly_rate = 'Monthly rate is required';
     if (!formData.max_slots) newErrors.max_slots = 'Max slots is required';
-    
+
     if (formData.start_date && formData.end_date) {
       if (new Date(formData.end_date) <= new Date(formData.start_date)) {
         newErrors.end_date = 'End date must be after start date';
       }
     }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -465,10 +460,9 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
             <label className="block text-sm font-medium text-gray-700 mb-2">Tenant *</label>
             <select
               value={formData.tenant_id}
-              onChange={(e) => setFormData({...formData, tenant_id: e.target.value})}
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                errors.tenant_id ? 'border-red-500' : 'border-gray-300'
-              }`}
+              onChange={(e) => setFormData({ ...formData, tenant_id: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.tenant_id ? 'border-red-500' : 'border-gray-300'
+                }`}
             >
               <option value="">Select Tenant</option>
               {tenants.map(tenant => (
@@ -486,10 +480,9 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
               <input
                 type="date"
                 value={formData.start_date}
-                onChange={(e) => setFormData({...formData, start_date: e.target.value})}
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                  errors.start_date ? 'border-red-500' : 'border-gray-300'
-                }`}
+                onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.start_date ? 'border-red-500' : 'border-gray-300'
+                  }`}
               />
               {errors.start_date && <p className="text-red-500 text-xs mt-1">{errors.start_date}</p>}
             </div>
@@ -499,10 +492,9 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
               <input
                 type="date"
                 value={formData.end_date}
-                onChange={(e) => setFormData({...formData, end_date: e.target.value})}
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                  errors.end_date ? 'border-red-500' : 'border-gray-300'
-                }`}
+                onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.end_date ? 'border-red-500' : 'border-gray-300'
+                  }`}
               />
               {errors.end_date && <p className="text-red-500 text-xs mt-1">{errors.end_date}</p>}
             </div>
@@ -516,10 +508,9 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
                 step="0.01"
                 min="0"
                 value={formData.monthly_rate}
-                onChange={(e) => setFormData({...formData, monthly_rate: e.target.value})}
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                  errors.monthly_rate ? 'border-red-500' : 'border-gray-300'
-                }`}
+                onChange={(e) => setFormData({ ...formData, monthly_rate: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.monthly_rate ? 'border-red-500' : 'border-gray-300'
+                  }`}
                 placeholder="15000.00"
               />
               {errors.monthly_rate && <p className="text-red-500 text-xs mt-1">{errors.monthly_rate}</p>}
@@ -531,10 +522,9 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
                 type="number"
                 min="1"
                 value={formData.max_slots}
-                onChange={(e) => setFormData({...formData, max_slots: e.target.value})}
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
-                  errors.max_slots ? 'border-red-500' : 'border-gray-300'
-                }`}
+                onChange={(e) => setFormData({ ...formData, max_slots: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.max_slots ? 'border-red-500' : 'border-gray-300'
+                  }`}
                 placeholder="10"
               />
               {errors.max_slots && <p className="text-red-500 text-xs mt-1">{errors.max_slots}</p>}
@@ -546,7 +536,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
               <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
               <select
                 value={formData.status}
-                onChange={(e) => setFormData({...formData, status: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
               >
                 <option value="Active">Active</option>
@@ -576,7 +566,7 @@ const StaffTenants = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
-  
+
   // Data states
   const [staff, setStaff] = useState<Staff[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -628,7 +618,7 @@ const StaffTenants = () => {
   const fetchStaff = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(
         `${API_BASE}/staff?search=${encodeURIComponent(searchQuery)}`,
         { headers: { 'Authorization': `Bearer ${token}` } }
@@ -650,7 +640,7 @@ const StaffTenants = () => {
   const fetchTenants = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(
         `${API_BASE}/tenants?search=${encodeURIComponent(searchQuery)}`,
         { headers: { 'Authorization': `Bearer ${token}` } }
@@ -672,7 +662,7 @@ const StaffTenants = () => {
   const fetchContracts = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(
         `${API_BASE}/contracts?search=${encodeURIComponent(searchQuery)}`,
         { headers: { 'Authorization': `Bearer ${token}` } }
@@ -693,7 +683,7 @@ const StaffTenants = () => {
 
   const fetchStats = async () => {
     try {
-      const token = localStorage.getItem('token');
+      const token = sessionStorage.getItem('token');
       const response = await fetch(`${API_BASE}/stats`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -724,11 +714,11 @@ const StaffTenants = () => {
   const handleSaveStaff = async (staffData: any) => {
     try {
       setModalLoading(true);
-      const token = localStorage.getItem('token');
-      const url = selectedStaff 
+      const token = sessionStorage.getItem('token');
+      const url = selectedStaff
         ? `${API_BASE}/${selectedStaff.staff_id}`
         : `${API_BASE}/`;
-      
+
       const response = await fetch(url, {
         method: selectedStaff ? 'PUT' : 'POST',
         headers: {
@@ -773,11 +763,11 @@ const StaffTenants = () => {
   const handleSaveTenant = async (tenantData: any) => {
     try {
       setModalLoading(true);
-      const token = localStorage.getItem('token');
-      const url = selectedTenant 
+      const token = sessionStorage.getItem('token');
+      const url = selectedTenant
         ? `${API_BASE}/${selectedTenant.tenant_id}`
         : `${API_BASE}/`;
-      
+
       const response = await fetch(url, {
         method: selectedTenant ? 'PUT' : 'POST',
         headers: {
@@ -822,11 +812,11 @@ const StaffTenants = () => {
   const handleSaveContract = async (contractData: any) => {
     try {
       setModalLoading(true);
-      const token = localStorage.getItem('token');
-      const url = selectedContract 
+      const token = sessionStorage.getItem('token');
+      const url = selectedContract
         ? `${API_BASE}/contracts/${selectedContract.contract_id}`
         : `${API_BASE}/contracts`;
-      
+
       const response = await fetch(url, {
         method: selectedContract ? 'PUT' : 'POST',
         headers: {
@@ -859,7 +849,7 @@ const StaffTenants = () => {
 
   return (
     <Layout>
-      
+
       <PageWrapper>
         <div className="w-full pb-12">
           {/* Stats Cards */}
@@ -895,33 +885,30 @@ const StaffTenants = () => {
           {/* Header and Tabs */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div className="flex gap-1 bg-slate-100 p-1.5 rounded-2xl w-fit border border-slate-200">
-              <button 
+              <button
                 onClick={() => setActiveTab('staff')}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
-                  activeTab === 'staff' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'staff' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
               >
                 <Users size={18} /> Staff
               </button>
-              <button 
+              <button
                 onClick={() => setActiveTab('tenants')}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
-                  activeTab === 'tenants' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'tenants' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
               >
                 <Building2 size={18} /> Tenants
               </button>
-              <button 
+              <button
                 onClick={() => setActiveTab('contracts')}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
-                  activeTab === 'contracts' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'contracts' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                  }`}
               >
                 <FileText size={18} /> Contracts
               </button>
             </div>
 
-            <button 
+            <button
               onClick={() => {
                 if (activeTab === 'staff') handleAddStaff();
                 else if (activeTab === 'tenants') handleAddTenant();
@@ -929,9 +916,9 @@ const StaffTenants = () => {
               }}
               className="flex items-center gap-2 px-6 py-2.5 w-fit bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg"
             >
-              <Plus size={20} /> 
-              New {activeTab === 'staff' ? 'Staff Member' : 
-                   activeTab === 'tenants' ? 'Tenant' : 'Contract'}
+              <Plus size={20} />
+              New {activeTab === 'staff' ? 'Staff Member' :
+                activeTab === 'tenants' ? 'Tenant' : 'Contract'}
             </button>
           </div>
 
@@ -939,11 +926,11 @@ const StaffTenants = () => {
           <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-6">
             <div className="relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
-              <input 
-                type="text" 
+              <input
+                type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search ${activeTab}...`} 
+                placeholder={`Search ${activeTab}...`}
                 className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-600/20 outline-none transition-all font-medium"
               />
             </div>
@@ -1012,17 +999,16 @@ const StaffTenants = () => {
                           {contract.max_slots} slots
                         </td>
                         <td className="px-6 py-5">
-                          <span className={`px-3 py-1 text-[10px] font-black rounded-full uppercase ${
-                            contract.computed_status === 'Active' ? 'bg-emerald-50 text-emerald-600' :
-                            contract.computed_status === 'Expiring' ? 'bg-amber-50 text-amber-600' :
-                            'bg-slate-50 text-slate-600'
-                          }`}>
+                          <span className={`px-3 py-1 text-[10px] font-black rounded-full uppercase ${contract.computed_status === 'Active' ? 'bg-emerald-50 text-emerald-600' :
+                              contract.computed_status === 'Expiring' ? 'bg-amber-50 text-amber-600' :
+                                'bg-slate-50 text-slate-600'
+                            }`}>
                             {contract.computed_status || contract.status}
                           </span>
                         </td>
                         <td className="px-6 py-5">
                           <div className="flex items-center gap-2">
-                            <button 
+                            <button
                               onClick={() => handleEditContract(contract)}
                               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                               title="Edit contract"
@@ -1048,17 +1034,16 @@ const StaffTenants = () => {
                         <td className="px-6 py-5 font-bold text-slate-900">{member.name}</td>
                         <td className="px-6 py-5 text-sm text-slate-600">{member.email || '—'}</td>
                         <td className="px-6 py-5">
-                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${
-                            member.status === 'Active' ? 'bg-green-50 text-green-600' :
-                            member.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
-                            'bg-slate-50 text-slate-600'
-                          }`}>
+                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${member.status === 'Active' ? 'bg-green-50 text-green-600' :
+                              member.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
+                                'bg-slate-50 text-slate-600'
+                            }`}>
                             {member.status}
                           </span>
                         </td>
                         <td className="px-6 py-5">
                           <div className="flex items-center gap-2">
-                            <button 
+                            <button
                               onClick={() => handleEditStaff(member)}
                               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                             >
@@ -1084,11 +1069,10 @@ const StaffTenants = () => {
                         <td className="px-6 py-5 text-sm text-slate-600">{tenant.tenant_type}</td>
                         <td className="px-6 py-5 text-sm text-slate-600">{tenant.billing_email || '—'}</td>
                         <td className="px-6 py-5">
-                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${
-                            tenant.status === 'Active' ? 'bg-green-50 text-green-600' :
-                            tenant.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
-                            'bg-slate-50 text-slate-600'
-                          }`}>
+                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${tenant.status === 'Active' ? 'bg-green-50 text-green-600' :
+                              tenant.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
+                                'bg-slate-50 text-slate-600'
+                            }`}>
                             {tenant.status}
                           </span>
                         </td>
@@ -1097,7 +1081,7 @@ const StaffTenants = () => {
                         </td>
                         <td className="px-6 py-5">
                           <div className="flex items-center gap-2">
-                            <button 
+                            <button
                               onClick={() => handleEditTenant(tenant)}
                               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                             >

@@ -20,9 +20,9 @@ router.get('/vehicles', authenticateToken, async (req, res) => {
   }
 });
 
-// MANUAL CHECK-IN
+// MANUAL CHECK-IN (Updated to handle Reservations)
 router.post('/event', authenticateToken, async (req, res) => {
-  const { vehicle, space_id } = req.body; 
+  const { vehicle, space_id, reservation_id } = req.body; 
   const client = await pool.connect();
   
   try {
@@ -35,8 +35,7 @@ router.post('/event', authenticateToken, async (req, res) => {
     );
     const typeId = typeRes.rows[0]?.type_id || 1;
 
-    // 2. UPSERT Vehicle (Insert or Update if exists)
-    // This prevents "Double Vehicle" entries if two requests hit at once.
+    // 2. UPSERT Vehicle
     const vehicleUpsert = await client.query(`
       INSERT INTO test.vehicle (plate_number, type_id, brand, model, color)
       VALUES ($1, $2, $3, $4, $5)
@@ -50,39 +49,56 @@ router.post('/event', authenticateToken, async (req, res) => {
 
     const vehicle_id = vehicleUpsert.rows[0].vehicle_id;
 
-    // 3. Check if this vehicle already has an ACTIVE session
-    // This prevents "Double Session" entries.
-    const activeCheck = await client.query(
-      'SELECT session_id FROM test.parking_session WHERE vehicle_id = $1 AND exit_time IS NULL',
-      [vehicle_id]
-    );
-
-    if (activeCheck.rows.length > 0) {
-       // If they are already parked, just commit and return success 
-       // to prevent duplicate rows.
-       await client.query('COMMIT');
-       return res.status(200).json({ success: true, message: 'Vehicle already checked in' });
-    }
-
-    // 4. Create Session & Update Space
+    // 3. Create Session
     const session = await client.query(
-      'INSERT INTO test.parking_session (vehicle_id, space_id) VALUES ($1, $2) RETURNING session_id', 
+      'INSERT INTO test.parking_session (vehicle_id, space_id, entry_time) VALUES ($1, $2, NOW()) RETURNING session_id', 
       [vehicle_id, space_id]
     );
+    const session_id = session.rows[0].session_id;
     
+    // 4. Update Space Status
     await client.query(
-      'UPDATE test.parkingspace SET status = $1, current_session_id = $2 WHERE space_id = $3', 
-      ['Occupied', session.rows[0].session_id, space_id]
+      `UPDATE test.parkingspace 
+       SET status = 'Occupied', 
+           current_session_id = $1, 
+           upcoming_reservation_id = NULL 
+       WHERE space_id = $2`, 
+      [session_id, space_id]
     );
 
+    // 5. IF RESERVATION EXISTS: Mark it as Completed
+    if (reservation_id) {
+      await client.query(
+        "UPDATE test.reservation SET status = 'Completed' WHERE reservation_id = $1",
+        [reservation_id]
+      );
+    }
+
     await client.query('COMMIT');
-    res.status(201).json({ success: true });
+    res.status(201).json({ success: true, session_id });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error("Check-in Error:", err.message);
     res.status(500).json({ error: err.message });
   } finally {
     client.release();
+  }
+});
+
+// GET ALL VEHICLE TYPES
+router.get('/vehicle-types', authenticateToken, async (req, res) => {
+  try {
+    // Aliasing type_name to 'name' to match what the frontend CheckIn.tsx expects
+    const result = await pool.query(`
+      SELECT type_id, type_name AS name 
+      FROM test.vehicle_types 
+      ORDER BY type_id ASC
+    `);
+    
+    res.json(result.rows);
+  } catch (err) {
+    console.error("Error fetching vehicle types:", err.message);
+    res.status(500).json({ error: 'Failed to fetch vehicle types' });
   }
 });
 

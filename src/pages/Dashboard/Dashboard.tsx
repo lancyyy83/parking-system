@@ -25,7 +25,7 @@ interface DashboardStats {
 }
 
 interface LotOccupancy {
-  lot_id: number;
+  lot_id?: number;
   lot_name: string;
   capacity: number;
   occupied_count: number;
@@ -41,8 +41,8 @@ interface ParkedVehicle {
   model: string;
   vehicleType: string;
   slot: string;
-  isOverextended: boolean; // Added
-  isOvernight: boolean;    // Added
+  isOverextended: boolean;
+  isOvernight: boolean;
 }
 
 // --- Animation Variants ---
@@ -82,7 +82,7 @@ const Dashboard = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       setCurrentTipIndex((prev) => (prev + 1) % tips.length);
-    }, 5000); // Change tip every 5 seconds
+    }, 5000); 
 
     return () => clearInterval(interval);
   }, []);
@@ -92,34 +92,54 @@ const Dashboard = () => {
     animate: { opacity: 1, y: 0 },
     exit: { opacity: 0, y: -5 },
   };
+  
   // --- PAGINATION STATE ---
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
 
- const fetchData = async () => {
+  const fetchData = async () => {
     try {
-      // 1. Grab the token from storage
       const token = sessionStorage.getItem('token');
-      
-      // 2. Create the headers object
       const headers = {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
       };
 
-      // 3. Attach the headers to EVERY fetch call
       const [statsRes, vehiclesRes, occupancyRes] = await Promise.all([
         fetch('/api/dashboard/stats', { headers }),
         fetch('/api/checkout/parked-vehicles', { headers }),
         fetch('/api/dashboard/occupancy', { headers })
       ]);
       
-      // Prevent crashing if a 401 happens anyway
       if (!statsRes.ok) throw new Error('Network response was not ok');
 
-      setDbStats(await statsRes.json());
-      setParkedVehicles(await vehiclesRes.json());
-      setLotOccupancy(await occupancyRes.json());
+      const rawStats = await statsRes.json();
+      const rawVehicles = await vehiclesRes.json();
+      const rawOccupancy = await occupancyRes.json();
+
+      // Set Stats & Vehicles Directly
+      setDbStats(rawStats);
+      setParkedVehicles(rawVehicles);
+
+      // Map the Occupancy data to match the Frontend Interface exactly
+      const formattedOccupancy = rawOccupancy.map((lot: any) => {
+        const capacity = parseInt(lot.total_spaces) || 0;
+        const occupied = parseInt(lot.occupied_spaces) || 0;
+        const available = parseInt(lot.available_spaces) || 0;
+        const percentage = capacity > 0 ? (occupied / capacity) * 100 : 0;
+
+        return {
+          lot_name: lot.lot_name,
+          capacity: capacity,
+          occupied_count: occupied,
+          available_count: available,
+          occupancy_percentage: percentage,
+          vehicle_type: 'Mixed' // Defaulting to mixed unless specified in DB
+        };
+      });
+
+      setLotOccupancy(formattedOccupancy);
+
     } catch (err) {
       console.error("Dashboard Sync Error:", err);
     } finally {
@@ -188,7 +208,7 @@ const Dashboard = () => {
             
             {/* Live Traffic Feed (Main Column) */}
             <div className="lg:col-span-2">
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-162.5 overflow-hidden">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-[40rem] overflow-hidden">
                 <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/30">
                   <div className="flex items-center gap-2">
                     <Activity size={18} className="text-blue-500" />
@@ -270,34 +290,35 @@ const Dashboard = () => {
                 </div>
                 
                 {/* --- BOX-LESS PAGINATION --- */}
-                <div className="p-4 bg-white border-t border-gray-50 flex justify-end items-center gap-4">
-                  <div className="flex gap-4">
-                    {[...Array(totalPages)].map((_, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setCurrentPage(i + 1)}
-                        className={`text-sm font-black transition-all hover:opacity-80 ${
-                          currentPage === i + 1 
-                          ? 'text-blue-600 scale-110' 
-                          : 'text-gray-300'
-                        }`}
-                      >
-                        {i + 1}
-                      </button>
-                    ))}
+                {totalPages > 1 && (
+                  <div className="p-4 bg-white border-t border-gray-50 flex justify-end items-center gap-4 shrink-0">
+                    <div className="flex gap-4">
+                      {[...Array(totalPages)].map((_, i) => (
+                        <button
+                          key={i}
+                          onClick={() => setCurrentPage(i + 1)}
+                          className={`text-sm font-black transition-all hover:opacity-80 ${
+                            currentPage === i + 1 
+                            ? 'text-blue-600 scale-110' 
+                            : 'text-gray-300'
+                          }`}
+                        >
+                          {i + 1}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
 
             {/* Zone Overview Sidebar */}
-            <div className="flex flex-col h-162.5 space-y-4">
+            <div className="flex flex-col h-[40rem] space-y-4">
               <h2 className="text-sm font-bold text-gray-800 uppercase tracking-wider px-1 flex items-center gap-2 shrink-0">
-                <LayoutGrid size={16} className="text-gray-400" /> Zone Utilization
+                <LayoutGrid size={16} className="text-gray-400" /> Lot Utilization
               </h2>
               
               <div className="flex flex-col flex-1 overflow-hidden">
-                
                 <div className="overflow-y-auto invisible-scroll space-y-4 pb-4">
                   {lotOccupancy.map((lot, index) => {
                     const occupancyVal = Number(lot.occupancy_percentage) || 0;
@@ -324,7 +345,7 @@ const Dashboard = () => {
                         </div>
                         
                         <div className="flex justify-between items-center text-[10px] text-gray-400 font-bold uppercase">
-                          <span>{lot.vehicle_type || 'Standard'} Access</span>
+                          <span>{lot.vehicle_type || 'Mixed'} Access</span>
                           <div className="flex gap-1">
                             {[...Array(5)].map((_, i) => (
                               <div key={i} className={`w-1.5 h-4 rounded-full ${i < (lot.occupied_count / lot.capacity) * 5 ? (isHigh ? 'bg-red-400' : 'bg-blue-500') : 'bg-gray-100'}`} />
@@ -336,20 +357,20 @@ const Dashboard = () => {
                   })}
                 </div>
 
-                <div className="bg-gray-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group shrink-0">
+                <div className="bg-gray-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group shrink-0 mt-auto">
                   <div className="relative z-10">
                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
                       Quick Tip
                     </p>
                     <AnimatePresence mode="wait">
                       <motion.h4
-                        key={currentTipIndex} // important for AnimatePresence to detect changes
+                        key={currentTipIndex}
                         variants={fadeVariants}
                         initial="initial"
                         animate="animate"
                         exit="exit"
                         transition={{ duration: 0.5, ease: "easeInOut" }}
-                        className="text-sm font-bold mb-4 leading-relaxed min-h-[3rem]" // keep height consistent
+                        className="text-sm font-bold mb-4 leading-relaxed min-h-[3rem]"
                       >
                         {tips[currentTipIndex]}
                       </motion.h4>
@@ -360,7 +381,6 @@ const Dashboard = () => {
                     size={120}
                   />
                 </div>
-
               </div>
             </div>
 
@@ -377,7 +397,6 @@ const Dashboard = () => {
           scrollbar-width: none;
         }
       `}</style>
-
     </Layout>
   );
 };

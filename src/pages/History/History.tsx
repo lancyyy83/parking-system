@@ -33,6 +33,12 @@ interface ParkingHistoryEntry {
   status: string;
   slot?: string;
   payment_method?: string;
+
+  // ✅ ADD THESE
+  base_rate?: number;
+  hourly_rate?: number;
+  grace_period_minutes?: number;
+  overnight_rate?: number;
 }
 
 const History = () => {
@@ -55,21 +61,17 @@ const History = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-    // Real-time clock
+  // Real-time clock
   useEffect(() => {
     const interval = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(interval);
   }, []);
   
-
   const [searchQuery, setSearchQuery] = useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = useState('All Types');
   const [monthFilter, setMonthFilter] = useState('All Time');
   const [statusTab, setStatusTab] = useState<'all' | 'parked' | 'completed'>('all');
-  const tabIndex =
-    statusTab === 'all' ? 0 :
-    statusTab === 'parked' ? 1 :
-    2;
+  
   useEffect(() => {
     const tabIndex =
       statusTab === 'all' ? 0 :
@@ -115,12 +117,52 @@ const History = () => {
     if (minutes > 0) return `${minutes}m`;
     return 'Just now';
   };
+
+  const calculateLiveFee = (entry: ParkingHistoryEntry) => {
+    if (!entry.entry_time) return 0;
+
+    const start = new Date(entry.entry_time);
+    const diffMs = currentTime.getTime() - start.getTime();
+
+    if (diffMs <= 0) return 0;
+
+    const minutes = Math.floor(diffMs / 60000);
+
+    const baseRate = Number(entry.base_rate || 0);
+    const hourlyRate = Number(entry.hourly_rate || 0);
+    const grace = Number(entry.grace_period_minutes || 0);
+    const overnightRate = Number(entry.overnight_rate || 0);
+
+    // ✅ 1. Grace period
+    if (minutes <= grace) return 0;
+
+    // ✅ 2. First 4 hours = base rate
+    const baseMinutes = 4 * 60;
+
+    let total = baseRate;
+
+    if (minutes > baseMinutes) {
+      const extraMinutes = minutes - baseMinutes;
+      const extraHours = Math.ceil(extraMinutes / 60);
+
+      total += extraHours * hourlyRate;
+    }
+
+    // ✅ 3. Overnight penalty (apply once if exceeded 24h)
+    if (overnightRate > 0 && minutes >= 24 * 60) {
+      total += overnightRate;
+    }
+
+    return total;
+  };
+
+  // Fetch Available Months
   useEffect(() => {
     const fetchMonths = async () => {
       try {
         const token = sessionStorage.getItem('token');
         const res = await fetch('/api/parking-history/months', {
-          headers: { 'Authorization': `Bearer ${token}` } // <-- ADD THIS
+          headers: { 'Authorization': `Bearer ${token}` } 
         });
         const json = await res.json();
         if (json.success) {
@@ -132,6 +174,7 @@ const History = () => {
     };
     fetchMonths();
   }, []);
+
   // Fetch data
   useEffect(() => {
     const fetchHistory = async () => {
@@ -146,10 +189,10 @@ const History = () => {
 
         if (searchQuery.trim()) params.set('plate', searchQuery.trim());
         if (vehicleTypeFilter !== 'All Types') params.set('vehicle_type', vehicleTypeFilter);
+        
+        // --- THE FIX: Send the exact monthFilter string expected by the backend ---
         if (monthFilter !== 'All Time') {
-          const [year, month] = monthFilter.split('-'); // e.g., "2026-03"
-          params.set('year', year);
-          params.set('month', month);
+          params.set('monthFilter', monthFilter); 
         }
 
         const url = `/api/parking-history?${params.toString()}`;
@@ -219,7 +262,7 @@ const History = () => {
   const formatDuration = (minutes: number | null) => {
     if (minutes == null || minutes <= 0) return '< 1m';
     const hrs = Math.floor(minutes / 60);
-    const mins = minutes % 60;
+    const mins = Math.floor(minutes % 60);
     if (hrs > 0) return `${hrs}h ${mins}m`;
     return `${mins}m`;
   };
@@ -231,8 +274,6 @@ const History = () => {
       default: return <Car size={18} />;
     }
   };
-
-  
 
   const handleExport = () => {
     if (filteredHistory.length === 0) return;
@@ -260,25 +301,6 @@ const History = () => {
     URL.revokeObjectURL(url);
   };
 
-  const tabCounts = useMemo(() => {
-    let parked = 0;
-    let completed = 0;
-
-    history.forEach((entry) => {
-      if (entry.status?.toLowerCase() === 'completed') {
-        completed++;
-      } else {
-        parked++;
-      }
-    });
-
-    return {
-      all: history.length,
-      parked,
-      completed
-    };
-  }, [history]);
-
   const renderPageNumbers = () => {
     const pages: React.ReactNode[] = [];
     const current = pagination.page;
@@ -286,10 +308,7 @@ const History = () => {
 
     pages.push(
       <PaginationItem key={1}>
-        <PaginationLink
-          isActive={current === 1}
-          onClick={() => setPagination(prev => ({ ...prev, page: 1 }))}
-        >
+        <PaginationLink isActive={current === 1} onClick={() => setPagination(prev => ({ ...prev, page: 1 }))}>
           1
         </PaginationLink>
       </PaginationItem>
@@ -302,10 +321,7 @@ const History = () => {
     for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
       pages.push(
         <PaginationItem key={i}>
-          <PaginationLink
-            isActive={current === i}
-            onClick={() => setPagination(prev => ({ ...prev, page: i }))}
-          >
+          <PaginationLink isActive={current === i} onClick={() => setPagination(prev => ({ ...prev, page: i }))}>
             {i}
           </PaginationLink>
         </PaginationItem>
@@ -319,10 +335,7 @@ const History = () => {
     if (total > 1) {
       pages.push(
         <PaginationItem key={total}>
-          <PaginationLink
-            isActive={current === total}
-            onClick={() => setPagination(prev => ({ ...prev, page: total }))}
-          >
+          <PaginationLink isActive={current === total} onClick={() => setPagination(prev => ({ ...prev, page: total }))}>
             {total}
           </PaginationLink>
         </PaginationItem>
@@ -337,7 +350,8 @@ const History = () => {
 
     if (statusTab === 'parked') {
       return history.filter(
-        (entry) => entry.status?.toLowerCase() !== 'completed'
+        // Database defaults to "Active" for parked cars
+        (entry) => entry.status?.toLowerCase() === 'active' || entry.status?.toLowerCase() !== 'completed'
       );
     }
 
@@ -352,10 +366,11 @@ const History = () => {
 
   const indicatorColor =
   statusTab === 'all'
-    ? '#111827'     // gray-900
+    ? '#111827'    // gray-900
     : statusTab === 'parked'
-    ? '#2563eb'     // blue-600
-    : '#16a34a';    // green-600
+    ? '#2563eb'    // blue-600
+        : '#16a34a';   // green-600
+  
 
   return (
     <Layout>
@@ -455,21 +470,14 @@ const History = () => {
           
           {/* Modern Tabs */}
           <div className="relative inline-flex">
-
             {['all', 'parked', 'completed'].map((tab, idx) => {
               const isSelected = statusTab === tab;
               const label = tab.charAt(0).toUpperCase() + tab.slice(1);
-              const count = filteredHistory.length;
-
+              
               const selectedTextColor =
                 tab === 'all' ? 'text-gray-900' :
                 tab === 'parked' ? 'text-blue-600' :
                 'text-green-600';
-
-              const badgeColor =
-                tab === 'all' ? 'bg-gradient-to-r from-gray-900 to-gray-700 text-white shadow-md' :
-                tab === 'parked' ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-md' :
-                'bg-gradient-to-r from-green-600 to-green-500 text-white shadow-md';
 
               return (
                 <button
@@ -484,11 +492,6 @@ const History = () => {
                   `}
                 >
                   {label}
-                  {isSelected && (
-                    <span className={`ml-2 text-xs px-2 py-0.5 rounded-full ${badgeColor}`}>
-                      {count}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -571,14 +574,40 @@ const History = () => {
                                 ? formatDuration(entry.duration_minutes)
                                 : calculateDuration(entry.entry_time)}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-emerald-700">
-                              ₱{Number(entry.total_fee || 0).toFixed(2)}
+                            <td
+                              className={`px-6 py-4 whitespace-nowrap text-sm font-bold ${entry.status?.toLowerCase() === 'completed'
+                                  ? 'text-emerald-700'
+                                  : 'text-red-600'
+                                }`}
+                            >
+                              ₱{
+                                entry.status?.toLowerCase() === 'completed' || entry.exit_time
+                                  ? Number(entry.total_fee || 0).toFixed(2)
+                                  : Math.max(
+                                    Number(entry.base_rate || 0),
+                                    calculateLiveFee(entry)
+                                  ).toFixed(2)
+                              }
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <span className={`px-3 py-1 text-xs font-semibold rounded-full shadow-sm ${
-                                entry.status?.toLowerCase() === 'completed' ? 'bg-gradient-to-r from-green-100 to-emerald-100 text-green-800' : 'bg-gradient-to-r from-gray-100 to-gray-200 text-gray-800'
-                              }`}>
-                                {entry.status || 'Completed'}
+                              <span
+                                className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ${entry.status?.toLowerCase() === 'completed'
+                                    ? 'bg-green-50 text-green-700 border-green-200'
+                                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                                  }`}
+                              >
+                                {/* Indicator */}
+                                {entry.status?.toLowerCase() === 'completed' ? (
+                                  <span className="h-2 w-2 rounded-full bg-green-500"></span>
+                                ) : (
+                                  <span className="relative flex h-2 w-2">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-60"></span>
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+                                  </span>
+                                )}
+
+                                {/* Label */}
+                                {entry.status?.toLowerCase() === 'completed' ? 'Completed' : 'Active'}
                               </span>
                             </td>
                           </tr>

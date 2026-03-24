@@ -15,13 +15,9 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
-  // Turn on camera when modal opens
   useEffect(() => {
-    if (isOpen) {
-      startCamera();
-    } else {
-      stopCamera();
-    }
+    if (isOpen) startCamera();
+    else stopCamera();
     return () => stopCamera();
   }, [isOpen]);
 
@@ -57,7 +53,6 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
     onClose();
   };
 
-  // --- NEW: Function to handle manual confirmation ---
   const handleConfirm = () => {
     onPlateDetected(detectedPlate);
     handleClose();
@@ -69,20 +64,35 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
     const video = videoRef.current;
     const canvas = canvasRef.current;
     
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const MAX_WIDTH = 1280;
+    let width = video.videoWidth;
+    let height = video.videoHeight;
+
+    if (width > MAX_WIDTH) {
+      height = Math.round((height * MAX_WIDTH) / width);
+      width = MAX_WIDTH;
+    }
+
+    canvas.width = width;
+    canvas.height = height;
+    
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const base64Image = canvas.toDataURL('image/jpeg', 0.8);
+    ctx.drawImage(video, 0, 0, width, height);
+    
+    // Quality up to 0.9 to help YOLO see it clearly
+    const base64Image = canvas.toDataURL('image/jpeg', 0.9);
+    
+    const aiBaseUrl = import.meta.env.VITE_AI_API_URL || 'http://127.0.0.1:5007';
 
     try {
-      const res = await fetch('http://100.111.208.31:5001/scan_image', {
+      const res = await fetch(`${aiBaseUrl}/scan_image`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image: base64Image })
       });
+      
       const data = await res.json();
       
       if (res.ok && data.success) {
@@ -90,6 +100,7 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
       }
       return null; 
     } catch (error) {
+      console.error(`AI Connection Error at ${aiBaseUrl}:`, error);
       return 'ERROR'; 
     }
   };
@@ -99,26 +110,23 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
     setDetectedPlate('');
 
     let attempts = 0;
-    const maxAttempts = 10; 
+    const maxAttempts = 5; 
     let foundPlate = null;
 
     while (attempts < maxAttempts && !foundPlate) {
       foundPlate = await captureAndAnalyze();
       
-      if (foundPlate === 'ERROR') {
-        break; 
-      }
+      if (foundPlate === 'ERROR') break; 
       
       if (!foundPlate) {
         attempts++;
-        await new Promise(resolve => setTimeout(resolve, 300));
+        await new Promise(resolve => setTimeout(resolve, 500));
       }
     }
 
     if (foundPlate && foundPlate !== 'ERROR') {
       setDetectedPlate(foundPlate);
       setDetectionStatus('success');
-      // REMOVED the setTimeout auto-close here so it waits for user input
     } else {
       setDetectedPlate(foundPlate === 'ERROR' ? "CONNECTION FAILED" : "NO PLATE DETECTED");
       setDetectionStatus('error');
@@ -152,7 +160,6 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
 
         {/* Camera View Area */}
         <div className="relative bg-black aspect-video">
-          
           {stream ? (
             <video
               ref={videoRef}
@@ -169,22 +176,16 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
           
           <canvas ref={canvasRef} className="hidden" />
 
-          {/* Scanning Overlay */}
           {detectionStatus === 'scanning' && (
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="relative w-4/5 h-2/3 border-4 border-blue-500 rounded-2xl">
                 <div className="absolute inset-0 overflow-hidden">
                   <div className="scanning-line h-1 bg-gradient-to-r from-transparent via-blue-400 to-transparent animate-scan" />
                 </div>
-                <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-green-400 rounded-tl-lg" />
-                <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-green-400 rounded-tr-lg" />
-                <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-green-400 rounded-bl-lg" />
-                <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-green-400 rounded-br-lg" />
               </div>
             </div>
           )}
 
-          {/* Success Overlay */}
           {detectionStatus === 'success' && (
             <div className="absolute inset-0 bg-green-500/30 flex items-center justify-center backdrop-blur-sm">
               <div className="bg-white rounded-2xl p-8 shadow-2xl text-center border-2 border-green-400">
@@ -195,7 +196,6 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
             </div>
           )}
 
-          {/* Error Overlay */}
           {detectionStatus === 'error' && (
             <div className="absolute inset-0 bg-red-500/20 flex items-center justify-center backdrop-blur-sm">
               <div className="bg-white rounded-2xl p-8 shadow-2xl text-center border-2 border-red-400">
@@ -229,11 +229,10 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
           )}
         </div>
 
-        {/* Actions - UPDATED TO SHOW RESCAN / CONFIRM */}
+        {/* Actions */}
         <div className="p-6 bg-white flex gap-4">
           {detectionStatus === 'success' ? (
             <>
-              {/* Show Rescan & Confirm when a plate is found */}
               <button 
                 onClick={() => setDetectionStatus('idle')} 
                 className="flex-1 px-6 py-3 border-2 border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-bold text-gray-700 flex items-center justify-center gap-2"
@@ -249,7 +248,6 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
             </>
           ) : (
             <>
-              {/* Show Cancel & Start when idle/scanning */}
               <button onClick={handleClose} className="flex-1 px-6 py-3 border-2 border-gray-300 rounded-xl hover:bg-gray-50 transition-colors font-medium text-gray-700">
                 Cancel
               </button>

@@ -23,55 +23,39 @@ export default function LoginPage() {
   
   const navigate = useNavigate()
 
-const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-    setError("")
+  const handleLogin = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setIsLoading(true);
+      setError("");
 
-    try {
-      const response = await axios.post("/api/auth/login", {
-        email,
-        password,
-      })
+      try {
+        const response = await axios.post("/api/auth/login", { email, password });
+        const { token, user } = response.data;
 
-      const { token, user } = response.data
-      sessionStorage.setItem("token", token)
-      sessionStorage.setItem("userRole", user.role)
-      sessionStorage.setItem("userName", user.name)
-      if (user.id != null) sessionStorage.setItem("userId", String(user.id))
+        sessionStorage.setItem("token", token);
+        sessionStorage.setItem("userRole", user.role); 
+        sessionStorage.setItem("userName", user.name);
+        if (user.id != null) sessionStorage.setItem("userId", String(user.id));
 
-      // 👇 ADD THE AUTO-LOGOUT TIMER HERE 👇
-      const EIGHT_HOURS = 8 * 60 * 60 * 1000; // 8 hours in milliseconds
-      setTimeout(() => {
-        alert("Your session has expired. Please log in again.");
-        sessionStorage.clear(); // Clears all saved user data
-        window.location.href = '/'; // Forces them back to the login page
-      }, EIGHT_HOURS);
-      // 👆 END TIMER 👆
-
-      if (user.role === "Admin" || user.role === "Cashier") {
-        navigate("/dashboard");
-      } else {
-        setError("Authorized, but no role assigned.");
-      }
-      
-    } catch (err: unknown) {
-        if (axios.isAxiosError(err)) {
-            setError(err.response?.data?.message || "Invalid credentials");
+        const allowedRoles = ["SystemAdmin", "Cashier", "FrontDeskNurse"];
+        
+        if (allowedRoles.includes(user.role)) {
+          navigate("/dashboard");
         } else {
-            setError("An unexpected error occurred");
+          setError(`Access denied: Role '${user.role}' is not recognized by the dashboard.`);
         }
-    } finally {
-      setIsLoading(false)
-    }
-  }
+        
+      } catch (err: unknown) {
+          setError("Invalid email or password. Please try again.");
+      } finally {
+        setIsLoading(false);
+      }
+  };
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-slate-50 p-6">
-      {/* Increased max-width for a more stable look */}
       <Card className="w-full max-w-md shadow-xl border-none ring-1 ring-gray-200">
         
-        {/* Added more padding (p-8) to the header */}
         <CardHeader className="space-y-4 text-center p-8 pb-10">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-900 text-white shadow-lg rotate-3 hover:rotate-0 transition-transform duration-300">
             <Car size={28} />
@@ -87,7 +71,6 @@ const handleLogin = async (e: React.FormEvent) => {
         </CardHeader>
 
         <form onSubmit={handleLogin}>
-          {/* space-y-6 creates much better separation between form fields */}
           <CardContent className="px-8 space-y-6 pb-10">
             {error && (
               <div className="flex items-center gap-3 text-sm font-semibold text-red-600 p-4 bg-red-50 rounded-xl border border-red-100">
@@ -105,8 +88,9 @@ const handleLogin = async (e: React.FormEvent) => {
                 <Input
                   id="email"
                   type="email"
-                  className="h-12 pl-12 bg-gray-50/50 border-gray-200 focus:bg-white focus:ring-2 focus:ring-gray-900 transition-all rounded-xl"
-                  placeholder="admin@parking.com"
+                  // Fixed: placeholders to gray and changed focus ring to light gray
+                  className="h-12 pl-12 bg-gray-50/50 border-gray-200 focus:bg-white focus:ring-2 focus:ring-gray-200 focus:border-gray-300 transition-all rounded-xl placeholder:text-gray-400"
+                  placeholder="admin@hospital.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -128,7 +112,8 @@ const handleLogin = async (e: React.FormEvent) => {
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  className="h-12 pl-12 pr-12 bg-gray-50/50 border-gray-200 focus:bg-white focus:ring-2 focus:ring-gray-900 transition-all rounded-xl"
+                  // Fixed: placeholders to gray and changed focus ring to light gray
+                  className="h-12 pl-12 pr-12 bg-gray-50/50 border-gray-200 focus:bg-white focus:ring-2 focus:ring-gray-200 focus:border-gray-300 transition-all rounded-xl placeholder:text-gray-400"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -144,9 +129,9 @@ const handleLogin = async (e: React.FormEvent) => {
             </div>
           </CardContent>
 
-          <CardFooter className="p-8 pt-10">
+          <CardFooter className="p-8 pt-10 border-t-0 border-none">
             <Button 
-              className="w-full h-14 bg-gray-900 hover:bg-black text-lg font-bold rounded-xl shadow-lg hover:shadow-gray-200 transition-all active:scale-[0.99]" 
+              className="w-full h-14 bg-gray-900 hover:bg-black text-lg font-bold rounded-xl shadow-lg transition-all active:scale-[0.99]" 
               type="submit" 
               disabled={isLoading}
             >

@@ -24,6 +24,7 @@ const Rates = () => {
   const [selectedTypeId, setSelectedTypeId] = useState<number | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingRate, setPendingRate] = useState<any>(null);
+
   const [currentTime, setCurrentTime] = useState(new Date());
   const [rates, setRates] = useState<any[]>([]);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -212,6 +213,7 @@ const fetchRates = async () => {
 
       // 3️⃣ Reset UI
       setEditingId(null);
+      setShowConfirmModal(false);
       setShowConfirmModal(false);
       setShowSuccessModal(true);
       fetchRates();
@@ -451,6 +453,7 @@ const fetchRates = async () => {
 
         </div>
        
+               
         {/* Confirm Modal */}
         <PopUpModal
           isOpen={showConfirmModal}
@@ -462,7 +465,7 @@ const fetchRates = async () => {
           confirmText="Confirm"
           cancelText="Cancel"
         />
-       
+        
         {/* Success Modal */}
         <PopUpModal
           isOpen={showSuccessModal}
@@ -559,11 +562,20 @@ const fetchRates = async () => {
             </div>
           </div>
         )}
+        <PopUpModal
+          isOpen={showSuccessModal}
+          onClose={() => setShowSuccessModal(false)}
+          onConfirm={() => setShowSuccessModal(false)}
+          variant="success"
+          title="Rates Updated!"
+          description="Parking rates have been successfully updated in the system."
+          confirmText="Continue"
+        />
+
       </PageWrapper>
     </Layout>
   );
 };
-
 
 export default Rates;
 

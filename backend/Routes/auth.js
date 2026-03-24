@@ -56,11 +56,10 @@ router.post('/login', async (req, res) => {
         // UPGRADE 1: We use JOIN to get the user's role_name and permissions array
         const query = `
             SELECT u.*, r.role_name, r.permissions 
-            FROM "User" u
-            JOIN role r ON u.role_id = r.role_id
+            FROM test."User" u
+            JOIN test.role r ON u.role_id = r.role_id
             WHERE u.email = $1
         `;
-        
         // Reminder: pool is already pointed to the 'test' schema via db.js!
         const userResult = await pool.query(query, [email]);
         

@@ -156,12 +156,16 @@ const Reports = () => {
     scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { stepSize: 1 } } }
   };
 
-  const vehicleTypeData = useMemo(() => ({
-    car: Number(reportData.find(v => v.vehicle_type === "Car")?.total_visits || 0),
-    motorcycle: Number(reportData.find(v => v.vehicle_type === "Motorcycle")?.total_visits || 0),
-    van: Number(reportData.find(v => v.vehicle_type === "Van")?.total_visits || 0),
-    truck: Number(reportData.find(v => v.vehicle_type === "Truck")?.total_visits || 0),
-  }), [reportData]);
+    const vehicleTypeData = useMemo(() => {
+        // We now look inside the first element of reportData for vehicle_stats
+        const stats = reportData[0]?.vehicle_stats || [];
+        return {
+            car: Number(stats.find((v: any) => v.vehicle_type === "Car")?.total_visits || 0),
+            motorcycle: Number(stats.find((v: any) => v.vehicle_type === "Motorcycle")?.total_visits || 0),
+            van: Number(stats.find((v: any) => v.vehicle_type === "Van")?.total_visits || 0),
+            truck: Number(stats.find((v: any) => v.vehicle_type === "Truck")?.total_visits || 0),
+        };
+    }, [reportData]);
 
   const pieData = {
     labels: ['Car', 'Motorcycle', 'Van', 'Truck'],

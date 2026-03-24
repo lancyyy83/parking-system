@@ -29,13 +29,41 @@ router.get('/zones', authenticateToken, async (req, res) => {
   }
 });
 
-// GET ALL SPACES
+// GET ALL SPACES WITH ZONE NAMES & VEHICLE DATA (Occupied or Reserved)
 router.get('/spaces', authenticateToken, async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM test.parkingspace ORDER BY space_code ASC');
+    const query = `
+      SELECT 
+        s.space_id, 
+        s.space_code, 
+        s.space_type, 
+        s.status, 
+        s.lot_id, 
+        z.name AS zone_name,
+        z.color_code,
+        -- NEW: IF occupied grab session plate, IF reserved grab reservation plate
+        COALESCE(v_session.plate_number, v_res.plate_number) AS plate_number,
+        COALESCE(v_session.brand, v_res.brand) AS brand,
+        COALESCE(v_session.model, v_res.model) AS model,
+        -- NEW: IF occupied grab entry time, IF reserved grab scheduled start time
+        COALESCE(ps.entry_time, r.start_at) AS time_log
+      FROM test.parkingspace s
+      LEFT JOIN test.parking_zone z ON s.zone_id = z.zone_id
+      
+      -- Join the active session (For Occupied spaces)
+      LEFT JOIN test.parking_session ps ON s.current_session_id = ps.session_id
+      LEFT JOIN test.vehicle v_session ON ps.vehicle_id = v_session.vehicle_id
+      
+      -- Join the upcoming reservation (For Reserved spaces)
+      LEFT JOIN test.reservation r ON s.upcoming_reservation_id = r.reservation_id
+      LEFT JOIN test.vehicle v_res ON r.vehicle_id = v_res.vehicle_id
+      
+      ORDER BY s.space_code ASC;
+    `;
+    const result = await pool.query(query);
     res.json(result.rows);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to fetch spaces' });
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -43,27 +71,51 @@ router.get('/spaces', authenticateToken, async (req, res) => {
 router.get('/active-sessions', authenticateToken, async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT 
-        ps.session_id, 
-        ps.entry_time AS "entryTime", 
-        v.plate_number AS "plateNumber", 
-        v.brand, 
-        v.model, 
-        v.color,
-        s.space_code AS slot,
-        u.name AS checked_in_by,
-        vt.type_name AS "vehicleType"
-      FROM test.parking_session ps
-      JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id
-      JOIN test.parkingspace s ON ps.space_id = s.space_id
-      JOIN test.vehicle_types vt ON v.type_id = vt.type_id
-      LEFT JOIN test."User" u ON ps.operator_id = u.user_id
-      WHERE ps.exit_time IS NULL
-      ORDER BY ps.entry_time DESC
+        SELECT 
+          s.space_id, 
+          s.space_code, 
+          s.space_type, 
+          s.status, 
+          s.lot_id, 
+          z.name AS zone_name,
+          z.color_code,
+          v.plate_number,    -- THIS IS WHAT THE MODAL NEEDS
+          v.brand,           -- THIS IS WHAT THE MODAL NEEDS
+          v.model,           -- THIS IS WHAT THE MODAL NEEDS
+          ps.entry_time      -- THIS IS WHAT THE MODAL NEEDS
+        FROM test.parkingspace s
+        LEFT JOIN test.parking_zone z ON s.zone_id = z.zone_id
+        -- Join the active session for this specific space
+        LEFT JOIN test.parking_session ps ON s.space_id = ps.space_id AND ps.exit_time IS NULL
+        -- Join the vehicle attached to that session
+        LEFT JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id
+        ORDER BY s.space_code ASC;
     `);
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch active sessions' });
+  }
+});
+
+// SAVE SLOT POSITIONS
+router.post('/spaces/layout', authenticateToken, async (req, res) => {
+  const { layouts } = req.body; // Array of { space_id, pos_x, pos_y }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const item of layouts) {
+      await client.query(
+        'UPDATE test.parkingspace SET pos_x = $1, pos_y = $2 WHERE space_id = $3',
+        [item.pos_x, item.pos_y, item.space_id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
 

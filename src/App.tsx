@@ -1,5 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
-// import ProtectedRoute from './components/Protectedroute'; // Commented out for now
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import ProtectedRoute from './components/Protectedroute';
 import LoginPage from './pages/Login/Login';      
 
 // === Page Imports ===
@@ -19,16 +19,6 @@ import Validations from './pages/Validations/Validation';
 import StaffTenants from './pages/StaffTenants/StaffTenants';
 import Financials from './pages/Financial/Financial';
 
-// ==========================================
-// TEMPORARY DEV BYPASS: 
-// This acts as an open door, ignoring roles and tokens.
-// ==========================================
-const BypassAuth = () => <Outlet />;
-
-// ==========================================
-// TEMPORARILY DISABLED: GLOBAL AUTH INTERCEPTOR 
-// ==========================================
-/*
 const originalFetch = window.fetch;
 window.fetch = async (...args) => {
   const response = await originalFetch(...args);
@@ -41,50 +31,44 @@ window.fetch = async (...args) => {
   }
   return response;
 };
-*/
+
 
 function App() {
-  // Optional: Hardcode a fake user into sessionStorage so your UI doesn't crash 
-  // if a component tries to read sessionStorage.getItem('userRole')
-  if (!sessionStorage.getItem('token')) {
-      sessionStorage.setItem('token', 'fake-dev-token');
-      sessionStorage.setItem('userRole', 'SystemAdmin'); 
-  }
-
   return (
       <BrowserRouter>
         <Routes>
+          {/* Public Route */}
           <Route path="/login" element={<LoginPage />} />
 
-          {/* Root Redirect: Force to dashboard instead of checking tokens */}
+          {/* Root Redirect */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           {/* ========================================== */}
-          {/* ALL ROUTES NOW USE <BypassAuth /> INSTEAD OF <ProtectedRoute /> */}
+          {/* PROTECTED ROUTES - ROLE BASED ACCESS      */}
           {/* ========================================== */}
           
-          {/* TIER 1: GLOBAL ACCESS */}
-          <Route element={<BypassAuth />}>
+          {/* TIER 1: GLOBAL ACCESS (All Auth Users) */}
+          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin', 'Cashier', 'FrontDeskNurse']} />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/parking-map" element={<ParkingMap />} />
           </Route>
 
-          {/* TIER 2: GATE OPERATIONS */}
-          <Route element={<BypassAuth />}>
+          {/* TIER 2: GATE OPERATIONS (Admin & Cashier) */}
+          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin', 'Cashier']} />}>
             <Route path="/check-in" element={<CheckIn />} />
             <Route path="/check-out" element={<CheckOut />} />
             <Route path="/booking" element={<Booking />} />
           </Route>
 
-          {/* TIER 3: HOSPITAL MANAGEMENT & FINANCE */}
-        <Route element={<BypassAuth />}>
-          <Route path="/validations" element={<Validations />} />
-          <Route path="/staff-tenants" element={<StaffTenants />} />
-          <Route path="/financials" element={<Financials />} />
-        </Route>
+          {/* TIER 3: HOSPITAL MANAGEMENT & CLINICAL (Admin & Nurse) */}
+          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin', 'FrontDeskNurse']} />}>
+            <Route path="/validations" element={<Validations />} />
+          </Route>
 
-          {/* TIER 4: STRICTLY ADMIN */}
-          <Route element={<BypassAuth />}>
+          {/* TIER 4: STRICTLY ADMIN (SystemAdmin only) */}
+          <Route element={<ProtectedRoute allowedRoles={['SystemAdmin']} />}>
+            <Route path="/staff-tenants" element={<StaffTenants />} />
+            <Route path="/financials" element={<Financials />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/rates" element={<Rates />} />
             <Route path="/history" element={<History />} />
@@ -94,7 +78,7 @@ function App() {
             <Route path="/settings/role-management" element={<RoleManagement />} />
           </Route>
 
-          {/* Catch-all */}
+          {/* Catch-all Redirect */}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>

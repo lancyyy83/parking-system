@@ -14,25 +14,17 @@ import {
   Database,
   ArrowRight
 } from 'lucide-react';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
 
-// --- Interfaces ---
+// --- Interfaces Updated to match test.audit_trail ---
 interface AuditLog {
   audit_id: number;
   changed_at: string;
-  module: string;
+  table_name: string; // Changed from 'module'
   operation: string;
-  changed_by_name: string;
-  user_role: string;
-  changed_from: Record<string, unknown> | null;
-  changed_to: Record<string, unknown> | null;
+  changed_by: number; // Changed from 'changed_by_name'
+  user_role?: string; // Optional until joined with a users table
+  old_data: Record<string, unknown> | null; // Changed from 'changed_from'
+  new_data: Record<string, unknown> | null; // Changed from 'changed_to'
 }
 
 const AuditTrails = () => {
@@ -74,18 +66,21 @@ const AuditTrails = () => {
     fetchAuditLogs();
   }, [fetchAuditLogs]);
 
-  const uniqueModules = [...new Set(auditLogs.map(log => log.module))].filter(Boolean).sort();
+  // Updated mappings
+  const uniqueModules = [...new Set(auditLogs.map(log => log.table_name))].filter(Boolean).sort();
   const uniqueOperations = [...new Set(auditLogs.map(log => log.operation))].filter(Boolean).sort();
-  const uniqueRoles = [...new Set(auditLogs.map(log => log.user_role))].filter(Boolean).sort();
+  // Provide a fallback 'System' role if the backend isn't sending roles yet
+  const uniqueRoles = [...new Set(auditLogs.map(log => log.user_role || 'System'))].filter(Boolean).sort();
 
   const filteredLogs = auditLogs.filter(log => {
     const matchesSearch = 
-      log.changed_by_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.module?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(log.changed_by).includes(searchTerm) ||
+      log.table_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       log.operation?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesModule = moduleFilter === 'all' || log.module === moduleFilter;
+    const matchesModule = moduleFilter === 'all' || log.table_name === moduleFilter;
     const matchesOperation = operationFilter === 'all' || log.operation === operationFilter;
-    const matchesRole = roleFilter === 'all' || log.user_role === roleFilter;
+    const logRole = log.user_role || 'System';
+    const matchesRole = roleFilter === 'all' || logRole === roleFilter;
 
     let matchesDate = true;
     if (dateRange !== 'all') {
@@ -130,7 +125,7 @@ const AuditTrails = () => {
     switch(role?.toUpperCase()) {
       case 'ADMIN': return 'text-purple-600 bg-purple-50';
       case 'CASHIER': return 'text-indigo-600 bg-indigo-50';
-      case 'AUTOMATED': return 'text-orange-600 bg-orange-50';
+      case 'SYSTEM': return 'text-orange-600 bg-orange-50';
       default: return 'text-gray-600 bg-gray-50';
     }
   };
@@ -145,8 +140,8 @@ const AuditTrails = () => {
   const getChangesSummary = (log: AuditLog) => {
     if (log.operation === 'DELETE') return 'Record Removed';
     if (log.operation === 'INSERT') return 'New Record Created';
-    if (!log.changed_to) return 'No changes detected';
-    const changedKeys = Object.keys(log.changed_to);
+    if (!log.new_data) return 'No changes detected';
+    const changedKeys = Object.keys(log.new_data);
     return `Updated: ${changedKeys.join(', ')}`;
   };
 
@@ -204,9 +199,9 @@ const AuditTrails = () => {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Module</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Table</label>
               <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-black">
-                <option value="all">All Modules</option>
+                <option value="all">All Tables</option>
                 {uniqueModules.map(mod => <option key={mod} value={mod}>{mod}</option>)}
               </select>
             </div>
@@ -229,7 +224,7 @@ const AuditTrails = () => {
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
-              placeholder="Search by User Name, Module, or Action..."
+              placeholder="Search by User ID, Table, or Action..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-black"
@@ -246,7 +241,7 @@ const AuditTrails = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timestamp</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Module</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Table</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Changes</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -258,17 +253,21 @@ const AuditTrails = () => {
                 ) : currentItems.length === 0 ? (
                   <tr><td colSpan={7} className="px-6 py-8 text-center text-gray-500">No matching audit logs found.</td></tr>
                 ) : (
-                  currentItems.map((log) => (
-                    <tr key={log.audit_id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 text-sm text-gray-600">{formatDateTime(log.changed_at)}</td>
-                      <td className="px-6 py-4"><div className="flex items-center text-sm text-gray-800"><User className="w-4 h-4 text-gray-400 mr-2" />{log.changed_by_name}</div></td>
-                      <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getRoleColor(log.user_role)}`}>{log.user_role}</span></td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{log.module}</td>
-                      <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getActionColor(log.operation)}`}>{getActionIcon(log.operation)}{log.operation}</span></td>
-                      <td className="px-6 py-4 text-sm text-gray-600 truncate max-w-xs">{getChangesSummary(log)}</td>
-                      <td className="px-6 py-4"><button onClick={() => setSelectedLog(log)} className="text-gray-400 hover:text-black transition-colors"><Eye className="w-4 h-4" /></button></td>
-                    </tr>
-                  ))
+                  currentItems.map((log) => {
+                    const logRole = log.user_role || 'System';
+                    return (
+                      <tr key={log.audit_id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 text-sm text-gray-600">{formatDateTime(log.changed_at)}</td>
+                        {/* Fallback to User ID if Name isn't available */}
+                        <td className="px-6 py-4"><div className="flex items-center text-sm text-gray-800"><User className="w-4 h-4 text-gray-400 mr-2" />{log.changed_by ? `User ID: ${log.changed_by}` : 'System'}</div></td>
+                        <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getRoleColor(logRole)}`}>{logRole}</span></td>
+                        <td className="px-6 py-4 text-sm text-gray-600">{log.table_name}</td>
+                        <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getActionColor(log.operation)}`}>{getActionIcon(log.operation)}{log.operation}</span></td>
+                        <td className="px-6 py-4 text-sm text-gray-600 truncate max-w-xs">{getChangesSummary(log)}</td>
+                        <td className="px-6 py-4"><button onClick={() => setSelectedLog(log)} className="text-gray-400 hover:text-black transition-colors"><Eye className="w-4 h-4" /></button></td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -291,7 +290,7 @@ const AuditTrails = () => {
       </div>
       </PageWrapper>
 
-      {/* --- FIX: UPDATED USER-FRIENDLY MODAL --- */}
+      {/* UPDATED USER-FRIENDLY MODAL */}
       <Modal isOpen={!!selectedLog} onClose={() => setSelectedLog(null)} size="lg">
         {selectedLog && (
           <div className="text-left w-full p-6 md:p-8">
@@ -309,11 +308,11 @@ const AuditTrails = () => {
             <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
               <div className="bg-gray-50 p-3 rounded-lg border">
                 <span className="block text-gray-500 text-xs font-bold uppercase mb-1">Performed By</span>
-                <span className="font-bold">{selectedLog.changed_by_name} ({selectedLog.user_role})</span>
+                <span className="font-bold">{selectedLog.changed_by ? `User ID: ${selectedLog.changed_by}` : 'System'} ({selectedLog.user_role || 'System'})</span>
               </div>
               <div className="bg-gray-50 p-3 rounded-lg border">
                 <span className="block text-gray-500 text-xs font-bold uppercase mb-1">Action</span>
-                <span className="font-bold">{selectedLog.operation} on {selectedLog.module}</span>
+                <span className="font-bold">{selectedLog.operation} on {selectedLog.table_name}</span>
               </div>
             </div>
 
@@ -324,9 +323,9 @@ const AuditTrails = () => {
                   <span className="text-xs font-bold text-red-800 uppercase tracking-wider">Previous State</span>
                 </div>
                 <div className="p-4 max-h-64 overflow-y-auto">
-                  {selectedLog.changed_from ? (
+                  {selectedLog.old_data ? (
                     <dl className="space-y-3">
-                      {Object.entries(selectedLog.changed_from).map(([key, value]) => (
+                      {Object.entries(selectedLog.old_data).map(([key, value]) => (
                         <div key={key} className="border-b border-red-100/40 pb-2 last:border-0">
                           <dt className="text-[10px] uppercase font-bold text-red-800/60">{key.replace(/_/g, ' ')}</dt>
                           <dd className="text-sm text-red-900 font-medium break-all">{String(value || '—')}</dd>
@@ -345,10 +344,10 @@ const AuditTrails = () => {
                   <span className="text-xs font-bold text-green-800 uppercase tracking-wider">Updated State</span>
                 </div>
                 <div className="p-4 max-h-64 overflow-y-auto">
-                  {selectedLog.changed_to ? (
+                  {selectedLog.new_data ? (
                     <dl className="space-y-3">
-                      {Object.entries(selectedLog.changed_to).map(([key, value]) => {
-                        const isChanged = selectedLog.changed_from && selectedLog.changed_from[key] !== value;
+                      {Object.entries(selectedLog.new_data).map(([key, value]) => {
+                        const isChanged = selectedLog.old_data && selectedLog.old_data[key] !== value;
                         return (
                           <div key={key} className={`border-b border-green-100/40 pb-2 last:border-0 px-1 rounded transition-colors ${isChanged ? 'bg-yellow-100/40' : ''}`}>
                             <dt className="text-[10px] uppercase font-bold text-green-800/60 flex justify-between">

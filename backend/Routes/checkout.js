@@ -4,19 +4,8 @@ import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
-// HELPER: Ensure we are using the correct schema
-router.use(async (req, res, next) => {
-  try {
-    await pool.query('SET search_path TO test, public');
-    next();
-  } catch (err) {
-    next(err);
-  }
-});
-
 /**
  * GET: All vehicles currently in the lot
- * UPDATED for parking_session and vehicle_types
  */
 router.get('/parked-vehicles', authenticateToken, async (req, res) => {
   try {
@@ -46,11 +35,11 @@ router.get('/parked-vehicles', authenticateToken, async (req, res) => {
             EXTRACT(HOUR FROM s.entry_time) < 2
         ) AS "isOvernight"
         
-      FROM parking_session s
-      JOIN vehicle v ON s.vehicle_id = v.vehicle_id
-      JOIN parkingspace ps ON s.space_id = ps.space_id 
-      JOIN vehicle_types vt ON v.type_id = vt.type_id
-      LEFT JOIN rates r ON vt.type_id = r.type_id
+      FROM test.parking_session s
+      JOIN test.vehicle v ON s.vehicle_id = v.vehicle_id
+      JOIN test.parkingspace ps ON s.space_id = ps.space_id 
+      JOIN test.vehicle_types vt ON v.type_id = vt.type_id
+      LEFT JOIN test.rates r ON vt.type_id = r.type_id
       WHERE s.exit_time IS NULL AND s.status = 'Active'
       ORDER BY s.entry_time DESC;
     `;
@@ -64,11 +53,10 @@ router.get('/parked-vehicles', authenticateToken, async (req, res) => {
 
 /**
  * POST: Process Checkout
- * UPDATED: Updates the parking_session row instead of inserting a new Exit row.
  */
 router.post('/process', authenticateToken, async (req, res) => {
   const { vehicleId, spaceId, sessionId, paymentMethod } = req.body;
-  const userId = req.user?.id; // Standardized to user.id
+  const userId = req.user?.id; 
   const client = await pool.connect();
 
   try {
@@ -77,9 +65,9 @@ router.post('/process', authenticateToken, async (req, res) => {
     // 1. Fetch the Session details and Rates
     const sessionLookup = await client.query(
       `SELECT s.entry_time, s.reservation_id, r.base_rate, r.hourly_rate, r.overnight_rate, r.grace_period_minutes
-       FROM parking_session s
-       JOIN vehicle v ON s.vehicle_id = v.vehicle_id
-       LEFT JOIN rates r ON v.type_id = r.type_id
+       FROM test.parking_session s
+       JOIN test.vehicle v ON s.vehicle_id = v.vehicle_id
+       LEFT JOIN test.rates r ON v.type_id = r.type_id
        WHERE s.session_id = $1 AND s.exit_time IS NULL LIMIT 1`,
       [sessionId]
     );
@@ -93,15 +81,12 @@ router.post('/process', authenticateToken, async (req, res) => {
     const exitTime = new Date(); 
     const durationMinutes = Math.floor((exitTime - entryTime) / 60000);
 
-    // 2. CALCULATE FEE (Since we aren't relying on a DB Trigger anymore)
+    // 2. CALCULATE FEE
     let finalFee = Number(sessionData.base_rate || 0);
     const hourly = Number(sessionData.hourly_rate || 0);
     const gracePeriod = Number(sessionData.grace_period_minutes || 15);
 
-    // Add hourly rate if they exceeded the grace period
     if (durationMinutes > gracePeriod) {
-        // Subtract base hour if base_rate covers the first hour. 
-        // Example: Math.ceil((durationMinutes - 60) / 60) * hourly
         const billableMinutes = Math.max(0, durationMinutes - 60); 
         const hoursToBill = Math.ceil(billableMinutes / 60);
         finalFee += (hoursToBill * hourly);
@@ -120,40 +105,37 @@ router.post('/process', authenticateToken, async (req, res) => {
         finalFee += overnightPenalty;
     }
 
-    // 4. Update the Session with Exit Time and Total Fee
+    // 4. Update the Session
     await client.query(
-        `UPDATE parking_session 
+        `UPDATE test.parking_session 
          SET exit_time = $1, total_fee = $2, status = 'Completed' 
          WHERE session_id = $3`, 
         [exitTime, finalFee, sessionId]
     );
 
-    // 5. Record the Payment in the new 'payments' table
+    // 5. Record the Payment
     await client.query(
-      `INSERT INTO payments (session_id, amount_paid, payment_method, cashier_id) 
+      `INSERT INTO test.payments (session_id, amount_paid, payment_method, cashier_id) 
        VALUES ($1, $2, $3, $4)`,
       [sessionId, finalFee, paymentMethod || 'Cash', userId || null]
     );
 
-   // 6. Free the Space & Update Reservation (Handling the Circular Reference)
+   // 6. Free the Space & Update Reservation
     const reservationId = sessionData.reservation_id;
     
     if (reservationId) {
-      const resInfo = await client.query(`SELECT end_at FROM reservation WHERE reservation_id = $1 LIMIT 1`, [reservationId]);
+      const resInfo = await client.query(`SELECT end_at FROM test.reservation WHERE reservation_id = $1 LIMIT 1`, [reservationId]);
       const endsAt = resInfo.rows.length ? new Date(resInfo.rows[0].end_at) : null;
 
       if (endsAt && endsAt > exitTime) {
-        // Reservation is still active after this exit (e.g., multi-entry pass)
-        await client.query('UPDATE parkingspace SET status = $1, current_session_id = NULL WHERE space_id = $2', ['Reserved', spaceId]);
-        await client.query(`UPDATE reservation SET status = 'Active' WHERE reservation_id = $1`, [reservationId]);
+        await client.query('UPDATE test.parkingspace SET status = $1, current_session_id = NULL WHERE space_id = $2', ['Reserved', spaceId]);
+        await client.query(`UPDATE test.reservation SET status = 'Active' WHERE reservation_id = $1`, [reservationId]);
       } else {
-        // Reservation is finished
-        await client.query('UPDATE parkingspace SET status = $1, current_session_id = NULL WHERE space_id = $2', ['Available', spaceId]);
-        await client.query(`UPDATE reservation SET status = 'Completed' WHERE reservation_id = $1`, [reservationId]);
+        await client.query('UPDATE test.parkingspace SET status = $1, current_session_id = NULL WHERE space_id = $2', ['Available', spaceId]);
+        await client.query(`UPDATE test.reservation SET status = 'Completed' WHERE reservation_id = $1`, [reservationId]);
       }
     } else {
-      // MANUAL CHECK-IN: Always set to Available and clear the current_session_id
-      await client.query('UPDATE parkingspace SET status = $1, current_session_id = NULL WHERE space_id = $2', ['Available', spaceId]);
+      await client.query('UPDATE test.parkingspace SET status = $1, current_session_id = NULL WHERE space_id = $2', ['Available', spaceId]);
     }
     
     await client.query('COMMIT');
