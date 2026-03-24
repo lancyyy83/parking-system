@@ -23,7 +23,7 @@ export default function LoginPage() {
   
   const navigate = useNavigate()
 
-  const handleLogin = async (e: React.FormEvent) => {
+const handleLogin = async (e: React.FormEvent) => {
       e.preventDefault();
       setIsLoading(true);
       setError("");
@@ -32,17 +32,21 @@ export default function LoginPage() {
         const response = await axios.post("/api/auth/login", { email, password });
         const { token, user } = response.data;
 
+        // 1. Save all data to sessionStorage
         sessionStorage.setItem("token", token);
         sessionStorage.setItem("userRole", user.role); 
         sessionStorage.setItem("userName", user.name);
+        
+        // ADD THIS: Save the permissions array as a JSON string!
+        sessionStorage.setItem("permissions", JSON.stringify(user.permissions || [])); 
+        
         if (user.id != null) sessionStorage.setItem("userId", String(user.id));
 
-        const allowedRoles = ["SystemAdmin", "Cashier", "FrontDeskNurse"];
-        
-        if (allowedRoles.includes(user.role)) {
+        // 2. Remove the hardcoded array. Just check if they have a role at all.
+        if (user.role) {
           navigate("/dashboard");
         } else {
-          setError(`Access denied: Role '${user.role}' is not recognized by the dashboard.`);
+          setError(`Access denied: No role assigned to your account.`);
         }
         
       } catch (err: unknown) {
