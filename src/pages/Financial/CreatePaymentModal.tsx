@@ -6,3 +6,11 @@ interface CreateInvoiceModalProps {
   onClose: () => void;
   onSuccess?: () => void;
 }
+
+
+useEffect(() => {
+    if(!open) return;
+
+
+    
+})
