@@ -18,6 +18,7 @@ import Booking from './pages/Booking/Booking';
 import Validations from './pages/Validations/Validation';
 import StaffTenants from './pages/StaffTenants/StaffTenants';
 import Financials from './pages/Financial/Financial';
+import NotificationsPage from './pages/Notifications/Notifications';
 
 const originalFetch = window.fetch;
 window.fetch = async (...args) => {
@@ -51,6 +52,8 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={['SystemAdmin', 'Cashier', 'FrontDeskNurse']} />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/parking-map" element={<ParkingMap />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            
           </Route>
 
           {/* TIER 2: GATE OPERATIONS (Admin & Cashier) */}
