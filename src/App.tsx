@@ -11,6 +11,7 @@ import History from './pages/History/History';
 import Reports from './pages/Reports/Reports';
 import Rates from './pages/Rates/Rates';
 import Settings from './pages/Settings/Settings';
+import Help from './pages/Help/Help';
 import AuditTrails from './pages/Settings/AuditTrail/AuditTrail';
 import Users from './pages/Settings/Users/Users';
 import RoleManagement from './pages/Settings/RoleManagement/RoleManagement';
@@ -72,6 +73,7 @@ function App() {
             <Route path="/reports" element={<Reports />} />
             <Route path="/rates" element={<Rates />} />
             <Route path="/history" element={<History />} />
+            <Route path="/help" element={<Help />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/audit-trails" element={<AuditTrails />} />
             <Route path="/settings/users" element={<Users />} />
