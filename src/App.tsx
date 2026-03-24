@@ -19,6 +19,8 @@ import Booking from './pages/Booking/Booking';
 import Validations from './pages/Validations/Validation';
 import StaffTenants from './pages/StaffTenants/StaffTenants';
 import Financials from './pages/Financial/Financial';
+import NotificationsPage from './pages/Notifications/Notifications';
+import SRates from './pages/Settings/sRates/Rates';
 
 // Global Fetch Interceptor for Session Expiry
 const originalFetch = window.fetch;
@@ -52,6 +54,8 @@ function App() {
           <Route element={<ProtectedRoute requiredPermission="view_dashboard" />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/parking-map" element={<ParkingMap />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            
           </Route>
 
           {/* 2. GATE OPERATIONS (Requires specific gate perms) */}
@@ -100,6 +104,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/users" element={<Users />} />
             <Route path="/settings/role-management" element={<RoleManagement />} />
+            <Route path="/settings/rates" element={<SRates />} />
           </Route>
 
           {/* Catch-all Redirect */}
