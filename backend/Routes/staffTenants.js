@@ -193,7 +193,7 @@ router.post('/contracts', async (req, res) => {
     try {
         const {
             tenant_id, start_date, end_date,
-            monthly_rate, max_slots, status = 'Active'
+            monthly_rate, max_slots, status = 'Inactive'
         } = req.body;
 
         // Validate required fields

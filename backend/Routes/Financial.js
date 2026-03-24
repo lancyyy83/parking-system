@@ -40,18 +40,12 @@ router.get('/', async (req, res) => {
 });
 
 // GET Financial Summary Stats
-// GET /api/financial/summary
 router.get('/summary', async (req, res) => {
   try {
     const statsQuery = `
       SELECT 
-        -- Total Revenue from all completed payments
         (SELECT COALESCE(SUM(amount_paid), 0) FROM test.payments) as total_revenue,
-        
-        -- Cash only
         (SELECT COALESCE(SUM(amount_paid), 0) FROM test.payments WHERE payment_method = 'Cash') as cash_collected,
-        
-        -- Count of invoices that are specifically 'unpaid'
         (SELECT COUNT(*)::int FROM test.invoice WHERE status = 'Unpaid') as pending_count
       `;
 
@@ -95,22 +89,27 @@ router.get('/tenants', async (req,res) => {
   }
 });
 
-// GET Active Tenants for Dropdown
+// UPDATED: GET Tenants for Dropdown (Only Inactive contracts)
 router.get('/tenants-list', async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT tenant_id, name AS tenant_name 
-      FROM test.hospital_tenant 
-      WHERE status = 'Active' 
-      ORDER BY name ASC
-    `);
+    const query = `
+      SELECT 
+        t.tenant_id, 
+        t.name AS tenant_name, 
+        c.monthly_rate 
+      FROM test.hospital_tenant t
+      INNER JOIN test.tenant_contract c ON t.tenant_id = c.tenant_id
+      WHERE c.status = 'Inactive' 
+      ORDER BY t.name ASC
+    `;
+    const result = await pool.query(query);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: 'Failed to load tenants' });
   }
 });
 
-// POST Create New Invoice
+// UPDATED: POST Create New Invoice and flip status to Active
 router.post('/', async (req, res) => {
   const client = await pool.connect();
   try {
@@ -118,24 +117,29 @@ router.post('/', async (req, res) => {
     const { tenant_id, billing_period, total } = req.body;
 
     if (!tenant_id || !total) {
-      throw new Error('Missing required fields: tenant_id or total');
+      throw new Error('Missing required fields');
     }
 
-    // FIX: Ensure billing_period is never null for the DB constraint
     const finalBillingPeriod = billing_period ? new Date(billing_period) : new Date();
 
+    // 1. Insert Invoice
     const invoiceQuery = `
       INSERT INTO test.invoice (tenant_id, billing_period, amount_due, status) 
       VALUES ($1, $2, $3, $4) 
       RETURNING invoice_id
     `;
-
     const result = await client.query(invoiceQuery, [
       tenant_id,
       finalBillingPeriod,
       Number(total),
-      'Unpaid' // Consistent casing for DB
+      'Unpaid'
     ]);
+
+    // 2. Update contract status to Active
+    await client.query(
+      `UPDATE test.tenant_contract SET status = 'Active' WHERE tenant_id = $1`,
+      [tenant_id]
+    );
 
     await client.query('COMMIT');
     res.status(201).json({ success: true, invoice_id: result.rows[0].invoice_id });

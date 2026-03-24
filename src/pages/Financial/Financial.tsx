@@ -169,6 +169,12 @@ const Financials = () => {
                 onClick={() => setShowInvoiceModal(true)}
                 className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-md"
               >
+                New Payment
+              </button>
+              <button
+                onClick={() => setShowInvoiceModal(true)}
+                className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-md"
+              >
                 New Invoice +
               </button>
               <button className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition-all shadow-sm">
