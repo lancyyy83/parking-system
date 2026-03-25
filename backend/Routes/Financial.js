@@ -5,7 +5,7 @@ const router = express.Router();
 
 router.use(async (req, res, next) => {
   try {
-    await pool.query('SET search_path TO test, public');
+    await pool.query("SET search_path TO test, public");
     next();
   } catch (err) {
     next(err);
@@ -13,34 +13,39 @@ router.use(async (req, res, next) => {
 });
 
 // Health check
-router.get('/health', (req, res) => {
-    res.json({ status: 'ok', message: 'API is running' })
-})
+router.get("/health", (req, res) => {
+  res.json({ status: "ok", message: "API is running" });
+});
 
 // GET Recent Payments (Overview)
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const query = `
       SELECT 
         p.amount_paid, 
         p.payment_method, 
-        p.paid_at, 
-        v.plate_number 
-      FROM test.payments p 
-      INNER JOIN test.parking_session ps ON p.session_id = ps.session_id 
-      INNER JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id 
+        p.paid_at,
+        p.session_id,
+        p.invoice_id,
+        v.plate_number, 
+        t.name as tenant_name
+      FROM test.payments p
+      LEFT JOIN test.parking_session ps ON p.session_id = ps.session_id
+      LEFT JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id
+      LEFT JOIN test.invoice i ON p.invoice_id = i.invoice_id
+      LEFT JOIN test.hospital_tenant t ON i.tenant_id = t.tenant_id
       ORDER BY p.paid_at DESC
     `;
     const result = await pool.query(query);
-    return res.json(result.rows.length === 0 ? [] : result.rows);
+    res.json(result.rows);
   } catch (error) {
-    console.error('Database Error:', error);
-    return res.status(500).json({ error: 'Failed to fetch reports', details: error.message });
+    console.error("Fetch Error:", error);
+    res.status(500).json({ error: "Failed to fetch" });
   }
 });
 
 // GET Financial Summary Stats
-router.get('/summary', async (req, res) => {
+router.get("/summary", async (req, res) => {
   try {
     const statsQuery = `
       SELECT 
@@ -55,17 +60,18 @@ router.get('/summary', async (req, res) => {
     res.json({
       totalRevenue: parseFloat(row.total_revenue),
       cashCollected: parseFloat(row.cash_collected),
-      digitalPayments: parseFloat(row.total_revenue) - parseFloat(row.cash_collected),
-      pendingInvoices: row.pending_count
+      digitalPayments:
+        parseFloat(row.total_revenue) - parseFloat(row.cash_collected),
+      pendingInvoices: row.pending_count,
     });
   } catch (error) {
-    console.error('Stats Error:', error);
-    res.status(500).json({ error: 'Failed to fetch summary' });
+    console.error("Stats Error:", error);
+    res.status(500).json({ error: "Failed to fetch summary" });
   }
 });
 
 // GET Tenant Invoices
-router.get('/tenants', async (req,res) => {
+router.get("/tenants", async (req, res) => {
   try {
     const query = `
       SELECT 
@@ -84,13 +90,15 @@ router.get('/tenants', async (req,res) => {
     const result = await pool.query(query);
     return res.json(result.rows.length === 0 ? [] : result.rows);
   } catch (error) {
-    console.error('Database Error:', error);
-    return res.status(500).json({ error: 'Failed to fetch reports', details: error.message });
+    console.error("Database Error:", error);
+    return res
+      .status(500)
+      .json({ error: "Failed to fetch reports", details: error.message });
   }
 });
 
 // UPDATED: GET Tenants for Dropdown (Only Inactive contracts)
-router.get('/tenants-list', async (req, res) => {
+router.get("/tenants-list", async (req, res) => {
   try {
     const query = `
       SELECT 
@@ -105,22 +113,24 @@ router.get('/tenants-list', async (req, res) => {
     const result = await pool.query(query);
     res.json(result.rows);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to load tenants' });
+    res.status(500).json({ error: "Failed to load tenants" });
   }
 });
 
 // UPDATED: POST Create New Invoice and flip status to Active
-router.post('/', async (req, res) => {
+router.post("/", async (req, res) => {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query("BEGIN");
     const { tenant_id, billing_period, total } = req.body;
 
     if (!tenant_id || !total) {
-      throw new Error('Missing required fields');
+      throw new Error("Missing required fields");
     }
 
-    const finalBillingPeriod = billing_period ? new Date(billing_period) : new Date();
+    const finalBillingPeriod = billing_period
+      ? new Date(billing_period)
+      : new Date();
 
     // 1. Insert Invoice
     const invoiceQuery = `
@@ -132,21 +142,87 @@ router.post('/', async (req, res) => {
       tenant_id,
       finalBillingPeriod,
       Number(total),
-      'Unpaid'
+      "Unpaid",
     ]);
 
     // 2. Update contract status to Active
     await client.query(
       `UPDATE test.tenant_contract SET status = 'Active' WHERE tenant_id = $1`,
-      [tenant_id]
+      [tenant_id],
     );
 
-    await client.query('COMMIT');
-    res.status(201).json({ success: true, invoice_id: result.rows[0].invoice_id });
+    await client.query("COMMIT");
+    res
+      .status(201)
+      .json({ success: true, invoice_id: result.rows[0].invoice_id });
   } catch (error) {
-    await client.query('ROLLBACK');
-    console.error('Invoice creation failed:', error);
-    res.status(500).json({ error: 'Failed to create invoice', details: error.message });
+    await client.query("ROLLBACK");
+    console.error("Invoice creation failed:", error);
+    res
+      .status(500)
+      .json({ error: "Failed to create invoice", details: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+router.post("/payments", async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const {
+      invoice_id,
+      amount_paid,
+      payment_method,
+      transaction_reference,
+      paid_at,
+    } = req.body;
+
+    // 1. Get the current amount_due for this invoice
+    const invoiceCheck = await client.query(
+      "SELECT amount_due FROM test.invoice WHERE invoice_id = $1",
+      [invoice_id],
+    );
+
+    if (invoiceCheck.rows.length === 0) {
+      throw new Error("Invoice not found");
+    }
+
+    const amountDue = parseFloat(invoiceCheck.rows[0].amount_due);
+    const amountPaid = parseFloat(amount_paid);
+
+    // 2. Determine new status
+    // If they pay less than the due amount, it's 'Partially Paid'
+    const newStatus = amountPaid >= amountDue ? "Paid" : "Partially Paid";
+
+    // 3. Insert the payment record
+    const paymentQuery = `
+      INSERT INTO test.payments (invoice_id, amount_paid, payment_method, transaction_reference, paid_at)
+      VALUES ($1, $2, $3, $4, $5) RETURNING *;
+    `;
+    await client.query(paymentQuery, [
+      invoice_id,
+      amountPaid,
+      payment_method,
+      transaction_reference,
+      paid_at,
+    ]);
+
+    // 4. Update the invoice status based on the comparison
+    await client.query(
+      "UPDATE test.invoice SET status = $1 WHERE invoice_id = $2",
+      [newStatus, invoice_id],
+    );
+
+    await client.query("COMMIT");
+    res.status(201).json({
+      success: true,
+      message: `Payment recorded. Status updated to ${newStatus}`,
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Payment Error:", error);
+    res.status(500).json({ error: error.message || "Database error occurred" });
   } finally {
     client.release();
   }
