@@ -78,8 +78,8 @@ router.post('/event', authenticateToken, async (req, res) => {
       FROM test.reservation r
       JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
       WHERE v.plate_number = $1 
-      AND r.status = 'Pending'
-      AND r.start_at <= NOW() + INTERVAL '30 minutes' -- 👈 THIS IS THE CRUCIAL NEW LINE
+      AND r.status = 'Active' -- 👈 MUST BE 'Active'
+      AND r.start_at <= NOW() + INTERVAL '30 minutes'
       ORDER BY r.start_at ASC LIMIT 1
     `, [vehicle.plate_number.toUpperCase()]);
 

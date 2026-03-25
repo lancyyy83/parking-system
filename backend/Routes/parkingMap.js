@@ -55,9 +55,9 @@ router.get('/spaces', authenticateToken, async (req, res) => {
       LEFT JOIN test.parking_session ps ON s.current_session_id = ps.session_id
       LEFT JOIN test.vehicle v_session ON ps.vehicle_id = v_session.vehicle_id
       
-      -- 👉 THE FIX: Join reservation ONLY if it is Pending AND currently valid (start time within 30 mins)
+      -- 
       LEFT JOIN test.reservation r ON s.upcoming_reservation_id = r.reservation_id
-        AND r.status = 'Pending'
+        AND r.status = 'Active' 
         AND r.start_at <= NOW() + INTERVAL '30 minutes'
         AND r.end_at >= NOW()
       

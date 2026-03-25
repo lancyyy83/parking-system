@@ -83,12 +83,25 @@ router.post('/create', authenticateToken, async (req, res) => {
     await client.query('BEGIN');
 
     // 1. Check space availability
-    const spaceCheck = await client.query(
-      'SELECT status FROM test.parkingspace WHERE space_id = $1', [spaceId]
-    );
-    if (spaceCheck.rows.length === 0) throw new Error("Space not found.");
-    if (spaceCheck.rows[0].status !== 'Available') {
-      throw new Error("This space is no longer available.");
+
+    const spaceCheck = await client.query(`
+      SELECT ps.status, r.end_at 
+      FROM test.parkingspace ps
+      LEFT JOIN test.reservation r ON ps.upcoming_reservation_id = r.reservation_id
+      WHERE ps.space_id = $1
+    `, [spaceId]);
+
+    const space = spaceCheck.rows[0];
+
+    // If it's reserved, but the reservation has expired, ALLOW THE CHECK-IN!
+    if (space.status === 'Reserved' && space.end_at) {
+      const isExpired = new Date() > new Date(space.end_at);
+      if (!isExpired) {
+        throw new Error("This space is still actively reserved.");
+      }
+      // If it IS expired, the code just ignores the 'Reserved' status and continues!
+    } else if (space.status === 'Occupied') {
+      throw new Error("There is currently a car parked in this space.");
     }
 
     // 2. Upsert vehicle
@@ -217,6 +230,57 @@ router.patch('/cancel/:id', authenticateToken, async (req, res) => {
     res.status(500).json({ error: err.message });
   } finally {
     client.release();
+  }
+});
+
+/**
+ * GET RESERVATION BY PLATE (For Check-In Auto-Lock)
+ */
+router.get('/by-plate', authenticateToken, async (req, res) => {
+  const { plate } = req.query;
+
+  if (!plate) {
+    return res.status(400).json({ error: "Plate parameter is required" });
+  }
+
+  try {
+    // We strictly look for 'Active' status and check the 30-minute window
+    const query = `
+      SELECT 
+        r.reservation_id,
+        r.space_id,
+        r.start_at,
+        r.end_at AS end_time,
+        v.plate_number,
+        v.brand,
+        v.model,
+        v.color,
+        vt.type_name AS vehicle_type,
+        ps.space_code,
+        ps.lot_id
+      FROM test.reservation r
+      JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
+      LEFT JOIN test.vehicle_types vt ON v.type_id = vt.type_id
+      JOIN test.parkingspace ps ON r.space_id = ps.space_id
+      WHERE v.plate_number = $1 
+        AND r.status = 'Active' 
+        AND r.start_at <= NOW() + INTERVAL '30 minutes'
+        AND r.end_at >= NOW()
+      ORDER BY r.start_at ASC 
+      LIMIT 1
+    `;
+    
+    const result = await pool.query(query, [plate.toUpperCase()]);
+
+    if (result.rows.length > 0) {
+      res.json({ reservation: result.rows[0] });
+    } else {
+      // Return null instead of an error so the frontend knows it's just a normal walk-in
+      res.json({ reservation: null }); 
+    }
+  } catch (err) {
+    console.error("By-Plate Lookup Error:", err.message);
+    res.status(500).json({ error: "Failed to look up reservation" });
   }
 });
 
