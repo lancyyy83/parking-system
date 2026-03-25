@@ -5,7 +5,7 @@ const router = express.Router();
 
 router.use(async (req, res, next) => {
   try {
-    await pool.query('SET search_path TO test, public');
+    await pool.query("SET search_path TO test, public");
     next();
   } catch (err) {
     next(err);
@@ -13,12 +13,12 @@ router.use(async (req, res, next) => {
 });
 
 // Health check
-router.get('/health', (req, res) => {
-    res.json({ status: 'ok', message: 'API is running' })
-})
+router.get("/health", (req, res) => {
+  res.json({ status: "ok", message: "API is running" });
+});
 
 // GET Recent Payments (Overview)
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const query = `
       SELECT 
@@ -34,14 +34,16 @@ router.get('/', async (req, res) => {
     const result = await pool.query(query);
     return res.json(result.rows.length === 0 ? [] : result.rows);
   } catch (error) {
-    console.error('Database Error:', error);
-    return res.status(500).json({ error: 'Failed to fetch reports', details: error.message });
+    console.error("Database Error:", error);
+    return res
+      .status(500)
+      .json({ error: "Failed to fetch reports", details: error.message });
   }
 });
 
 // GET Financial Summary Stats
 // GET /api/financial/summary
-router.get('/summary', async (req, res) => {
+router.get("/summary", async (req, res) => {
   try {
     const statsQuery = `
       SELECT 
@@ -61,17 +63,18 @@ router.get('/summary', async (req, res) => {
     res.json({
       totalRevenue: parseFloat(row.total_revenue),
       cashCollected: parseFloat(row.cash_collected),
-      digitalPayments: parseFloat(row.total_revenue) - parseFloat(row.cash_collected),
-      pendingInvoices: row.pending_count
+      digitalPayments:
+        parseFloat(row.total_revenue) - parseFloat(row.cash_collected),
+      pendingInvoices: row.pending_count,
     });
   } catch (error) {
-    console.error('Stats Error:', error);
-    res.status(500).json({ error: 'Failed to fetch summary' });
+    console.error("Stats Error:", error);
+    res.status(500).json({ error: "Failed to fetch summary" });
   }
 });
 
 // GET Tenant Invoices
-router.get('/tenants', async (req,res) => {
+router.get("/tenants", async (req, res) => {
   try {
     const query = `
       SELECT 
@@ -90,13 +93,15 @@ router.get('/tenants', async (req,res) => {
     const result = await pool.query(query);
     return res.json(result.rows.length === 0 ? [] : result.rows);
   } catch (error) {
-    console.error('Database Error:', error);
-    return res.status(500).json({ error: 'Failed to fetch reports', details: error.message });
+    console.error("Database Error:", error);
+    return res
+      .status(500)
+      .json({ error: "Failed to fetch reports", details: error.message });
   }
 });
 
 // GET Active Tenants for Dropdown
-router.get('/tenants-list', async (req, res) => {
+router.get("/tenants-list", async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT tenant_id, name AS tenant_name 
@@ -106,23 +111,25 @@ router.get('/tenants-list', async (req, res) => {
     `);
     res.json(result.rows);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to load tenants' });
+    res.status(500).json({ error: "Failed to load tenants" });
   }
 });
 
 // POST Create New Invoice
-router.post('/', async (req, res) => {
+router.post("/", async (req, res) => {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query("BEGIN");
     const { tenant_id, billing_period, total } = req.body;
 
     if (!tenant_id || !total) {
-      throw new Error('Missing required fields: tenant_id or total');
+      throw new Error("Missing required fields: tenant_id or total");
     }
 
     // FIX: Ensure billing_period is never null for the DB constraint
-    const finalBillingPeriod = billing_period ? new Date(billing_period) : new Date();
+    const finalBillingPeriod = billing_period
+      ? new Date(billing_period)
+      : new Date();
 
     const invoiceQuery = `
       INSERT INTO test.invoice (tenant_id, billing_period, amount_due, status) 
@@ -134,15 +141,19 @@ router.post('/', async (req, res) => {
       tenant_id,
       finalBillingPeriod,
       Number(total),
-      'Unpaid' // Consistent casing for DB
+      "Unpaid", // Consistent casing for DB
     ]);
 
-    await client.query('COMMIT');
-    res.status(201).json({ success: true, invoice_id: result.rows[0].invoice_id });
+    await client.query("COMMIT");
+    res
+      .status(201)
+      .json({ success: true, invoice_id: result.rows[0].invoice_id });
   } catch (error) {
-    await client.query('ROLLBACK');
-    console.error('Invoice creation failed:', error);
-    res.status(500).json({ error: 'Failed to create invoice', details: error.message });
+    await client.query("ROLLBACK");
+    console.error("Invoice creation failed:", error);
+    res
+      .status(500)
+      .json({ error: "Failed to create invoice", details: error.message });
   } finally {
     client.release();
   }
