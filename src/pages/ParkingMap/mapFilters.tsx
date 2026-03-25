@@ -34,12 +34,6 @@ export const MapFilters = ({
         >
           <LayoutGrid size={18} /> Map View
         </button>
-        <button 
-          onClick={() => setViewMode('table')}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-sm transition-all ${viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-        >
-          <List size={18} /> List View
-        </button>
       </div>
 
       {/* Filters */}
@@ -79,10 +73,7 @@ export const MapFilters = ({
           <option value="occupied">Occupied</option>
           <option value="reserved">Reserved / Booked</option>
         </select>
-        
-        <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={onNewZoneClick} className="flex items-center gap-2 px-5 py-2 bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors shadow-sm font-bold text-sm">
-          <Plus size={16} /> New Zone
-        </motion.button>
+      
       </div>
     </div>
   );

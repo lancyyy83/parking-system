@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useMemo, useEffect } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { Car, Zap, Accessibility, ShieldAlert, Layers } from 'lucide-react';
 import { VehicleDetailsModal } from './VehicleDetailsModal';
 
@@ -14,25 +14,58 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
   const [highlightedZone, setHighlightedZone] = useState<string | null>(null);
   const [viewingVehicle, setViewingVehicle] = useState<any | null>(null);
 
+  // 👉 1. LIVE CLOCK: Updates every 60 seconds
+  const [currentTime, setCurrentTime] = useState(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 👉 2. DYNAMIC TIME FILTER: Overrides status based on the current time
+  const processedSlots = useMemo(() => {
+    return slots.map(slot => {
+      let displayStatus = slot.status;
+
+      if (displayStatus?.toLowerCase() === 'reserved' && slot.time_log) {
+        const startTime = new Date(slot.time_log);
+        const endTime = slot.end_time ? new Date(slot.end_time) : null;
+        
+        // 30 minute buffer before the reservation starts
+        const earlyBuffer = new Date(startTime.getTime() - 30 * 60000);
+
+        if (currentTime < earlyBuffer) {
+          // Too early! Show as Available for walk-ins right now.
+          displayStatus = 'Available';
+        } else if (endTime && currentTime > endTime) {
+          // The reservation expired. Free up the space.
+          displayStatus = 'Available';
+        }
+      }
+
+      // Return the slot with the dynamically calculated status
+      return { ...slot, status: displayStatus };
+    });
+  }, [slots, currentTime]);
+
   const uniqueZones = useMemo(() => {
     const zoneMap = new Map<string, string>();
-    slots.forEach(s => {
+    processedSlots.forEach(s => {
       const zName = s.zone_name || 'General Zone';
       const zColor = s.color_code || '#cbd5e1'; 
       if (!zoneMap.has(zName)) zoneMap.set(zName, zColor);
     });
     return Array.from(zoneMap.entries()).map(([name, color]) => ({ name, color }));
-  }, [slots]);
+  }, [processedSlots]);
 
   const groupedSlots = useMemo(() => {
     const groups: Record<string, any[]> = {};
-    slots.forEach(s => {
+    processedSlots.forEach(s => {
       const zName = s.zone_name || 'General Zone';
       if (!groups[zName]) groups[zName] = [];
       groups[zName].push(s);
     });
     return groups;
-  }, [slots]);
+  }, [processedSlots]);
 
   const getStatusColor = (status: string) => {
     switch(status?.toLowerCase()) {
@@ -63,14 +96,14 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
             {lot?.name || 'Loading Lot...'}
           </h2>
           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
-            Displaying {slots.length} bays across {uniqueZones.length} zones
+            Displaying {processedSlots.length} bays across {uniqueZones.length} zones
           </p>
         </div>
         <div className="flex gap-2">
            <div className="px-4 py-2 bg-slate-50 rounded-lg border border-slate-200 text-center flex items-center gap-3">
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Available</p>
               <p className="text-xl font-black text-emerald-500 leading-none">
-                {slots.filter(s => s.status?.toLowerCase() === 'available').length}
+                {processedSlots.filter(s => s.status?.toLowerCase() === 'available').length}
               </p>
            </div>
            
@@ -78,14 +111,14 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
            <div className="px-4 py-2 bg-orange-50 rounded-lg border border-orange-200 text-center flex items-center gap-3">
               <p className="text-[9px] font-black text-orange-400 uppercase tracking-tighter">Reserved</p>
               <p className="text-xl font-black text-orange-500 leading-none">
-                {slots.filter(s => s.status?.toLowerCase() === 'reserved').length}
+                {processedSlots.filter(s => s.status?.toLowerCase() === 'reserved').length}
               </p>
            </div>
 
            <div className="px-4 py-2 bg-rose-50 rounded-lg border border-rose-200 text-center flex items-center gap-3">
               <p className="text-[9px] font-black text-rose-400 uppercase tracking-tighter">Occupied</p>
               <p className="text-xl font-black text-rose-500 leading-none">
-                {slots.filter(s => s.status?.toLowerCase() === 'occupied').length}
+                {processedSlots.filter(s => s.status?.toLowerCase() === 'occupied').length}
               </p>
            </div>
         </div>
@@ -122,7 +155,7 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
       )}
       {/* GRID AREA */}
       <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scroll relative">
-        {slots.length === 0 ? (
+        {processedSlots.length === 0 ? (
           <div className="py-12 text-center text-slate-400 italic flex flex-col items-center">
             <Layers size={32} className="mb-3 opacity-20" />
             No parking spaces found matching the current filters.
@@ -153,12 +186,10 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
                         <button
                           key={slot.space_id}
                           onClick={() => {
-                            // 1. Always call the parent handler first
+                            // 1. Pass the dynamically updated slot, NOT the old slot
                             handleSlotClick(slot);
 
                             // 2. MODAL LOGIC: 
-                            // Only show the info modal if the slot is NOT the one we are currently trying to select
-                            // and it is occupied or reserved by someone else.
                             const isOccupied = slot.status?.toLowerCase() === 'occupied';
                             const isReservedBySomeoneElse = slot.status?.toLowerCase() === 'reserved' && !isSelected;
 

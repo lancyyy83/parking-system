@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout'
 import PageWrapper from '@/components/PageWrapper';
-import { History, Users, Shield, Settings as SettingsIcon, ArrowRight, ClipboardClock, Map } from 'lucide-react';
+import { History, Users, Shield, Settings as SettingsIcon, ArrowRight, ClipboardClock, Map, Car, Plus } from 'lucide-react';
 
 
 const Settings = () => {
@@ -148,6 +148,48 @@ const navigate = useNavigate();
                   <ArrowRight className="w-5 h-5 ml-3" />
                 </Link>
               </div>
+            </div>  
+            
+            {/* Vehicle Types Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow flex flex-col h-full">
+
+              <div className="flex-1">
+
+                {/* Header */}
+                <div className="flex items-start justify-between mb-6">
+                  <div className="flex items-center space-x-4">
+                    <div className="p-3 bg-sky-50 rounded-xl">
+                      <Car className="w-8 h-8 text-sky-600" />
+                    </div>
+
+                    <h2 className="text-2xl font-semibold text-gray-800">
+                      Vehicle Types
+                    </h2>
+                  </div>
+
+                  <SettingsIcon className="w-5 h-5 text-gray-400" />
+                </div>
+
+                {/* Description */}
+                <p className="text-gray-600 text-base mb-8 leading-relaxed">
+                  Manage vehicle classifications used for parking rates such as cars, motorcycles, vans, and trucks.
+                </p>
+
+              </div>
+
+              {/* Buttons */}
+              <div className="mt-auto space-y-3">
+
+                {/* VIEW LIST */}
+                <Link
+                  to="/settings/vehicle-types/add"
+                  className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center w-full justify-center"
+                >
+                  View Vehicle Types
+                  <ArrowRight className="w-5 h-5 ml-3" />
+                </Link>
+              </div>
+
             </div>
 
             {/* Parking Lot Card */}

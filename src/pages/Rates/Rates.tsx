@@ -241,7 +241,7 @@ const fetchRates = async () => {
                     if (el) cardRefs.current.set(rate.rate_id, el);
                     else cardRefs.current.delete(rate.rate_id);
                   }}
-                  className={`group relative bg-white rounded-3xl shadow-lg border-2 transition-all duration-300 overflow-hidden `}
+                  className={`group relative bg-white rounded-3xl shadow-lg transition-all duration-300 overflow-hidden `}
                 >
                   {/* Gradient Header Bar */}
                   <div className={`absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${gradientColor}`}></div>
