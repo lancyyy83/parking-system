@@ -4,7 +4,33 @@ import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
-// SEARCH VEHICLES
+// 1. NEW: Check if vehicle is already parked
+router.get('/active-status', authenticateToken, async (req, res) => {
+  const { plate } = req.query;
+  if (!plate) return res.json({ isParked: false });
+
+  try {
+    const result = await pool.query(`
+      SELECT ps.space_code 
+      FROM test.parkingspace ps
+      JOIN test.parking_session sess ON ps.current_session_id = sess.session_id
+      JOIN test.vehicle v ON sess.vehicle_id = v.vehicle_id
+      WHERE v.plate_number = $1 AND ps.status = 'Occupied'
+      LIMIT 1
+    `, [plate.toUpperCase()]);
+
+    if (result.rows.length > 0) {
+      return res.json({ isParked: true, spaceCode: result.rows[0].space_code });
+    }
+    
+    return res.json({ isParked: false });
+  } catch (err) {
+    console.error("Active Status Check Error:", err.message);
+    res.status(500).json({ error: 'Failed to check active status' });
+  }
+});
+
+// 2. SEARCH VEHICLES
 router.get('/vehicles', authenticateToken, async (req, res) => {
   const { plate } = req.query;
   try {
@@ -20,13 +46,62 @@ router.get('/vehicles', authenticateToken, async (req, res) => {
   }
 });
 
-// MANUAL CHECK-IN (Updated to handle Reservations)
+// 3. MANUAL CHECK-IN (With Strict Gatekeeper)
 router.post('/event', authenticateToken, async (req, res) => {
   const { vehicle, space_id, reservation_id } = req.body; 
+  let active_reservation_id = reservation_id; // Allow reassignment
   const client = await pool.connect();
   
   try {
     await client.query('BEGIN');
+
+    // 👉 GATEKEEPER 1: Is the car already parked inside?
+    const checkActive = await client.query(`
+      SELECT ps.space_code 
+      FROM test.parkingspace ps
+      JOIN test.parking_session sess ON ps.current_session_id = sess.session_id
+      JOIN test.vehicle v ON sess.vehicle_id = v.vehicle_id
+      WHERE v.plate_number = $1 AND ps.status = 'Occupied'
+      LIMIT 1
+    `, [vehicle.plate_number.toUpperCase()]);
+
+    if (checkActive.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ 
+        error: `Vehicle ${vehicle.plate_number} is already checked in at bay ${checkActive.rows[0].space_code}.` 
+      });
+    }
+
+    // 👉 GATEKEEPER 2: STRICT RESERVATION TIME LOCK (Updated for Future Reservations)
+    const reservationCheck = await client.query(`
+      SELECT r.reservation_id, r.start_at 
+      FROM test.reservation r
+      JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
+      WHERE v.plate_number = $1 
+      AND r.status = 'Pending'
+      AND r.start_at <= NOW() + INTERVAL '30 minutes' -- 👈 THIS IS THE CRUCIAL NEW LINE
+      ORDER BY r.start_at ASC LIMIT 1
+    `, [vehicle.plate_number.toUpperCase()]);
+
+    if (reservationCheck.rows.length > 0) {
+      const startTime = new Date(reservationCheck.rows[0].start_at);
+      const now = new Date();
+      const bufferTime = new Date(startTime.getTime() - 30 * 60000); // 30 mins buffer
+
+      // If they try to check in too early, the database REJECTS it.
+      if (now < bufferTime) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ 
+          error: `Reservation lock active. Entry is only allowed starting at ${bufferTime.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}.` 
+        });
+      }
+      
+      // Auto-attach the reservation ID if the frontend missed it due to a race condition
+      if (!active_reservation_id) {
+          active_reservation_id = reservationCheck.rows[0].reservation_id;
+      }
+    }
+    // 👈 END GATEKEEPERS
 
     // 1. Resolve Vehicle Type ID
     const typeRes = await client.query(
@@ -67,10 +142,10 @@ router.post('/event', authenticateToken, async (req, res) => {
     );
 
     // 5. IF RESERVATION EXISTS: Mark it as Completed
-    if (reservation_id) {
+    if (active_reservation_id) {
       await client.query(
         "UPDATE test.reservation SET status = 'Completed' WHERE reservation_id = $1",
-        [reservation_id]
+        [active_reservation_id]
       );
     }
 
@@ -85,10 +160,9 @@ router.post('/event', authenticateToken, async (req, res) => {
   }
 });
 
-// GET ALL VEHICLE TYPES
+// 4. GET ALL VEHICLE TYPES
 router.get('/vehicle-types', authenticateToken, async (req, res) => {
   try {
-    // Aliasing type_name to 'name' to match what the frontend CheckIn.tsx expects
     const result = await pool.query(`
       SELECT type_id, type_name AS name 
       FROM test.vehicle_types 

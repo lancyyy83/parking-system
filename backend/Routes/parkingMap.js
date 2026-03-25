@@ -39,6 +39,7 @@ router.get('/spaces', authenticateToken, async (req, res) => {
         s.space_type, 
         s.status, 
         s.lot_id, 
+        s.dedicated_vehicle_type_id,
         z.name AS zone_name,
         z.color_code,
         -- NEW: IF occupied grab session plate, IF reserved grab reservation plate
@@ -77,6 +78,7 @@ router.get('/active-sessions', authenticateToken, async (req, res) => {
           s.space_type, 
           s.status, 
           s.lot_id, 
+          s.dedicated_vehicle_type_id,
           z.name AS zone_name,
           z.color_code,
           v.plate_number,    -- THIS IS WHAT THE MODAL NEEDS
