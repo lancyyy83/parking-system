@@ -182,7 +182,7 @@ const navigate = useNavigate();
                   to="/settings/zones"
                   className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center w-full justify-center"
                 >
-                  Manage Zones
+                  Manage Lots
                   <ArrowRight className="w-5 h-5 ml-3" />
                 </Link>
               </div>

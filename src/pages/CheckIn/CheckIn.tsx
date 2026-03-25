@@ -1,14 +1,13 @@
-import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
-import { Car, Printer, Bike, Truck, Caravan, Check, Camera, ChevronDown, MapPin, ShieldCheck, Loader2, CalendarDays, Clock, Ticket, Bus } from 'lucide-react';
+import { Car, Printer, Bike, Truck, Check, Camera, ChevronDown, MapPin, ShieldCheck, Loader2, Ticket, Bus, AlertTriangle, ChevronLeft, ChevronRight, UserRoundCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Modal from '../../components/Modal';
 import { Button } from "@/components/ui/button";
 import PrintingModal from '@/components/PrintingModal';
 import PlateDetectionCamera from '../../components/PlateDetectionCamera';
-import  { ParkingGridView } from '../ParkingMap/ParkingGridView';
+import { ParkingGridView } from '../ParkingMap/ParkingGridView';
 
 interface VehicleInfo {
   vehicleType: string;
@@ -16,6 +15,11 @@ interface VehicleInfo {
   brand: string;
   model: string;
   color: string;
+}
+
+interface VehicleTypeObj {
+  type_id: number;
+  type_name: string;
 }
 
 const CheckIn = () => {
@@ -33,12 +37,17 @@ const CheckIn = () => {
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // NEW: State for the Custom ADA/Physician Modal
+  const [pendingSpecialSpace, setPendingSpecialSpace] = useState<{id: number, code: string, type: string} | null>(null);
+
   const [vehicleInfo, setVehicleInfo] = useState<VehicleInfo>({
     vehicleType: 'Car', plateNumber: '', brand: '', model: '', color: '',
   });
 
   const [parkingLots, setParkingLots] = useState<any[]>([]);
+  const [vehicleTypesList, setVehicleTypesList] = useState<VehicleTypeObj[]>([]);
   const [dynamicVehicleTypes, setDynamicVehicleTypes] = useState<string[]>(['Motorcycle', 'Car', 'Van', 'Truck', 'Ambulance']);
+  
   const [selectedSpaceId, setSelectedSpaceId] = useState<number | null>(null);
   const [selectedSlotCode, setSelectedSlotCode] = useState<string>('');
   const [plateError, setPlateError] = useState('');
@@ -51,35 +60,101 @@ const CheckIn = () => {
   const isPlateValid = vehicleInfo.plateNumber.trim().length > 0 && !plateError;
   const isReadyToConfirm = isPlateValid && selectedSpaceId !== null;
 
-  // 1. LOAD DATA
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const token = sessionStorage.getItem('token');
-        const headers = { 'Authorization': `Bearer ${token}` };
-        const [lotsRes, spacesRes, typesRes] = await Promise.all([
-          fetch(`${MAP_PATH}/parkinglots`, { headers }),
-          fetch(`${MAP_PATH}/spaces`, { headers }),
-          fetch(`${CHECKIN_PATH}/vehicle-types`, { headers }).catch(() => null)
-        ]);
+  // --- TAB SCROLLING LOGIC ---
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
 
-        const lots = await lotsRes.json();
-        const spaces = await spacesRes.json();
-        const merged = lots.map((lot: any) => ({
-          ...lot, spaces: spaces.filter((s: any) => s.lot_id === lot.lot_id)
-        }));
-        
-        setParkingLots(merged || []);
-        if (merged.length > 0) setActiveLotTab(merged[0].lot_id);
-
-        if (typesRes && typesRes.ok) {
-          const typesData = await typesRes.json();
-          if (typesData.length > 0) setDynamicVehicleTypes(typesData.map((t: any) => t.name || t.vehicle_type));
-        }
-      } catch (err) { console.error('Failed to load data', err); }
-    };
-    loadData();
+  const checkScroll = useCallback(() => {
+    if (tabsRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = tabsRef.current;
+      setCanScrollLeft(scrollLeft > 0);
+      // Math.ceil prevents floating point rounding errors from hiding the right arrow too early
+      setCanScrollRight(Math.ceil(scrollLeft + clientWidth) < scrollWidth);
+    }
   }, []);
+
+  useEffect(() => {
+    checkScroll();
+    window.addEventListener('resize', checkScroll);
+    return () => window.removeEventListener('resize', checkScroll);
+  }, [checkScroll, parkingLots]);
+
+  const scrollTabs = (direction: 'left' | 'right') => {
+    if (tabsRef.current) {
+      const scrollAmount = 250; // Distance to jump per click
+      tabsRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+      // Check limits slightly after animation completes
+      setTimeout(checkScroll, 350); 
+    }
+  };
+
+  // --- 1. LOAD DATA ---
+  const loadData = useCallback(async () => {
+    try {
+      const token = sessionStorage.getItem('token');
+      const headers = { 'Authorization': `Bearer ${token}` };
+      
+      const [lotsRes, spacesRes, typesRes] = await Promise.all([
+        fetch(`${MAP_PATH}/parkinglots`, { headers }),
+        fetch(`${MAP_PATH}/spaces`, { headers }),
+        fetch(`${CHECKIN_PATH}/facility/vehicle-types`, { headers }).catch(() => null)
+      ]);
+
+      const lots = lotsRes.ok ? await lotsRes.json() : [];
+      const spaces = spacesRes.ok ? await spacesRes.json() : [];
+      
+      const merged = Array.isArray(lots) ? lots.map((lot: any) => ({
+        ...lot, 
+        spaces: Array.isArray(spaces) ? spaces.filter((s: any) => s.lot_id === lot.lot_id) : []
+      })) : [];
+      
+      setParkingLots(merged);
+      if (merged.length > 0 && activeLotTab === null) {
+          setActiveLotTab(merged[0].lot_id);
+      }
+
+      if (typesRes && typesRes.ok) {
+        const typesData = await typesRes.json();
+        const vData = typesData.data || [];
+        setVehicleTypesList(vData);
+        if (vData.length > 0) setDynamicVehicleTypes(vData.map((t: any) => t.type_name));
+      }
+    } catch (err) { 
+      console.error('Failed to load data', err); 
+    }
+  }, [activeLotTab, CHECKIN_PATH, MAP_PATH]);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  // --- 2. FILTERING LOGIC ---
+  const processedLotsData = useMemo(() => {
+    const selectedTypeId = vehicleTypesList.find(t => t.type_name === vehicleInfo.vehicleType)?.type_id;
+    const selectedTypeIdNum = selectedTypeId ? Number(selectedTypeId) : null;
+
+    return parkingLots.map(lot => {
+      const validSpaces = (lot.spaces || []).filter((s: any) => {
+        if (isReservedFlow) return s.space_id === reservedSpaceId;
+        
+        const isAvailable = (s.status || '').toLowerCase() === 'available';
+        const isAllowedType = ['General', 'Reserved', 'EV', 'Physician', 'ADA', 'PWD'].includes(s.space_type);
+        
+        const dedicatedIdNum = s.dedicated_vehicle_type_id ? Number(s.dedicated_vehicle_type_id) : null;
+        const matchesVehicleConstraint = !dedicatedIdNum || dedicatedIdNum === selectedTypeIdNum;
+        
+        return isAvailable && isAllowedType && matchesVehicleConstraint;
+      });
+
+      return { 
+        ...lot, 
+        availableSpaces: validSpaces, 
+        availableCount: validSpaces.length 
+      };
+    });
+  }, [parkingLots, vehicleInfo.vehicleType, isReservedFlow, reservedSpaceId, vehicleTypesList]);
 
   const getVehicleIcon = (type: string) => {
     const t = type.toLowerCase();
@@ -89,7 +164,7 @@ const CheckIn = () => {
     return <Car size={24} className="mb-1" />;
   };
 
-  // 2. AUTO-GRAB LOGIC
+  // --- 3. AUTO-GRAB LOGIC ---
   const handlePlateLookup = async (plateToSearch?: string) => {
     const plate = plateToSearch || vehicleInfo.plateNumber.trim();
     if (!plate) return;
@@ -97,29 +172,56 @@ const CheckIn = () => {
     try {
       const headers = { 'Authorization': `Bearer ${sessionStorage.getItem('token')}` };
       
-      // 1. Check for Active Reservations first
-      const resResp = await fetch(`/api/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
-      
-      if (resResp.ok) {
-        const { reservation: r } = await resResp.json();
-        if (r) {
-          setVehicleInfo({
-            vehicleType: r.vehicle_type || 'Car',
-            plateNumber: r.plate_number,
-            brand: r.brand || '',
-            model: r.model || '',
-            color: r.color || '',
-          });
-          setReservedReservationId(r.reservation_id);
-          setReservedSpaceId(r.space_id);
-          setSelectedSpaceId(r.space_id);
-          setSelectedSlotCode(r.space_code || '');
+      const activeCheckRes = await fetch(`${CHECKIN_PATH}/active-status?plate=${encodeURIComponent(plate)}`, { headers }).catch(() => null);
+      if (activeCheckRes && activeCheckRes.ok) {
+        const { isParked, spaceCode } = await activeCheckRes.json();
+        if (isParked) {
+          setErrorMessage(`Vehicle ${plate} is already inside occupying bay ${spaceCode || 'Unknown'}.`);
+          setShowErrorModal(true);
+          setVehicleInfo(prev => ({ ...prev, plateNumber: '' })); 
           setIsLoadingDetails(false);
-          return; // Stop here if reservation found
+          return;
         }
       }
 
-      // 2. If no reservation, lookup vehicle history to auto-fill details
+      const resResp = await fetch(`/api/reservations/by-plate?plate=${encodeURIComponent(plate)}`, { headers });
+      
+      if (resResp.ok) {
+        const data = await resResp.json();
+        const r = data?.reservation;
+        
+        if (r) {
+          const now = new Date();
+          const startTime = new Date(r.start_at); 
+          const endTime = r.end_time ? new Date(r.end_time) : null;
+          const earlyBuffer = new Date(startTime.getTime() - 30 * 60000); 
+
+          if (now < earlyBuffer) {
+            console.log("Future reservation detected. Treating as standard walk-in.");
+          } else if (endTime && now > endTime) {
+            setErrorMessage(`Reservation expired at ${endTime.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}.`);
+            setShowErrorModal(true);
+            setVehicleInfo(prev => ({ ...prev, plateNumber: '' })); 
+            setIsLoadingDetails(false);
+            return;
+          } else {
+            setVehicleInfo({
+              vehicleType: r.vehicle_type || 'Car',
+              plateNumber: r.plate_number,
+              brand: r.brand || '',
+              model: r.model || '',
+              color: r.color || '',
+            });
+            setReservedReservationId(r.reservation_id);
+            setReservedSpaceId(r.space_id);
+            setSelectedSpaceId(r.space_id);
+            setSelectedSlotCode(r.space_code || '');
+            setIsLoadingDetails(false);
+            return; 
+          }
+        }
+      }
+      
       const vehResp = await fetch(`${CHECKIN_PATH}/vehicles?plate=${encodeURIComponent(plate)}`, { headers });
       if (vehResp.ok) {
         const vehData = await vehResp.json();
@@ -141,26 +243,11 @@ const CheckIn = () => {
     }
   };
 
-  // 3. FILTER LOTS
-  const filteredLots = useMemo(() => {
-    const isMoto = vehicleInfo.vehicleType.toLowerCase().includes('motor');
-    const allowedCategories = isMoto ? ['General'] : ['General', 'Reserved', 'EV', 'Physician', 'PWD'];
-    return parkingLots.map(lot => {
-      let validSpaces = isReservedFlow 
-        ? (lot.spaces || []).filter((s: any) => s.space_id === reservedSpaceId)
-        : (lot.spaces || []).filter((s: any) => (s.status || '').toLowerCase() === 'available' && allowedCategories.includes(s.space_type));
-      return { ...lot, spaces: validSpaces };
-    }).filter(lot => lot.spaces.length > 0);
-  }, [parkingLots, vehicleInfo.vehicleType, isReservedFlow, reservedSpaceId]);
-
-  const selectedLotName = parkingLots.find(l => l.spaces?.some((s:any) => s.space_id === selectedSpaceId))?.name || 'Unknown Lot';
-
-  // 4. RESET BAY IF TYPE CHANGES
   useEffect(() => {
     if (!isReservedFlow) { setSelectedSpaceId(null); setSelectedSlotCode(''); }
   }, [vehicleInfo.vehicleType, isReservedFlow]);
 
-  // 5. SUBMIT HANDLER
+  // --- 4. SUBMIT AND REFRESH HANDLER ---
   const confirmCheckIn = async () => {
     if (!isReadyToConfirm) return;
     setIsSubmitting(true);
@@ -168,23 +255,40 @@ const CheckIn = () => {
       const token = sessionStorage.getItem('token'); 
       const payload = {
         vehicle: {
-          plate_number: vehicleInfo.plateNumber.toUpperCase(), vehicle_type: vehicleInfo.vehicleType, brand: vehicleInfo.brand, model: vehicleInfo.model, color: vehicleInfo.color,
+          plate_number: vehicleInfo.plateNumber.toUpperCase(), 
+          vehicle_type: vehicleInfo.vehicleType, 
+          brand: vehicleInfo.brand, 
+          model: vehicleInfo.model, 
+          color: vehicleInfo.color,
         },
-        space_id: selectedSpaceId, reservation_id: reservedReservationId,
+        space_id: selectedSpaceId, 
+        reservation_id: reservedReservationId,
       };
 
       const res = await fetch(`${CHECKIN_PATH}/event`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': token ? `Bearer ${token}` : '' }, body: JSON.stringify(payload),
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, 
+        body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save check-in');
+      if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Failed to save check-in');
+      }
+      
       setShowTicketModal(true);
+      await loadData(); 
+      
     } catch (err: any) {
       setErrorMessage(err.message || 'Server error during check-in.');
       setShowErrorModal(true);
-    } finally { setIsSubmitting(false); }
+    } finally { 
+      setIsSubmitting(false); 
+    }
   };
+
+  const selectedLotName = parkingLots.find(l => l.spaces?.some((s:any) => s.space_id === selectedSpaceId))?.name || 'Unknown Lot';
+  const currentLot = parkingLots.find(l => l.lot_id === activeLotTab);
 
   function resetFormFields() {
     setVehicleInfo({ vehicleType: dynamicVehicleTypes[0] || 'Car', plateNumber: '', brand: '', model: '', color: '' });
@@ -194,10 +298,7 @@ const CheckIn = () => {
   return (
     <Layout>
       <PageWrapper>
-      {/* Removed the large pb-24 since we no longer have a sticky footer covering content */}
       <div className="w-full h-full flex flex-col pb-8">
-
-        {/* SPLIT DASHBOARD LAYOUT */}
         <div className="flex flex-col lg:flex-row gap-6">
           
           {/* LEFT PANEL: DATA ENTRY */}
@@ -266,7 +367,6 @@ const CheckIn = () => {
           {/* RIGHT PANEL: BAY SELECTION */}
           <div className="flex-1 bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden flex flex-col relative min-h-0">
             
-            {/* Right Panel Header */}
             <div className="bg-slate-900 text-white p-6 flex items-center justify-between z-20 shrink-0 shadow-md">
                <div className="flex items-center gap-3">
                  <MapPin className="text-emerald-400" size={24} />
@@ -291,48 +391,94 @@ const CheckIn = () => {
               </div>
             ) : (
               <div className="flex-1 flex flex-col bg-slate-50 min-h-0">
-                {/* Horizontal Tabs for Lots */}
-                <div className="flex overflow-x-auto bg-white border-b border-slate-200 custom-scroll shadow-sm z-10 shrink-0">
-                  {parkingLots.map(lot => (
-                    <button
-                      key={lot.lot_id} onClick={() => setActiveLotTab(lot.lot_id)}
-                      className={`px-6 py-4 font-bold text-sm whitespace-nowrap border-b-4 transition-all ${
-                        activeLotTab === lot.lot_id ? 'border-primary text-primary bg-blue-50/50' : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                      }`}
+                {/* --- SCROLLABLE TABS SECTION --- */}
+                <div className="relative bg-white border-b border-slate-200 shrink-0 flex items-center group">
+                  
+                  {/* Left Scroll Arrow */}
+                  {canScrollLeft && (
+                    <button 
+                      onClick={() => scrollTabs('left')} 
+                      className="absolute left-0 z-10 p-2 h-full bg-gradient-to-r from-white via-white to-transparent flex items-center text-slate-400 hover:text-primary transition-colors"
                     >
-                      {lot.name} <span className="ml-2 bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full text-[10px]">{lot.spaces?.length || 0}</span>
+                       <ChevronLeft size={24} className="bg-white rounded-full shadow-sm" />
                     </button>
-                  ))}
+                  )}
+
+                  <div 
+                    ref={tabsRef} 
+                    onScroll={checkScroll} 
+                    className="flex overflow-x-auto no-scrollbar custom-scroll scroll-smooth flex-1"
+                  >
+                    {processedLotsData.map(lot => (
+                      <button
+                        key={lot.lot_id} onClick={() => setActiveLotTab(lot.lot_id)}
+                        className={`group px-6 py-4 flex items-center gap-2 whitespace-nowrap border-b-4 transition-all ${
+                          activeLotTab === lot.lot_id ? 'border-primary text-primary bg-blue-50/30' : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="font-bold text-sm">{lot.name}</span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                          activeLotTab === lot.lot_id ? 'bg-primary text-white' : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {lot.availableCount}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Right Scroll Arrow */}
+                  {canScrollRight && (
+                    <button 
+                      onClick={() => scrollTabs('right')} 
+                      className="absolute right-0 z-10 p-2 h-full bg-gradient-to-l from-white via-white to-transparent flex items-center text-slate-400 hover:text-primary transition-colors"
+                    >
+                       <ChevronRight size={24} className="bg-white rounded-full shadow-sm" />
+                    </button>
+                  )}
                 </div>
 
-                {/* THE NEW SHARED MAP COMPONENT */}
                 <div className="flex-1 relative overflow-hidden">
                   {parkingLots.find(l => l.lot_id === activeLotTab) && (
-                    <ParkingGridView 
-                      lot={parkingLots.find(l => l.lot_id === activeLotTab)}
-                      slots={parkingLots.find(l => l.lot_id === activeLotTab)?.spaces || []}
-                      selectedSpaceId={selectedSpaceId}
-                      handleSlotClick={(slot) => {
-                         // Validation: Prevent clicking occupied spaces
-                         if (slot.status?.toLowerCase() !== 'available') {
-                            setErrorMessage(`Bay ${slot.space_code} is currently ${slot.status}. Please select an Available bay.`);
-                            setShowErrorModal(true);
-                            return;
-                         }
+                <ParkingGridView 
+                  lot={currentLot}
+                  slots={currentLot?.spaces || []}
+                  selectedSpaceId={selectedSpaceId}
+                  handleSlotClick={(slot) => {
+                      // 1. STRICT OCCUPIED CHECK
+                      if (slot.status?.toLowerCase() !== 'available') {
+                          setErrorMessage(`Bay ${slot.space_code} is currently ${slot.status || 'Occupied'}. Please select an empty bay.`);
+                          setShowErrorModal(true);
+                          return; 
+                      }
 
-                         // Validation: Prevent clicking invalid space types for the vehicle
-                         const isMoto = vehicleInfo.vehicleType.toLowerCase().includes('motor');
-                         const allowedCategories = isMoto ? ['General'] : ['General', 'Reserved', 'EV', 'Physician', 'PWD'];
-                         if (!allowedCategories.includes(slot.space_type)) {
-                            setErrorMessage(`A ${vehicleInfo.vehicleType} cannot be parked in a ${slot.space_type} bay.`);
-                            setShowErrorModal(true);
-                            return;
-                         }
+                      // 2. STRICT VEHICLE TYPE CONSTRAINT CHECK
+                      const selectedTypeId = vehicleTypesList?.find(t => t.type_name === vehicleInfo.vehicleType)?.type_id;
+                      
+                      const dedicatedId = slot.dedicated_vehicle_type_id ? Number(slot.dedicated_vehicle_type_id) : null;
+                      const currentId = selectedTypeId ? Number(selectedTypeId) : null;
 
-                         setSelectedSpaceId(slot.space_id); 
-                         setSelectedSlotCode(slot.space_code);
-                      }}
-                    />
+                      if (dedicatedId !== null && dedicatedId !== currentId) {
+                          const requiredTypeName = vehicleTypesList?.find(t => t.type_id === dedicatedId)?.type_name || 'another vehicle class';
+                          setErrorMessage(`Vehicle mismatch! Bay ${slot.space_code} is explicitly reserved for ${requiredTypeName}s. You are trying to park a ${vehicleInfo.vehicleType}.`);
+                          setShowErrorModal(true);
+                          return; 
+                      }
+
+                      // 3. ADA / PHYSICIAN CUSTOM MODAL (Replaces window.confirm)
+                      if (slot.space_type === 'ADA' || slot.space_type === 'PWD' || slot.space_type === 'Physician') {
+                          setPendingSpecialSpace({
+                            id: slot.space_id,
+                            code: slot.space_code,
+                            type: slot.space_type
+                          });
+                          return; // Stop here, wait for Modal confirmation
+                      }
+
+                      // 4. SUCCESSFUL NORMAL SELECTION
+                      setSelectedSpaceId(slot.space_id); 
+                      setSelectedSlotCode(slot.space_code);
+                  }}
+                />
                   )}
                 </div>
               </div>
@@ -340,7 +486,7 @@ const CheckIn = () => {
           </div>
         </div>
 
-        {/* BOTTOM ACTION BAR (Now part of the document flow, sitting cleanly below the panels) */}
+        {/* BOTTOM ACTION BAR */}
         <div className="mt-6 bg-white border border-slate-200 p-6 rounded-3xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-6">
              <div className="hidden sm:block">
@@ -356,7 +502,7 @@ const CheckIn = () => {
           
           <button 
              onClick={confirmCheckIn} 
-             disabled={!isReadyToConfirm || isSubmitting}
+             disabled={!isReadyToConfirm || isSubmitting || isLoadingDetails}
              className="w-full sm:w-auto px-12 py-4 rounded-2xl font-black text-lg transition-all flex items-center justify-center gap-3 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none bg-emerald-500 hover:bg-emerald-600 text-white shadow-xl shadow-emerald-500/20 active:scale-95"
           >
              {isSubmitting ? <Loader2 className="animate-spin" size={24} /> : <Check size={24} strokeWidth={3} />}
@@ -366,7 +512,45 @@ const CheckIn = () => {
 
       </div>
 
-      {/* TICKET / SUCCESS MODAL */}
+      {/* --- MODALS --- */}
+
+      {/* 1. ADA / PHYSICIAN CONFIRMATION MODAL */}
+      <Modal isOpen={!!pendingSpecialSpace} onClose={() => setPendingSpecialSpace(null)} size="sm">
+        <div className="p-6 text-center">
+          <div className="w-16 h-16 bg-amber-100 text-amber-500 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+            <UserRoundCheck size={32} />
+          </div>
+          <h3 className="text-xl font-black text-slate-800 mb-2 uppercase tracking-wide">
+            {pendingSpecialSpace?.type === 'Physician' ? 'Physician' : 'ADA'} Space Selected
+          </h3>
+          <p className="text-slate-600 mb-6 text-sm font-medium">
+            Bay <span className="font-black text-slate-800 bg-slate-100 px-2 py-0.5 rounded">{pendingSpecialSpace?.code}</span> is strictly reserved for {pendingSpecialSpace?.type === 'Physician' ? 'Authorized Medical Personnel' : 'Persons with Disabilities'}.<br/><br/>
+            Has the driver presented a valid {pendingSpecialSpace?.type === 'Physician' ? 'Medical ID' : 'PWD ID'}?
+          </p>
+          <div className="flex gap-3">
+            <button 
+              onClick={() => setPendingSpecialSpace(null)} 
+              className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors"
+            >
+              Cancel
+            </button>
+            <button 
+              onClick={() => {
+                if (pendingSpecialSpace) {
+                  setSelectedSpaceId(pendingSpecialSpace.id);
+                  setSelectedSlotCode(pendingSpecialSpace.code);
+                }
+                setPendingSpecialSpace(null);
+              }} 
+              className="flex-1 py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 shadow-md shadow-amber-500/20 transition-colors"
+            >
+              Verify & Assign
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* 2. TICKET / SUCCESS MODAL */}
       <Modal isOpen={showTicketModal} onClose={resetFormFields} size="md">
         <div className="bg-slate-50 rounded-2xl overflow-hidden">
           <div className="bg-emerald-500 p-6 text-center text-white relative overflow-hidden">
@@ -386,7 +570,7 @@ const CheckIn = () => {
                <p className="text-sm font-bold text-slate-500 mt-2 uppercase">{selectedLotName}</p>
              </div>
 
-             <div className="space-y-4 border-t-2 border-dashed border-slate-100 pt-6">
+             <div className="space-y-4 border-t-2 border-dashed border-slate-100 pt-6 text-left">
                 <div className="flex justify-between items-end">
                   <span className="text-slate-400 text-xs font-bold uppercase tracking-wider">License Plate</span>
                   <span className="font-black font-mono text-xl text-slate-800">{vehicleInfo.plateNumber}</span>
@@ -409,10 +593,10 @@ const CheckIn = () => {
         </div>
       </Modal>
 
-      {/* ERROR MODAL */}
+      {/* 3. ERROR MODAL */}
       <Modal isOpen={showErrorModal} onClose={() => setShowErrorModal(false)} size="sm">
         <div className="p-6 text-center">
-          <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4"><ShieldCheck size={32} /></div>
+          <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4"><AlertTriangle size={32} /></div>
           <h3 className="text-xl font-bold text-slate-800 mb-2">Notice</h3>
           <p className="text-slate-600 mb-6">{errorMessage}</p>
           <Button onClick={() => setShowErrorModal(false)} className="w-full">Close</Button>

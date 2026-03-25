@@ -7,16 +7,17 @@ import LotManager from './LotManager';
 
 interface Lot { lot_id: number; name: string; capacity: number; }
 interface Zone { zone_id: number; lot_id: number; name: string; color_code: string; lot_name?: string; }
-interface Space { space_id: number; zone_id: number; space_code: string; space_type: string; status: string; zone_name?: string; lot_id?: number;}
+interface Space { space_id: number; zone_id: number; space_code: string; space_type: string; status: string; zone_name?: string; lot_id?: number; dedicated_vehicle_type_id?: number | null; }
+interface VehicleType { type_id: number; type_name: string; }
 
-const groupBy = <T extends any>(array: T[], key: keyof T): Record<string, T[]> => {
+function groupBy<T>(array: T[], key: keyof T): Record<string, T[]> {
   return array.reduce((result, currentValue) => {
     const groupKey = String(currentValue[key] || 'Unassigned');
     if (!result[groupKey]) result[groupKey] = [];
     result[groupKey].push(currentValue);
     return result;
   }, {} as Record<string, T[]>);
-};
+}
 
 const FacilitySettings = () => {
   const [activeTab, setActiveTab] = useState<'lots' | 'zones' | 'spaces' | 'builder' | 'lot-manager'>('lots');
@@ -24,6 +25,7 @@ const FacilitySettings = () => {
   const [lots, setLots] = useState<Lot[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [spaces, setSpaces] = useState<Space[]>([]);
+  const [vehicleTypes, setVehicleTypes] = useState<VehicleType[]>([]);
   const [loading, setLoading] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -37,21 +39,26 @@ const FacilitySettings = () => {
   const [editingSpaceId, setEditingSpaceId] = useState<number | null>(null);
 
   const [zoneForm, setZoneForm] = useState({ lot_id: '', name: '', color_code: '#3b82f6' });
-  const [spaceForm, setSpaceForm] = useState({ lot_id: '', zone_id: '', space_code: '', space_type: 'General' });
+  const [spaceForm, setSpaceForm] = useState({ lot_id: '', zone_id: '', space_code: '', space_type: 'General', dedicated_vehicle_type_id: '' as number | string });
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const token = sessionStorage.getItem('token');
       const headers = { 'Authorization': `Bearer ${token}` };
-      const [lotsRes, zonesRes, spacesRes] = await Promise.all([
+      // FIXED: Added vRes to the destructuring
+      const [lotsRes, zonesRes, spacesRes, vRes] = await Promise.all([
         fetch('/api/facility/lots', { headers }),
         fetch('/api/facility/zones', { headers }),
-        fetch('/api/facility/spaces', { headers })
+        fetch('/api/facility/spaces', { headers }),
+        fetch('/api/facility/vehicle-types', { headers }),
       ]);
+      
       if (lotsRes.ok) setLots((await lotsRes.json()).data);
       if (zonesRes.ok) setZones((await zonesRes.json()).data);
       if (spacesRes.ok) setSpaces((await spacesRes.json()).data);
+      if (vRes.ok) setVehicleTypes((await vRes.json()).data);
+
     } catch (err) { console.error("Failed to fetch facility data", err); } 
     finally { setLoading(false); }
   }, []);
@@ -71,7 +78,13 @@ const FacilitySettings = () => {
 
   const handleEditSpace = (space: Space) => {
     const parentZone = zones.find(z => z.zone_id === space.zone_id);
-    setSpaceForm({ lot_id: parentZone ? parentZone.lot_id.toString() : '', zone_id: space.zone_id.toString(), space_code: space.space_code, space_type: space.space_type });
+    setSpaceForm({ 
+      lot_id: parentZone ? parentZone.lot_id.toString() : '', 
+      zone_id: space.zone_id.toString(), 
+      space_code: space.space_code, 
+      space_type: space.space_type,
+      dedicated_vehicle_type_id: space.dedicated_vehicle_type_id || ''
+    });
     setEditingSpaceId(space.space_id);
     setIsSpaceModalOpen(true);
   };
@@ -157,12 +170,13 @@ const FacilitySettings = () => {
           </div>
 
           {activeTab === 'builder' ? (
-            <FacilityBuilder onSuccess={() => { fetchData(); setActiveTab('lots'); setSearchTerm(''); }} />
+            <FacilityBuilder onSuccess={() => { fetchData(); setActiveTab('lots'); setSearchTerm(''); }} vehicleTypes={vehicleTypes}/>
           ) : activeTab === 'lot-manager' && currentEditingLot ? (
             <LotManager 
               lot={currentEditingLot} 
               allZones={zones} 
               allSpaces={spaces} 
+              vehicleTypes={vehicleTypes}
               onEditZone={handleEditZone} 
               onEditSpace={handleEditSpace} 
               onSaveLot={handleUpdateLot} 
@@ -311,12 +325,31 @@ const FacilitySettings = () => {
               <h2 className="text-2xl font-bold mb-6">Edit Parking Space</h2>
               <form onSubmit={handleSaveSpace} className="space-y-4">
                 <div><label className="block text-sm font-bold text-gray-700 mb-1">Space Code</label><input required type="text" value={spaceForm.space_code} onChange={e => setSpaceForm({...spaceForm, space_code: e.target.value})} className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-600" /></div>
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-1">Space Type</label>
-                  <select required value={spaceForm.space_type} onChange={e => setSpaceForm({...spaceForm, space_type: e.target.value})} className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-600">
-                    <option value="General">General</option><option value="Reserved">Reserved</option><option value="ADA">ADA (Disabled)</option><option value="EV">EV Charging</option><option value="Physician">Physician</option>
-                  </select>
+                
+                <div className="grid grid-cols-2 gap-4">
+                   <div>
+                      <label className="block text-sm font-bold text-gray-700 mb-1">Space Type</label>
+                      <select required value={spaceForm.space_type} onChange={e => setSpaceForm({...spaceForm, space_type: e.target.value})} className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-600 bg-white">
+                        <option value="General">General</option><option value="Reserved">Reserved</option><option value="ADA">ADA</option><option value="EV">EV</option><option value="Physician">Physician</option>
+                      </select>
+                   </div>
+                   <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1">Vehicle Type</label>
+                    <select 
+                      value={spaceForm.dedicated_vehicle_type_id} 
+                      onChange={e => setSpaceForm({...spaceForm, dedicated_vehicle_type_id: e.target.value === '' ? '' : Number(e.target.value)})} 
+                      className="w-full border rounded-lg p-2.5 focus:ring-2 focus:ring-emerald-600 bg-white"
+                    >
+                      <option value="">Any Vehicle</option>
+                      {vehicleTypes.map(v => (
+                        <option key={v.type_id} value={v.type_id}>
+                          {v.type_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
+
                 <div className="flex justify-end space-x-3 pt-4"><button type="button" onClick={closeSpaceModal} className="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg font-bold">Cancel</button><button type="submit" className="px-4 py-2 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700">Save Changes</button></div>
               </form>
             </div>
