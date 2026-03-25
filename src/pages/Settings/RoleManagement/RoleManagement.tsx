@@ -3,16 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
 import {
-  Shield, Plus, Search, Edit2, Trash2, Copy, CheckCircle, X, Save,
-  Users, Key, Settings, Lock, Unlock, Eye, ChevronDown,
-  Loader2, AlertCircle, MoreVertical
+  Shield, Plus, Search, Edit2, Trash2, CheckCircle, X, Save,
+  Users, Key, Settings, Eye, ChevronDown,
+  Loader2, AlertCircle
 } from 'lucide-react';
 
 // Matches the test.role table schema exactly
 interface Role {
   role_id: number;
   role_name: string;
-  permissions: string[]; // JSONB array of permission IDs
+  permissions: string[]; // array of permission IDs
 }
 
 interface Permission {
@@ -237,7 +237,7 @@ const PermissionModal: React.FC<PermissionModalProps> = ({ isOpen, onClose, onSa
         <div className="flex justify-between items-center mb-6">
           <div>
             <h2 className="text-2xl font-semibold text-gray-800">Manage Permissions</h2>
-            <p className="text-base text-gray-500 mt-1">{role?.role_name} - Configure access rights (JSONB)</p>
+            <p className="text-base text-gray-500 mt-1">{role?.role_name} - Configure access rights</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
             <X className="w-6 h-6 text-gray-500" />
@@ -293,7 +293,7 @@ const PermissionModal: React.FC<PermissionModalProps> = ({ isOpen, onClose, onSa
             Cancel
           </button>
           <button onClick={() => onSave(selectedPermissions)} disabled={loading} className="bg-black hover:bg-gray-800 text-white px-6 py-3 rounded-lg text-base font-medium inline-flex items-center disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-            {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Saving...</> : <><Save className="w-5 h-5 mr-2" /> Save JSONB Permissions</>}
+            {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Saving...</> : <><Save className="w-5 h-5 mr-2" /> Save Permissions</>}
           </button>
         </div>
       </div>
@@ -374,7 +374,7 @@ const RoleManagement = () => {
         id: 'roles', name: 'Role Management', icon: <Shield className="w-5 h-5 text-black" />,
         permissions: [
           { id: 'view_roles', name: 'View Roles', module: 'roles', description: 'View the list of security roles.' },
-          { id: 'manage_permissions', name: 'Manage Permissions', module: 'roles', description: 'Create, edit, duplicate, and delete roles and permissions.' }
+          { id: 'manage_permissions', name: 'Manage Permissions', module: 'roles', description: 'Create, edit, and delete roles and permissions.' }
         ]
       }
     ]);
@@ -443,7 +443,7 @@ const RoleManagement = () => {
     }
   };
 
-  // --- 3. UPDATE JSONB PERMISSIONS ---
+  // --- 3. UPDATE PERMISSIONS ---
   const handleSavePermissions = async (permissionIds: string[]) => {
     if (!selectedRole) return;
     try {
@@ -505,40 +505,6 @@ const RoleManagement = () => {
     }
   };
 
-  // --- 5. DUPLICATE ROLE ---
-  const handleDuplicateRole = async (role: Role) => {
-    try {
-      setLoading(true);
-      const token = sessionStorage.getItem('token');
-      const payload = {
-        role_name: `${role.role_name} (Copy)`,
-        permissions: role.permissions
-      };
-
-      const response = await fetch('/api/role', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-      
-      const data = await response.json();
-
-      if (data.success) {
-        await fetchRoles(); // Refresh roles
-        setNotification({ isOpen: true, title: 'Success', message: 'Role duplicated successfully.', type: 'success' });
-      } else {
-        setNotification({ isOpen: true, title: 'Error', message: data.message, type: 'error' });
-      }
-    } catch (err) {
-      setNotification({ isOpen: true, title: 'Error', message: 'Failed to duplicate role.', type: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const filteredRoles = roles.filter(role => role.role_name.toLowerCase().includes(searchTerm.toLowerCase()));
 
   return (
@@ -550,7 +516,7 @@ const RoleManagement = () => {
               <div className="p-3 bg-gray-50 rounded-xl"><Shield className="w-8 h-8 text-amber-600" /></div>
               <div>
                 <h1 className="text-3xl font-semibold text-gray-800">Role Management</h1>
-                <p className="text-base text-gray-500">Manage roles and permissions (JSONB mapping)</p>
+                <p className="text-base text-gray-500">Manage roles and permissions</p>
               </div>
             </div>
             <button onClick={handleAddRole} className="bg-black hover:bg-gray-800 text-white px-6 py-3 rounded-lg text-base font-medium inline-flex items-center shadow-md transition-colors">
@@ -617,19 +583,13 @@ const RoleManagement = () => {
                               className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-black rounded-lg text-sm font-bold hover:bg-gray-200 transition-colors"
                             >
                               <Key className="w-4 h-4 mr-1.5 text-gray-600" />
-                              {role.permissions?.length || 0} JSONB Permissions
+                              {role.permissions?.length || 0} Permissions Configured
                             </button>
                           </td>
                           <td className="px-6 py-5">
                             <div className="flex items-center justify-end space-x-2">
                               <button onClick={() => handleEditRole(role)} className="p-2 hover:bg-gray-200 rounded-lg transition-colors" title="Edit role">
                                 <Edit2 className="w-5 h-5 text-gray-500 hover:text-purple-600" />
-                              </button>
-                              <button onClick={() => handleDuplicateRole(role)} className="p-2 hover:bg-gray-200 rounded-lg transition-colors" title="Duplicate role">
-                                <Copy className="w-5 h-5 text-gray-500 hover:text-blue-600" />
-                              </button>
-                              <button onClick={() => handleDeleteClick(role)} className="p-2 hover:bg-gray-200 rounded-lg transition-colors" title="Delete role">
-                                <Trash2 className="w-5 h-5 text-gray-500 hover:text-red-600" />
                               </button>
                             </div>
                           </td>

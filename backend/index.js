@@ -26,6 +26,7 @@ import { validationResult } from "express-validator";
 import staffTenantRoutes from "./Routes/staffTenants.js";
 import roleRoutes from './routes/role.js';
 import notificationsRoutes from "./Routes/notifications.js";
+import facilityRoutes from "./Routes/facility.js";
 
 dotenv.config();
 
@@ -78,6 +79,7 @@ app.use("/api/parking-map", parkingMapRoutes);
 app.use("/api/staff-tenants", staffTenantRoutes);
 app.use('/api/role', roleRoutes);
 app.use("/api/notifications", notificationsRoutes);
+app.use("/api/facility", facilityRoutes);
 
 
 app.use(express.json({ limit: '50mb' }));

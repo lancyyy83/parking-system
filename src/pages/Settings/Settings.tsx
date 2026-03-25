@@ -2,27 +2,19 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout'
 import PageWrapper from '@/components/PageWrapper';
-import { History, Users, Shield, Settings as SettingsIcon, ArrowRight, ClipboardClock } from 'lucide-react';
-//breadcrumbs
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
+import { History, Users, Shield, Settings as SettingsIcon, ArrowRight, ClipboardClock, Map } from 'lucide-react';
+
 
 const Settings = () => {
-  const navigate = useNavigate();
+const navigate = useNavigate();
 
   return (
     <Layout>
       <PageWrapper>
         <div className="w-full mx-auto">
 
-          {/* Settings Grid - 2x2 Layout */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-6 lg:gap-8 mx-auto">
+          {/* Settings Grid - Responsive Layout */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 mx-auto">
             
             {/* Audit Trails Card */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow flex flex-col h-full">
@@ -153,6 +145,44 @@ const Settings = () => {
                   className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center w-full justify-center"
                 >
                   Configure Rates
+                  <ArrowRight className="w-5 h-5 ml-3" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Parking Zones Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow flex flex-col h-full">
+              <div className="flex-1">
+
+                {/* Header */}
+                <div className="flex items-start justify-between mb-6">
+                  <div className="flex items-center space-x-4">
+                    <div className="p-3 bg-indigo-50 rounded-xl">
+                      <Map className="w-8 h-8 text-indigo-600" />
+                    </div>
+                    <h2 className="text-2xl font-semibold text-gray-800">
+                      Parking Zones
+                    </h2>
+                  </div>
+
+                  <SettingsIcon className="w-5 h-5 text-gray-400" />
+                </div>
+
+                {/* Description */}
+                <p className="text-gray-600 text-base mb-8 leading-relaxed">
+                  Define and manage parking zones within the facility. 
+                  Set zone capacities, designate staff areas, and map physical parking locations.
+                </p>
+
+              </div>
+
+              {/* Button */}
+              <div className="mt-auto">
+                <Link
+                  to="/settings/zones"
+                  className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center w-full justify-center"
+                >
+                  Manage Zones
                   <ArrowRight className="w-5 h-5 ml-3" />
                 </Link>
               </div>
