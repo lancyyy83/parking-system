@@ -190,6 +190,7 @@ router.get('/contracts', async (req, res) => {
 
 // CREATE new contract
 router.post('/contracts', async (req, res) => {
+<<<<<<< HEAD
     try {
         const {
             tenant_id, start_date, end_date,
@@ -244,6 +245,74 @@ router.post('/contracts', async (req, res) => {
 
         // Check for overlapping active contracts
         const overlapping = await pool.query(`
+=======
+  try {
+    const { 
+      tenant_id, start_date, end_date, 
+      monthly_rate, max_slots, status = 'Inactive' // Change default to 'Inactive'
+    } = req.body;
+    
+    // Validate required fields
+    if (!tenant_id || !start_date || !end_date || !monthly_rate || !max_slots) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: tenant_id, start_date, end_date, monthly_rate, max_slots'
+      });
+    }
+    
+    // Check if tenant exists and is an External_Clinic
+    const tenantExists = await pool.query(
+      'SELECT tenant_id, tenant_type, status FROM hospital_tenant WHERE tenant_id = $1',
+      [tenant_id]
+    );
+    
+    if (tenantExists.rows.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tenant not found'
+      });
+    }
+    
+    if (tenantExists.rows[0].tenant_type !== 'External_Clinic') {
+      return res.status(400).json({
+        success: false,
+        message: 'Contracts can only be created for External Clinic tenants'
+      });
+    }
+    
+    if (tenantExists.rows[0].status !== 'Active') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot create contract for inactive tenant'
+      });
+    }
+    
+    // Validate dates
+    const start = new Date(start_date);
+    const end = new Date(end_date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    if (end <= start) {
+      return res.status(400).json({
+        success: false,
+        message: 'End date must be after start date'
+      });
+    }
+    
+    // Calculate the actual status based on dates
+    let computedStatus = 'Inactive';
+    
+    // If dates are valid and within range, set to Active
+    if (start <= today && end >= today) {
+      computedStatus = 'Active';
+    } else if (start > today) {
+      computedStatus = 'Pending'; // Optional: Add 'Pending' status for future contracts
+    }
+    
+    // Check for overlapping active contracts
+    const overlapping = await pool.query(`
+>>>>>>> 58d6be7c72c1ca459ba03aff4a739d6483aa2814
       SELECT contract_id FROM tenant_contract 
       WHERE tenant_id = $1 
         AND status = 'Active'
@@ -253,93 +322,117 @@ router.post('/contracts', async (req, res) => {
           (start_date >= $2 AND end_date <= $3)
         )
     `, [tenant_id, start_date, end_date]);
-
-        if (overlapping.rows.length > 0) {
-            return res.status(400).json({
-                success: false,
-                message: 'Contract overlaps with an existing active contract'
-            });
-        }
-
-        const result = await pool.query(`
+    
+    if (overlapping.rows.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Contract overlaps with an existing active contract'
+      });
+    }
+    
+    // Use the computed status instead of the user-provided status
+    const finalStatus = status !== 'Inactive' ? computedStatus : 'Inactive';
+    
+    const result = await pool.query(`
       INSERT INTO tenant_contract (
         tenant_id, start_date, end_date, 
         monthly_rate, max_slots, status
       ) VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING *
-    `, [tenant_id, start_date, end_date, monthly_rate, max_slots, status]);
-
-        res.status(201).json({
-            success: true,
-            message: 'Contract created successfully',
-            data: result.rows[0]
-        });
-    } catch (error) {
-        console.error('Error creating contract:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error creating contract',
-            error: error.message
-        });
-    }
+    `, [tenant_id, start_date, end_date, monthly_rate, max_slots, finalStatus]);
+    
+    res.status(201).json({
+      success: true,
+      message: 'Contract created successfully',
+      data: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error creating contract:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error creating contract',
+      error: error.message
+    });
+  }
 });
 
 // UPDATE contract
 router.put('/contracts/:id', async (req, res) => {
-    try {
-        const { id } = req.params;
-        const {
-            start_date, end_date, monthly_rate,
-            max_slots, status
-        } = req.body;
-
-        // Check if contract exists
-        const exists = await pool.query(
-            'SELECT contract_id, tenant_id FROM tenant_contract WHERE contract_id = $1',
-            [id]
-        );
-
-        if (exists.rows.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: 'Contract not found'
-            });
-        }
-
-        // Validate dates if both are provided
-        if (start_date && end_date) {
-            const start = new Date(start_date);
-            const end = new Date(end_date);
-
-            if (end <= start) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'End date must be after start date'
-                });
-            }
-
-            // Check for overlapping contracts
-            const overlapping = await pool.query(`
-        SELECT contract_id FROM tenant_contract 
-        WHERE tenant_id = $1 
-          AND contract_id != $2
-          AND status = 'Active'
-          AND (
-            (start_date <= $3 AND end_date >= $3) OR
-            (start_date <= $4 AND end_date >= $4) OR
-            (start_date >= $3 AND end_date <= $4)
-          )
-      `, [exists.rows[0].tenant_id, id, start_date, end_date]);
-
-            if (overlapping.rows.length > 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Contract overlaps with an existing active contract'
-                });
-            }
-        }
-
-        const result = await pool.query(`
+  try {
+    const { id } = req.params;
+    const { 
+      start_date, end_date, monthly_rate, 
+      max_slots, status 
+    } = req.body;
+    
+    // Check if contract exists
+    const exists = await pool.query(
+      'SELECT contract_id, tenant_id FROM tenant_contract WHERE contract_id = $1',
+      [id]
+    );
+    
+    if (exists.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Contract not found'
+      });
+    }
+    
+    // Get the current contract data to use for date validation
+    const currentContract = await pool.query(
+      'SELECT start_date, end_date FROM tenant_contract WHERE contract_id = $1',
+      [id]
+    );
+    
+    const finalStartDate = start_date || currentContract.rows[0].start_date;
+    const finalEndDate = end_date || currentContract.rows[0].end_date;
+    
+    // Validate dates if both are provided or using existing
+    const start = new Date(finalStartDate);
+    const end = new Date(finalEndDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    if (end <= start) {
+      return res.status(400).json({
+        success: false,
+        message: 'End date must be after start date'
+      });
+    }
+    
+    // Check for overlapping contracts
+    const overlapping = await pool.query(`
+      SELECT contract_id FROM tenant_contract 
+      WHERE tenant_id = $1 
+        AND contract_id != $2
+        AND status = 'Active'
+        AND (
+          (start_date <= $3 AND end_date >= $3) OR
+          (start_date <= $4 AND end_date >= $4) OR
+          (start_date >= $3 AND end_date <= $4)
+        )
+    `, [exists.rows[0].tenant_id, id, finalStartDate, finalEndDate]);
+    
+    if (overlapping.rows.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Contract overlaps with an existing active contract'
+      });
+    }
+    
+    // Calculate the actual status based on dates if status is being set to Active
+    let finalStatus = status;
+    if (status === 'Active') {
+      if (start <= today && end >= today) {
+        finalStatus = 'Active';
+      } else if (end < today) {
+        finalStatus = 'Expired';
+      } else if (start > today) {
+        finalStatus = 'Pending';
+      }
+    }
+    
+    const result = await pool.query(`
       UPDATE tenant_contract
       SET 
         start_date = COALESCE($1, start_date),
@@ -349,21 +442,21 @@ router.put('/contracts/:id', async (req, res) => {
         status = COALESCE($5, status)
       WHERE contract_id = $6
       RETURNING *
-    `, [start_date, end_date, monthly_rate, max_slots, status, id]);
-
-        res.json({
-            success: true,
-            message: 'Contract updated successfully',
-            data: result.rows[0]
-        });
-    } catch (error) {
-        console.error('Error updating contract:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error updating contract',
-            error: error.message
-        });
-    }
+    `, [start_date, end_date, monthly_rate, max_slots, finalStatus, id]);
+    
+    res.json({
+      success: true,
+      message: 'Contract updated successfully',
+      data: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Error updating contract:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error updating contract',
+      error: error.message
+    });
+  }
 });
 
 // DELETE contract

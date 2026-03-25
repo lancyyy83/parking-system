@@ -19,6 +19,7 @@ router.get("/health", (req, res) => {
 });
 
 // GET Recent Payments (Overview)
+// GET Recent Payments (Overview)
 router.get("/", async (req, res) => {
   try {
     const query = `
@@ -29,7 +30,13 @@ router.get("/", async (req, res) => {
         p.session_id,
         p.invoice_id,
         v.plate_number, 
-        t.name as tenant_name
+        t.name as tenant_name,
+        -- Conditional Logic for Payment Type
+        CASE 
+          WHEN p.invoice_id IS NOT NULL THEN 'Tenant Invoice'
+          WHEN p.session_id IS NOT NULL THEN 'Parking Session'
+          ELSE 'General'
+        END as payment_type
       FROM test.payments p
       LEFT JOIN test.parking_session ps ON p.session_id = ps.session_id
       LEFT JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id

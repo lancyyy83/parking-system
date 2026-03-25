@@ -1,15 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Layout from "../../components/Layout";
 import PageWrapper from "../../components/PageWrapper";
-import {
-  Wallet,
-  CreditCard,
-  Banknote,
-  FileText,
-  Download,
-  Filter,
-  Calendar,
-} from "lucide-react";
+import { Wallet, CreditCard, Banknote, FileText, Calendar } from "lucide-react";
 import { motion } from "framer-motion";
 import CreateInvoiceModal from "./CreateInvoiceModal";
 import CreatePaymentModal from "./CreatePaymentModal";
@@ -20,7 +12,7 @@ interface FinancialRecord {
   payment_method?: string;
   amount_paid?: number | string;
   invoice_id?: number | null;
-  session_id?: number | null; // Added to differentiate session vs invoice
+  session_id?: number | null;
   tenant_name?: string;
   billing_period?: string;
   amount_due?: number | string;
@@ -36,7 +28,6 @@ const Financials = () => {
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // API-based stats state
   const [summary, setSummary] = useState({
     totalRevenue: 0,
     cashCollected: 0,
@@ -44,7 +35,6 @@ const Financials = () => {
     unpaidInvoices: 0,
   });
 
-  // Fetch Table Data
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -60,23 +50,10 @@ const Financials = () => {
         },
       });
 
-      const contentType = response.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        setData([]);
-        return;
-      }
-
       const result = await response.json();
-      if (!response.ok)
-        throw new Error(
-          result.error || result.message || `HTTP ${response.status}`,
-        );
+      if (!response.ok) throw new Error(result.error || "Failed to fetch");
 
-      if (result.message === "NO Data Found") {
-        setData([]);
-      } else {
-        setData(Array.isArray(result) ? result : []);
-      }
+      setData(Array.isArray(result) ? result : []);
     } catch (err: any) {
       console.error("Fetch Error:", err);
       setError(err.message || "Failed to load data");
@@ -85,17 +62,12 @@ const Financials = () => {
     }
   }, [view]);
 
-  // Fetch Stats Summary
   const fetchSummary = useCallback(async () => {
     const token = sessionStorage.getItem("token");
     try {
       const res = await fetch("/api/financial/summary", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
-
       if (res.ok) {
         const statsData = await res.json();
         setSummary({
@@ -106,7 +78,7 @@ const Financials = () => {
         });
       }
     } catch (err) {
-      console.error("Failed to fetch summary:", err);
+      console.error("Summary error:", err);
     }
   }, []);
 
@@ -115,37 +87,30 @@ const Financials = () => {
     fetchSummary();
   }, [fetchData, fetchSummary, refreshKey]);
 
-  const handleUpdateSuccess = () => {
-    setRefreshKey((prev) => prev + 1);
-  };
+  const handleUpdateSuccess = () => setRefreshKey((prev) => prev + 1);
 
-  // Dynamic Stats Mapping
   const stats = [
     {
       label: "Total Revenue",
       value: `₱${summary.totalRevenue.toLocaleString("en-PH", { minimumFractionDigits: 2 })}`,
-      trend: "+12%",
       icon: Wallet,
       color: "bg-blue-500",
     },
     {
       label: "Cash Collected",
       value: `₱${summary.cashCollected.toLocaleString("en-PH", { minimumFractionDigits: 2 })}`,
-      trend: "+5%",
       icon: Banknote,
       color: "bg-emerald-500",
     },
     {
       label: "Digital Payments",
       value: `₱${summary.digitalPayments.toLocaleString("en-PH", { minimumFractionDigits: 2 })}`,
-      trend: "+18%",
       icon: CreditCard,
       color: "bg-purple-500",
     },
     {
       label: "Unpaid Invoices",
       value: summary.unpaidInvoices.toString(),
-      trend: "-2%",
       icon: FileText,
       color: "bg-amber-500",
     },
@@ -161,27 +126,23 @@ const Financials = () => {
               <h1 className="text-3xl font-black text-slate-900 tracking-tight"></h1>
               <p className="text-slate-500 font-medium"></p>
             </div>
-
             <div className="flex gap-3 flex-wrap">
               <button
                 onClick={() => setShowPaymentModal(true)}
-                className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-md"
+                className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-md"
               >
                 New Payment
               </button>
               <button
                 onClick={() => setShowInvoiceModal(true)}
-                className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-md"
+                className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-md"
               >
                 New Invoice +
-              </button>
-              <button className="flex items-center gap-2 px-5 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 hover:bg-slate-50 transition-all shadow-sm">
-                <Calendar size={18} /> Last 30 Days
               </button>
             </div>
           </div>
 
-          {/* Stats */}
+          {/* Stats Section */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
             {stats.map((stat, i) => (
               <motion.div
@@ -194,12 +155,10 @@ const Financials = () => {
                 <div
                   className={`absolute top-0 right-0 w-24 h-24 ${stat.color} opacity-5 rounded-bl-full -mr-6 -mt-6`}
                 ></div>
-                <div className="flex items-center gap-4 mb-4">
-                  <div
-                    className={`p-3 ${stat.color} text-white rounded-2xl shadow-lg shadow-blue-100`}
-                  >
-                    <stat.icon size={24} />
-                  </div>
+                <div
+                  className={`p-3 ${stat.color} text-white rounded-2xl w-fit mb-4`}
+                >
+                  <stat.icon size={24} />
                 </div>
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
                   {stat.label}
@@ -211,7 +170,7 @@ const Financials = () => {
             ))}
           </div>
 
-          {/* Main Content Card */}
+          {/* Main Table Card */}
           <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-200 overflow-hidden">
             <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row justify-between items-center gap-4">
               <div className="flex p-1 bg-slate-200/50 rounded-xl w-full md:w-fit">
@@ -232,12 +191,8 @@ const Financials = () => {
 
             <div className="overflow-x-auto">
               {loading ? (
-                <div className="p-16 text-center text-slate-500 font-medium italic">
+                <div className="p-16 text-center text-slate-500 italic">
                   Synchronizing financial records...
-                </div>
-              ) : error ? (
-                <div className="p-12 text-center text-rose-600 font-bold bg-rose-50/30">
-                  {error}
                 </div>
               ) : (
                 <table className="w-full text-left border-collapse">
@@ -248,6 +203,12 @@ const Financials = () => {
                           ? "Transaction Info"
                           : "Invoice / Tenant"}
                       </th>
+                      {/* TYPE only shown in Overview */}
+                      {view === "overview" && (
+                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                          Type
+                        </th>
+                      )}
                       <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
                         Method
                       </th>
@@ -265,10 +226,10 @@ const Financials = () => {
                     {data.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={view === "invoices" ? 4 : 3}
-                          className="py-20 text-center text-slate-400 font-medium"
+                          colSpan={6}
+                          className="py-20 text-center text-slate-400"
                         >
-                          No records found for this period.
+                          No records found.
                         </td>
                       </tr>
                     ) : (
@@ -281,9 +242,9 @@ const Financials = () => {
                             <div className="flex flex-col">
                               <span className="font-bold text-slate-900">
                                 {view === "overview"
-                                  ? item.plate_number
-                                    ? item.plate_number
-                                    : item.tenant_name || "System Transaction"
+                                  ? item.plate_number ||
+                                    item.tenant_name ||
+                                    "General"
                                   : item.tenant_name}
                               </span>
                               <span className="text-xs text-slate-400 font-medium">
@@ -308,12 +269,23 @@ const Financials = () => {
                               </span>
                             </div>
                           </td>
+                          {/* TYPE Logic: Conditional Column */}
+                          {view === "overview" && (
+                            <td className="px-8 py-6">
+                              <span
+                                className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${item.session_id ? "bg-purple-50 text-purple-600" : "bg-blue-50 text-blue-600"}`}
+                              >
+                                {item.session_id
+                                  ? "Parking Session"
+                                  : "Tenant Invoice"}
+                              </span>
+                            </td>
+                          )}
                           <td className="px-8 py-6">
                             <span className="px-3 py-1 bg-slate-100 rounded-lg text-xs font-bold text-slate-600 uppercase">
-                              {item.payment_method || "PENDING"}
+                              {item.payment_method || "—"}
                             </span>
                           </td>
-
                           {view === "invoices" && (
                             <td className="px-8 py-6">
                               <span
@@ -321,7 +293,7 @@ const Financials = () => {
                                   item.invoice_status === "Paid"
                                     ? "bg-emerald-50 text-emerald-600"
                                     : item.invoice_status === "Partially Paid"
-                                      ? "bg-orange-100 text-orange-700" // New style
+                                      ? "bg-orange-100 text-orange-700"
                                       : item.invoice_status === "Overdue"
                                         ? "bg-rose-50 text-rose-600"
                                         : "bg-amber-50 text-amber-600"
@@ -331,7 +303,6 @@ const Financials = () => {
                               </span>
                             </td>
                           )}
-
                           <td className="px-8 py-6">
                             <span className="font-black text-slate-900 text-lg">
                               ₱
@@ -352,7 +323,6 @@ const Financials = () => {
               )}
             </div>
           </div>
-
           <CreateInvoiceModal
             isOpen={showInvoiceModal}
             onClose={() => setShowInvoiceModal(false)}
