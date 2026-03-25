@@ -150,7 +150,7 @@ const navigate = useNavigate();
               </div>
             </div>
 
-            {/* Parking Zones Card */}
+            {/* Parking Lot Card */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow flex flex-col h-full">
               <div className="flex-1">
 
@@ -161,7 +161,7 @@ const navigate = useNavigate();
                       <Map className="w-8 h-8 text-indigo-600" />
                     </div>
                     <h2 className="text-2xl font-semibold text-gray-800">
-                      Parking Zones
+                      Parking Lot
                     </h2>
                   </div>
 
@@ -170,7 +170,7 @@ const navigate = useNavigate();
 
                 {/* Description */}
                 <p className="text-gray-600 text-base mb-8 leading-relaxed">
-                  Define and manage parking zones within the facility. 
+                  Define and manage parking lot within the facility. 
                   Set zone capacities, designate staff areas, and map physical parking locations.
                 </p>
 
