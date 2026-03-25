@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
-import { BookOpen, MapPin, ArrowRight, ArrowLeft, CalendarPlus, ShieldCheck, Users, Landmark, DollarSign, Clock, BarChart3, Info, SkipForward, SkipBack, ExternalLink, Car, Bike, Bus, ChevronRight, AlertTriangle, Camera, CheckCircle, XCircle, CreditCard, Printer } from 'lucide-react';
+import { BookOpen, MapPin, ArrowRight, ArrowLeft, CalendarPlus, ShieldCheck, Users, Landmark, DollarSign, Clock, BarChart3, Info, SkipForward, SkipBack, ExternalLink, Car, Bike, Bus, ChevronRight, AlertTriangle, Camera, CheckCircle, XCircle, CreditCard, Printer, Ticket, Building2, Layers, X, Hash, Tag, Lightbulb } from 'lucide-react';
 
 // Demo Components
 const DashboardDemo = ({ step }: { step: number }) => {
   if (step === 0) return (
-    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 h-full overflow-y-auto">
       <div className="grid grid-cols-2 gap-6 mb-6">
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
@@ -111,6 +111,25 @@ const DashboardDemo = ({ step }: { step: number }) => {
       <div className="text-center text-gray-500 text-sm">Lot utilization overview</div>
     </div>
   );
+  if (step === 3) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+      <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden group">
+        <div className="relative z-10">
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+            Quick Tip
+          </p>
+          <p className="text-sm font-bold mb-4 leading-relaxed">
+            Click any parked car to instantly process their checkout payment.
+          </p>
+        </div>
+        <Lightbulb
+          className="absolute -right-6 -bottom-6 text-white/5 group-hover:text-white/10 transition-colors"
+          size={120}
+        />
+      </div>
+      <div className="text-center text-gray-500 text-sm mt-4">Quick tips for efficient operations</div>
+    </div>
+  );
   return (
     <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
       <div className="space-y-4">
@@ -177,30 +196,154 @@ const CheckInDemo = ({ step }: { step: number }) => {
       </div>
     </div>
   );
-  if (step === 2) return (
+  if (step === 3) return (
     <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
-      <div className="space-y-4">
-        <div>
-          <label className="text-xs font-bold tracking-widest text-slate-400 uppercase mb-2 block">Additional Details (Optional)</label>
-          <div className="grid grid-cols-2 gap-3">
-            <input
-              type="text"
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm font-medium focus:border-blue-600 focus:bg-white transition-all"
-              placeholder="Brand"
-            />
-            <input
-              type="text"
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm font-medium focus:border-blue-600 focus:bg-white transition-all"
-              placeholder="Model"
-            />
+      <div className="bg-slate-900 text-white p-6 flex items-center justify-between z-20 shrink-0 shadow-md">
+         <div className="flex items-center gap-3">
+           <MapPin className="text-emerald-400" size={24} />
+           <div>
+             <h2 className="font-bold text-lg leading-tight">Assign Parking Bay</h2>
+             <p className="text-slate-400 text-xs font-medium">Select an available spot on the map below.</p>
+           </div>
+         </div>
+         <div className="bg-white/10 px-4 py-2 rounded-lg border border-white/20 text-right">
+           <p className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mb-0.5">Selected</p>
+           <p className="text-2xl font-black text-emerald-400 leading-none">A-03</p>
+         </div>
+      </div>
+      <div className="relative bg-slate-50 min-h-0">
+        <div className="relative bg-white border-b border-slate-200 shrink-0 flex items-center group">
+          <div className="flex overflow-x-auto no-scrollbar custom-scroll scroll-smooth flex-1">
+            {[
+              { name: 'Main Building', available: 32 },
+              { name: 'Annex Building', available: 15 },
+              { name: 'East Wing', available: 8 }
+            ].map(lot => (
+              <button
+                key={lot.name} 
+                className={`group px-6 py-4 flex items-center gap-2 whitespace-nowrap border-b-4 transition-all border-primary text-primary bg-blue-50/30`}
+              >
+                <span className="font-bold text-sm">{lot.name}</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-black bg-primary text-white`}>
+                  {lot.available}
+                </span>
+              </button>
+            ))}
           </div>
-          <input
-            type="text"
-            className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm font-medium focus:border-blue-600 focus:bg-white transition-all mt-3"
-            placeholder="Color"
-          />
         </div>
-        <div className="text-center text-gray-500 text-sm">Optional vehicle information</div>
+      </div>
+      <div className="text-center text-gray-500 text-sm">Lot selection header and tabs</div>
+    </div>
+  );
+  if (step === 4) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+      <div className="grid grid-cols-4 gap-2 mb-4">
+        {['A-01', 'A-02', 'A-03', 'A-04'].map((slot, i) => (
+          <div
+            key={slot}
+            className={`p-2 rounded-xl text-center text-xs font-bold transition-all ${
+              i === 2 ? 'bg-blue-100 text-blue-700 border-2 border-blue-600' :
+              i === 3 ? 'bg-red-100 text-red-700' :
+              'bg-green-100 text-green-700 hover:bg-green-200 cursor-pointer'
+            }`}
+          >
+            {slot}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="text-sm text-gray-600">
+          <div>Plate: <span className="font-semibold">ABC-1234</span></div>
+          <div>Bay: <span className="font-semibold text-blue-600">A-03</span></div>
+        </div>
+        <button className="px-6 py-3 bg-emerald-500 text-white rounded-xl font-bold hover:bg-emerald-600 transition-colors">
+          Confirm Check-in
+        </button>
+      </div>
+      <div className="text-center text-gray-500 text-sm">Slot selection with confirmation button</div>
+    </div>
+  );
+  if (step === 5) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+      <div className="bg-slate-50 rounded-2xl overflow-hidden">
+        <div className="bg-emerald-500 p-6 text-center text-white relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
+          <Ticket size={48} className="mx-auto mb-3 text-emerald-100 drop-shadow-md" />
+          <h2 className="text-3xl font-black tracking-tight drop-shadow-sm">Check-In Complete</h2>
+          <p className="text-emerald-100 font-medium mt-1">Barrier lifted. Map updated.</p>
+        </div>
+
+        <div className="p-8 bg-white border-x border-slate-200 relative">
+           <div className="absolute -left-3 top-1/2 w-6 h-6 bg-slate-50 rounded-full shadow-inner border-r border-slate-200"></div>
+           <div className="absolute -right-3 top-1/2 w-6 h-6 bg-slate-50 rounded-full shadow-inner border-l border-slate-200"></div>
+           
+           <div className="text-center mb-8">
+             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Assigned Bay</p>
+             <p className="text-6xl font-black text-primary tracking-tighter">A-03</p>
+             <p className="text-sm font-bold text-slate-500 mt-2 uppercase">Main Building</p>
+           </div>
+
+           <div className="space-y-4 border-t-2 border-dashed border-slate-100 pt-6 text-left">
+              <div className="flex justify-between items-end">
+                <span className="text-slate-400 text-xs font-bold uppercase tracking-wider">License Plate</span>
+                <span className="font-black font-mono text-xl text-slate-800">ABC-1234</span>
+              </div>
+              <div className="flex justify-between items-end">
+                <span className="text-slate-400 text-xs font-bold uppercase tracking-wider">Type</span>
+                <span className="font-bold text-slate-700">Car</span>
+              </div>
+              <div className="flex justify-between items-end">
+                <span className="text-slate-400 text-xs font-bold uppercase tracking-wider">Time</span>
+                <span className="font-bold text-slate-700">2:00 PM</span>
+              </div>
+           </div>
+        </div>
+
+        <div className="p-6 bg-slate-50 flex gap-4 border-t border-slate-200">
+           <button className="flex-1 py-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-700 hover:border-slate-300 hover:bg-slate-100 flex items-center justify-center gap-2 transition-colors"><Printer size={18}/> Print Ticket</button>
+           <button className="flex-1 py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-colors">Next Vehicle</button>
+        </div>
+      </div>
+      <div className="text-center text-gray-500 text-sm">Confirmation modal with ticket details</div>
+    </div>
+  );
+  if (step === 6) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+      <div className="bg-slate-900 text-white p-4 rounded-2xl flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <MapPin className="text-emerald-400" size={20} />
+          <div>
+            <h3 className="font-bold text-sm leading-tight">Assign Parking Bay</h3>
+            <p className="text-slate-400 text-xs font-medium">Select an available spot</p>
+          </div>
+        </div>
+        <div className="bg-white/10 px-4 py-2 rounded-lg border border-white/20 text-right">
+          <p className="text-[10px] uppercase tracking-widest text-slate-300 font-bold mb-0.5">Selected</p>
+          <p className="text-2xl font-black text-emerald-400 leading-none">A-03</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-4 gap-2 mb-4">
+        {['A-01', 'A-02', 'A-03', 'A-04'].map((slot, i) => (
+          <div
+            key={slot}
+            className={`p-2 rounded-xl text-center text-xs font-bold transition-all ${
+              i === 2 ? 'bg-blue-100 text-blue-700 border-2 border-blue-600' :
+              i === 3 ? 'bg-red-100 text-red-700' :
+              'bg-green-100 text-green-700 hover:bg-green-200 cursor-pointer'
+            }`}
+          >
+            {slot}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="text-sm text-gray-600">
+          <div>Plate: <span className="font-semibold">ABC-1234</span></div>
+          <div>Bay: <span className="font-semibold text-blue-600">A-03</span></div>
+        </div>
+        <button className="px-6 py-3 bg-emerald-500 text-white rounded-xl font-bold hover:bg-emerald-600 transition-colors">
+          Confirm Check-in
+        </button>
       </div>
     </div>
   );
@@ -248,11 +391,13 @@ const CheckInDemo = ({ step }: { step: number }) => {
 
 const ParkingMapDemo = ({ step }: { step: number }) => {
   if (step === 0) return (
-    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 h-full overflow-y-auto">
       <div className="flex gap-6">
         {/* Left Sidebar */}
         <div className="w-80 bg-white rounded-2xl border border-slate-200 p-4">
-          <h3 className="text-sm font-bold text-gray-800 uppercase tracking-wider mb-4">Parking Lots</h3>
+          <h3 className="flex items-center gap-2 text-xs font-black uppercase text-slate-400 tracking-widest mb-4">
+            <Building2 size={16}/> Parking Lots
+          </h3>
           <div className="space-y-2">
             <div className="p-3 rounded-xl border border-blue-600 bg-blue-50">
               <div className="font-bold text-blue-700">Main Building</div>
@@ -272,16 +417,9 @@ const ParkingMapDemo = ({ step }: { step: number }) => {
     </div>
   );
   if (step === 1) return (
-    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 h-full overflow-y-auto">
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm mb-4">
         <div className="flex gap-4 items-center">
-          <div className="relative flex-1">
-            <input
-              type="text"
-              className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl outline-none text-sm focus:border-blue-600"
-              placeholder="Search by space code..."
-            />
-          </div>
           <select className="px-4 py-2 border border-slate-200 rounded-xl outline-none text-sm focus:border-blue-600">
             <option>All Types</option>
             <option>General</option>
@@ -296,27 +434,159 @@ const ParkingMapDemo = ({ step }: { step: number }) => {
           </select>
         </div>
       </div>
-      <div className="text-center text-gray-500 text-sm">Filter and search controls</div>
+      <div className="text-center text-gray-500 text-sm">Filter controls for parking spaces</div>
     </div>
   );
   if (step === 2) return (
-    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
-      <div className="grid grid-cols-8 gap-2 mb-4">
-        {Array.from({length: 32}, (_, i) => (
-          <div key={i} className={`p-2 rounded text-center text-xs font-bold transition-all ${
-            i % 5 === 0 ? 'bg-red-100 text-red-700 border border-red-200' :
-            i % 4 === 0 ? 'bg-blue-100 text-blue-700 border border-blue-200' :
-            'bg-green-100 text-green-700 border border-green-200 hover:bg-green-200 cursor-pointer'
-          }`}>
-            {String.fromCharCode(65 + Math.floor(i/8))}-{String((i%8) + 1).padStart(2,'0')}
-          </div>
-        ))}
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 h-full overflow-y-auto">
+      <div className="p-4 md:p-5 border-b border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between bg-white shadow-sm z-10 shrink-0">
+        <div>
+          <h2 className="text-xl md:text-2xl font-black text-slate-800 flex items-center gap-2">
+            <Layers className="text-indigo-600" size={22} />
+            Main Building
+          </h2>
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+            Displaying 45 bays across 3 zones
+          </p>
+        </div>
+        <div className="flex gap-2">
+           <div className="px-4 py-2 bg-slate-50 rounded-lg border border-slate-200 text-center flex items-center gap-3">
+              <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Available</p>
+              <p className="text-xl font-black text-emerald-500 leading-none">
+                32
+              </p>
+           </div>
+           
+           <div className="px-4 py-2 bg-orange-50 rounded-lg border border-orange-200 text-center flex items-center gap-3">
+              <p className="text-[9px] font-black text-orange-400 uppercase tracking-tighter">Reserved</p>
+              <p className="text-xl font-black text-orange-500 leading-none">
+                8
+              </p>
+           </div>
+
+           <div className="px-4 py-2 bg-rose-50 rounded-lg border border-rose-200 text-center flex items-center gap-3">
+              <p className="text-[9px] font-black text-rose-400 uppercase tracking-tighter">Occupied</p>
+              <p className="text-xl font-black text-rose-500 leading-none">
+                5
+              </p>
+           </div>
+        </div>
       </div>
-      <div className="text-center text-gray-500 text-sm">Parking grid with real-time status</div>
+
+      <div className="flex flex-col gap-6 p-4 md:p-6">
+        <div className="p-4 rounded-2xl bg-white border-2 border-blue-200">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-1.5 h-1.5 rounded-full shadow-sm bg-blue-500"></div>
+            <h3 className="text-xs font-black uppercase tracking-widest text-blue-600">Zone A</h3>
+          </div>
+          <div className="grid grid-cols-8 gap-2">
+            {Array.from({length: 16}, (_, i) => (
+              <div key={i} className={`aspect-square rounded-lg border flex flex-col items-center justify-center p-1 transition-all ${
+                i % 5 === 0 ? 'bg-rose-500 text-white shadow-rose-100 border-rose-600' :
+                i % 4 === 0 ? 'bg-orange-500 text-white shadow-orange-100 border-orange-600' :
+                'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-500'
+              }`}>
+                <div className="opacity-40 mb-0.5"><Car size={12} /></div>
+                <span className="font-black text-[11px] leading-none tracking-tighter">A-{String(i + 1).padStart(2,'0')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="text-center text-gray-500 text-sm">Parking grid with zones and slots</div>
+    </div>
+  );
+  if (step === 3) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 h-full overflow-y-auto">
+      <div className="bg-white border-b border-slate-200 px-5 py-2.5 flex items-center gap-2 overflow-x-auto shadow-[0_2px_8px_rgba(0,0,0,0.02)] z-0 shrink-0">
+        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest mr-1 whitespace-nowrap">
+          Highlight Zone:
+        </span>
+        <button className="px-3 py-1.5 rounded-md text-[10px] font-bold transition-all whitespace-nowrap border-2 bg-slate-800 border-slate-800 text-white shadow-sm">
+          Show All
+        </button>
+        <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[10px] font-bold transition-all whitespace-nowrap border-2 bg-white border-blue-500 text-slate-900 shadow-sm scale-105">
+          <div className="w-2.5 h-2.5 rounded-full shadow-inner bg-blue-500"></div>
+          Zone A
+        </button>
+        <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[10px] font-bold transition-all whitespace-nowrap border-2 bg-white border-slate-200 text-slate-500 hover:border-slate-300">
+          <div className="w-2.5 h-2.5 rounded-full shadow-inner bg-green-500"></div>
+          Zone B
+        </button>
+      </div>
+      <div className="text-center text-gray-500 text-sm mt-4">Zone selection controls</div>
+    </div>
+  );
+  if (step === 4) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 h-full overflow-y-auto">
+      <div className="mb-4">
+        <div className="text-sm font-bold text-gray-900 mb-3">Click on an occupied slot to view details</div>
+        <div className="grid grid-cols-4 gap-2 mb-4">
+          {['A-01', 'A-02', 'A-03', 'A-04'].map((slot, i) => (
+            <div
+              key={slot}
+              className={`p-3 rounded-xl text-center text-sm font-bold transition-all cursor-pointer ${
+                i === 2 ? 'bg-rose-100 text-rose-700 border-2 border-rose-300' : 'bg-green-100 text-green-700 hover:bg-green-200'
+              }`}
+            >
+              {slot}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Modal shown inline within the demo */}
+      <div className="border-2 border-dashed border-rose-200 rounded-2xl p-4 bg-rose-50/30">
+        <div className="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden max-w-sm mx-auto">
+          <div className="bg-rose-500 text-white p-4 flex items-start justify-between">
+             <div className="flex items-center gap-3">
+                <div className="p-2 bg-white/20 rounded-xl">
+                   <Car size={20} className="text-white" />
+                </div>
+                <div>
+                   <p className="text-[10px] font-bold text-white/70 uppercase tracking-widest mb-0.5">
+                     Occupied Bay
+                   </p>
+                   <h3 className="text-lg font-black leading-none">A-03</h3>
+                </div>
+             </div>
+             <button className="p-1.5 hover:bg-white/20 rounded-lg transition-colors text-white/70 hover:text-white">
+                <X size={16} />
+             </button>
+          </div>
+          <div className="p-4">
+              <div className="space-y-3">
+                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
+                    <Hash className="text-slate-400" size={18} />
+                    <div>
+                       <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Plate Number</p>
+                       <p className="text-base font-black text-slate-800">ABC-1234</p>
+                    </div>
+                 </div>
+                 <div className="grid grid-cols-2 gap-3">
+                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <Tag className="text-slate-400 mb-1" size={14} />
+                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Make / Model</p>
+                      <p className="text-xs font-bold text-slate-800 truncate">Toyota Camry</p>
+                   </div>
+                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                      <Clock className="text-rose-400 mb-1" size={14} />
+                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Time Parked</p>
+                      <p className="text-xs font-bold text-slate-800">Mar 15, 2:00 PM</p>
+                   </div>
+                 </div>
+              </div>
+             <button className="w-full mt-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors text-sm">
+               Close Details
+             </button>
+          </div>
+        </div>
+      </div>
+      <div className="text-center text-gray-500 text-sm mt-4">Vehicle details modal for occupied slots</div>
     </div>
   );
   return (
-    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 h-full overflow-y-auto">
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4">
         <div className="text-sm font-bold text-gray-900 mb-2">Bay A-03</div>
         <div className="space-y-1 text-sm">
@@ -999,8 +1269,8 @@ const moduleDefinitions = [
     steps: [
       { title: 'Step 1', instruction: 'Open Dashboard from sidebar to view key metrics.' },
       { title: 'Step 2', instruction: 'Check occupancy and revenue cards in the top row.' },
-      { title: 'Step 3', instruction: 'Use the parked vehicles list to access quick checkout and status.' },
-      { title: 'Step 4', instruction: 'Review lot utilization for hotspot management.' },
+      { title: 'Step 3', instruction: 'Review lot utilization overview with capacity bars.' },
+      { title: 'Step 4', instruction: 'View quick tips for efficient parking operations.' },
     ],
   },
   {
@@ -1009,9 +1279,10 @@ const moduleDefinitions = [
     description: 'Visual map of parking spaces with status indicators.',
     steps: [
       { title: 'Step 1', instruction: 'Navigate to Parking Map to see facility selector on the left.' },
-      { title: 'Step 2', instruction: 'Select a parking facility from the sidebar list.' },
-      { title: 'Step 3', instruction: 'Use filters to narrow by space type, status, or search by code.' },
-      { title: 'Step 4', instruction: 'Click available slots to view details or reserve.' },
+      { title: 'Step 2', instruction: 'Use filtering buttons to narrow by space type and status.' },
+      { title: 'Step 3', instruction: 'View the selected lot with its zones and parking slots.' },
+      { title: 'Step 4', instruction: 'Click zone highlight buttons to focus on specific areas.' },
+      { title: 'Step 5', instruction: 'Click occupied or reserved slots to view vehicle details.' },
     ],
   },
   {
@@ -1022,7 +1293,9 @@ const moduleDefinitions = [
       { title: 'Step 1', instruction: 'Enter license plate number or use camera for automatic detection.' },
       { title: 'Step 2', instruction: 'Select vehicle type (Motorcycle, Car, Van, Truck, Ambulance).' },
       { title: 'Step 3', instruction: 'Optionally fill additional details (brand, model, color).' },
-      { title: 'Step 4', instruction: 'Select available parking bay from the map and confirm check-in.' },
+      { title: 'Step 4', instruction: 'Select parking lot from the header tabs.' },
+      { title: 'Step 5', instruction: 'Choose available parking slot and confirm check-in.' },
+      { title: 'Step 6', instruction: 'Review confirmation modal with ticket details.' },
     ],
   },
   {
@@ -1573,18 +1846,20 @@ const Help = () => {
                     <p className="text-gray-700 text-base leading-relaxed mb-6">{openManual.steps[currentStep].instruction}</p>
 
                     {/* Demo Component */}
-                    <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-                      {openManual.title.includes('Dashboard') && <DashboardDemo step={currentStep} />}
-                      {openManual.title.includes('Check In') && <CheckInDemo step={currentStep} />}
-                      {openManual.title.includes('Parking Map') && <ParkingMapDemo step={currentStep} />}
-                      {openManual.title.includes('Check Out') && <CheckOutDemo step={currentStep} />}
-                      {openManual.title.includes('Booking') && <BookingDemo step={currentStep} />}
-                      {openManual.title.includes('Validations') && <ValidationsDemo step={currentStep} />}
-                      {openManual.title.includes('Staff & Tenants') && <StaffTenantsDemo step={currentStep} />}
-                      {openManual.title.includes('Financials') && <FinancialsDemo step={currentStep} />}
-                      {openManual.title.includes('Rates') && <RatesDemo step={currentStep} />}
-                      {openManual.title.includes('History') && <HistoryDemo step={currentStep} />}
-                      {openManual.title.includes('Reports') && <ReportsDemo step={currentStep} />}
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm min-h-[400px] max-h-[600px] flex items-start justify-center w-full overflow-hidden">
+                      <div className="w-full max-w-2xl flex-1">
+                        {openManual.title.includes('Dashboard') && <DashboardDemo step={currentStep} />}
+                        {openManual.title.includes('Check In') && <CheckInDemo step={currentStep} />}
+                        {openManual.title.includes('Parking Map') && <ParkingMapDemo step={currentStep} />}
+                        {openManual.title.includes('Check Out') && <CheckOutDemo step={currentStep} />}
+                        {openManual.title.includes('Booking') && <BookingDemo step={currentStep} />}
+                        {openManual.title.includes('Validations') && <ValidationsDemo step={currentStep} />}
+                        {openManual.title.includes('Staff & Tenants') && <StaffTenantsDemo step={currentStep} />}
+                        {openManual.title.includes('Financials') && <FinancialsDemo step={currentStep} />}
+                        {openManual.title.includes('Rates') && <RatesDemo step={currentStep} />}
+                        {openManual.title.includes('History') && <HistoryDemo step={currentStep} />}
+                        {openManual.title.includes('Reports') && <ReportsDemo step={currentStep} />}
+                      </div>
                     </div>
                   </div>
                 </div>
