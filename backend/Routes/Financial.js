@@ -19,36 +19,49 @@ router.get("/health", (req, res) => {
 });
 
 // GET Recent Payments (Overview)
-// GET Recent Payments (Overview)
 router.get("/", async (req, res) => {
   try {
-    const query = `
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const offset = (page - 1) * limit;
+
+    // Query for data
+    const dataQuery = `
       SELECT 
-        p.amount_paid, 
-        p.payment_method, 
-        p.paid_at,
-        p.session_id,
-        p.invoice_id,
-        v.plate_number, 
-        t.name as tenant_name,
-        -- Conditional Logic for Payment Type
-        CASE 
-          WHEN p.invoice_id IS NOT NULL THEN 'Tenant Invoice'
-          WHEN p.session_id IS NOT NULL THEN 'Parking Session'
-          ELSE 'General'
-        END as payment_type
+        p.amount_paid, p.payment_method, p.paid_at,
+        p.session_id, p.invoice_id, v.plate_number, 
+        t.name as tenant_name
       FROM test.payments p
       LEFT JOIN test.parking_session ps ON p.session_id = ps.session_id
       LEFT JOIN test.vehicle v ON ps.vehicle_id = v.vehicle_id
       LEFT JOIN test.invoice i ON p.invoice_id = i.invoice_id
       LEFT JOIN test.hospital_tenant t ON i.tenant_id = t.tenant_id
       ORDER BY p.paid_at DESC
+      LIMIT $1 OFFSET $2
     `;
-    const result = await pool.query(query);
-    res.json(result.rows);
+
+    // Query for total count
+    const countQuery = `SELECT COUNT(*) FROM test.payments`;
+
+    const [dataRes, countRes] = await Promise.all([
+      pool.query(dataQuery, [limit, offset]),
+      pool.query(countQuery),
+    ]);
+
+    const totalItems = parseInt(countRes.rows[0].count);
+
+    res.json({
+      success: true,
+      data: dataRes.rows,
+      pagination: {
+        totalItems,
+        totalPages: Math.ceil(totalItems / limit),
+        currentPage: page,
+      },
+    });
   } catch (error) {
     console.error("Fetch Error:", error);
-    res.status(500).json({ error: "Failed to fetch" });
+    res.status(500).json({ success: false, error: "Failed to fetch" });
   }
 });
 
@@ -82,27 +95,43 @@ router.get("/summary", async (req, res) => {
 // GET Tenant Invoices
 router.get("/tenants", async (req, res) => {
   try {
-    const query = `
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const offset = (page - 1) * limit;
+
+    const dataQuery = `
       SELECT 
-        i.invoice_id, 
-        i.billing_period, 
-        i.amount_due, 
-        i.status AS invoice_status, 
-        t.name AS tenant_name, 
-        p.payment_method, 
-        p.paid_at 
+        i.invoice_id, i.billing_period, i.amount_due, 
+        i.status AS invoice_status, t.name AS tenant_name, 
+        p.payment_method, p.paid_at 
       FROM test.invoice i 
       JOIN test.hospital_tenant t ON i.tenant_id = t.tenant_id 
       LEFT JOIN test.payments p ON i.invoice_id = p.invoice_id 
       ORDER BY i.invoice_id DESC
+      LIMIT $1 OFFSET $2
     `;
-    const result = await pool.query(query);
-    return res.json(result.rows.length === 0 ? [] : result.rows);
+
+    const countQuery = `SELECT COUNT(*) FROM test.invoice`;
+
+    const [dataRes, countRes] = await Promise.all([
+      pool.query(dataQuery, [limit, offset]),
+      pool.query(countQuery),
+    ]);
+
+    const totalItems = parseInt(countRes.rows[0].count);
+
+    res.json({
+      success: true,
+      data: dataRes.rows,
+      pagination: {
+        totalItems,
+        totalPages: Math.ceil(totalItems / limit),
+        currentPage: page,
+      },
+    });
   } catch (error) {
     console.error("Database Error:", error);
-    return res
-      .status(500)
-      .json({ error: "Failed to fetch reports", details: error.message });
+    res.status(500).json({ success: false, error: "Failed to fetch reports" });
   }
 });
 

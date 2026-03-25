@@ -1,10 +1,20 @@
 import { useState, useEffect, useCallback } from "react";
 import Layout from "../../components/Layout";
 import PageWrapper from "../../components/PageWrapper";
-import { Wallet, CreditCard, Banknote, FileText, Calendar } from "lucide-react";
+import { Wallet, CreditCard, Banknote, FileText } from "lucide-react";
 import { motion } from "framer-motion";
 import CreateInvoiceModal from "./CreateInvoiceModal";
 import CreatePaymentModal from "./CreatePaymentModal";
+
+// Import shadcn pagination components
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "../../components/ui/pagination";
 
 interface FinancialRecord {
   plate_number?: string;
@@ -25,8 +35,11 @@ const Financials = () => {
   const [ShowPaymentModal, setShowPaymentModal] = useState(false);
   const [data, setData] = useState<FinancialRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Pagination States
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const [summary, setSummary] = useState({
     totalRevenue: 0,
@@ -37,10 +50,10 @@ const Financials = () => {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
-    setError(null);
     const token = sessionStorage.getItem("token");
-    const endpoint =
+    const baseEndpoint =
       view === "overview" ? "/api/financial/" : "/api/financial/tenants";
+    const endpoint = `${baseEndpoint}?page=${currentPage}&limit=10`;
 
     try {
       const response = await fetch(endpoint, {
@@ -51,16 +64,19 @@ const Financials = () => {
       });
 
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Failed to fetch");
-
-      setData(Array.isArray(result) ? result : []);
-    } catch (err: any) {
+      if (response.ok && result.success) {
+        setData(Array.isArray(result.data) ? result.data : []);
+        setTotalPages(result.pagination?.totalPages || 1);
+      } else {
+        setData([]);
+      }
+    } catch (err) {
       console.error("Fetch Error:", err);
-      setError(err.message || "Failed to load data");
+      setData([]);
     } finally {
       setLoading(false);
     }
-  }, [view]);
+  }, [view, currentPage]);
 
   const fetchSummary = useCallback(async () => {
     const token = sessionStorage.getItem("token");
@@ -86,6 +102,10 @@ const Financials = () => {
     fetchData();
     fetchSummary();
   }, [fetchData, fetchSummary, refreshKey]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [view]);
 
   const handleUpdateSuccess = () => setRefreshKey((prev) => prev + 1);
 
@@ -122,20 +142,19 @@ const Financials = () => {
         <div className="w-full pb-12">
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-4">
-            <div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight"></h1>
-              <p className="text-slate-500 font-medium"></p>
-            </div>
-            <div className="flex gap-3 flex-wrap">
+            {/* Empty div acting as a spacer to keep buttons on the right */}
+            <div className="hidden md:block" aria-hidden="true" />
+
+            <div className="flex gap-3 flex-wrap ml-auto">
               <button
                 onClick={() => setShowPaymentModal(true)}
-                className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-md"
+                className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-md transition-all active:scale-95"
               >
                 New Payment
               </button>
               <button
                 onClick={() => setShowInvoiceModal(true)}
-                className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-md"
+                className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-md transition-all active:scale-95"
               >
                 New Invoice +
               </button>
@@ -154,7 +173,7 @@ const Financials = () => {
               >
                 <div
                   className={`absolute top-0 right-0 w-24 h-24 ${stat.color} opacity-5 rounded-bl-full -mr-6 -mt-6`}
-                ></div>
+                />
                 <div
                   className={`p-3 ${stat.color} text-white rounded-2xl w-fit mb-4`}
                 >
@@ -195,131 +214,183 @@ const Financials = () => {
                   Synchronizing financial records...
                 </div>
               ) : (
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-white border-b border-slate-100">
-                    <tr>
-                      <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                        {view === "overview"
-                          ? "Transaction Info"
-                          : "Invoice / Tenant"}
-                      </th>
-                      {/* TYPE only shown in Overview */}
-                      {view === "overview" && (
-                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                          Type
-                        </th>
-                      )}
-                      <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                        Method
-                      </th>
-                      {view === "invoices" && (
-                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                          Status
-                        </th>
-                      )}
-                      <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                        Amount
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-50">
-                    {data.length === 0 ? (
+                <>
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-white border-b border-slate-100">
                       <tr>
-                        <td
-                          colSpan={6}
-                          className="py-20 text-center text-slate-400"
-                        >
-                          No records found.
-                        </td>
+                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                          {view === "overview"
+                            ? "Transaction Info"
+                            : "Invoice / Tenant"}
+                        </th>
+                        {view === "overview" && (
+                          <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                            Type
+                          </th>
+                        )}
+                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                          Method
+                        </th>
+                        {view === "invoices" && (
+                          <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                            Status
+                          </th>
+                        )}
+                        <th className="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                          Amount
+                        </th>
                       </tr>
-                    ) : (
-                      data.map((item, index) => (
-                        <tr
-                          key={index}
-                          className="hover:bg-slate-50/50 transition-colors"
-                        >
-                          <td className="px-8 py-6">
-                            <div className="flex flex-col">
-                              <span className="font-bold text-slate-900">
-                                {view === "overview"
-                                  ? item.plate_number ||
-                                    item.tenant_name ||
-                                    "General"
-                                  : item.tenant_name}
-                              </span>
-                              <span className="text-xs text-slate-400 font-medium">
-                                {view === "overview"
-                                  ? item.paid_at
-                                    ? new Date(item.paid_at).toLocaleString(
-                                        "en-PH",
-                                        {
-                                          dateStyle: "medium",
-                                          timeStyle: "short",
-                                        },
-                                      )
-                                    : "—"
-                                  : item.billing_period
-                                    ? new Date(
-                                        item.billing_period,
-                                      ).toLocaleDateString("en-PH", {
-                                        month: "long",
-                                        year: "numeric",
-                                      })
-                                    : "—"}
-                              </span>
-                            </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {data.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="py-20 text-center text-slate-400"
+                          >
+                            No records found.
                           </td>
-                          {/* TYPE Logic: Conditional Column */}
-                          {view === "overview" && (
+                        </tr>
+                      ) : (
+                        data.map((item, index) => (
+                          <tr
+                            key={index}
+                            className="hover:bg-slate-50/50 transition-colors"
+                          >
                             <td className="px-8 py-6">
-                              <span
-                                className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${item.session_id ? "bg-purple-50 text-purple-600" : "bg-blue-50 text-blue-600"}`}
-                              >
-                                {item.session_id
-                                  ? "Parking Session"
-                                  : "Tenant Invoice"}
+                              <div className="flex flex-col">
+                                <span className="font-bold text-slate-900">
+                                  {view === "overview"
+                                    ? item.plate_number ||
+                                      item.tenant_name ||
+                                      "General"
+                                    : item.tenant_name}
+                                </span>
+                                <span className="text-xs text-slate-400 font-medium">
+                                  {view === "overview"
+                                    ? item.paid_at
+                                      ? new Date(item.paid_at).toLocaleString(
+                                          "en-PH",
+                                          {
+                                            dateStyle: "medium",
+                                            timeStyle: "short",
+                                          },
+                                        )
+                                      : "—"
+                                    : item.billing_period
+                                      ? new Date(
+                                          item.billing_period,
+                                        ).toLocaleDateString("en-PH", {
+                                          month: "long",
+                                          year: "numeric",
+                                        })
+                                      : "—"}
+                                </span>
+                              </div>
+                            </td>
+                            {view === "overview" && (
+                              <td className="px-8 py-6">
+                                <span
+                                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${item.session_id ? "bg-purple-50 text-purple-600" : "bg-blue-50 text-blue-600"}`}
+                                >
+                                  {item.session_id
+                                    ? "Parking Session"
+                                    : "Tenant Invoice"}
+                                </span>
+                              </td>
+                            )}
+                            <td className="px-8 py-6">
+                              <span className="px-3 py-1 bg-slate-100 rounded-lg text-xs font-bold text-slate-600 uppercase">
+                                {item.payment_method || "—"}
                               </span>
                             </td>
-                          )}
-                          <td className="px-8 py-6">
-                            <span className="px-3 py-1 bg-slate-100 rounded-lg text-xs font-bold text-slate-600 uppercase">
-                              {item.payment_method || "—"}
-                            </span>
-                          </td>
-                          {view === "invoices" && (
-                            <td className="px-8 py-6">
-                              <span
-                                className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${
-                                  item.invoice_status === "Paid"
-                                    ? "bg-emerald-50 text-emerald-600"
-                                    : item.invoice_status === "Partially Paid"
-                                      ? "bg-orange-100 text-orange-700"
+                            {view === "invoices" && (
+                              <td className="px-8 py-6">
+                                <span
+                                  className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter ${
+                                    item.invoice_status === "Paid"
+                                      ? "bg-emerald-50 text-emerald-600"
                                       : item.invoice_status === "Overdue"
                                         ? "bg-rose-50 text-rose-600"
                                         : "bg-amber-50 text-amber-600"
-                                }`}
-                              >
-                                {item.invoice_status || "Unpaid"}
+                                  }`}
+                                >
+                                  {item.invoice_status || "Unpaid"}
+                                </span>
+                              </td>
+                            )}
+                            <td className="px-8 py-6">
+                              <span className="font-black text-slate-900 text-lg">
+                                ₱
+                                {Number(
+                                  view === "overview"
+                                    ? item.amount_paid
+                                    : item.amount_due || 0,
+                                ).toLocaleString("en-PH", {
+                                  minimumFractionDigits: 2,
+                                })}
                               </span>
                             </td>
-                          )}
-                          <td className="px-8 py-6">
-                            <span className="font-black text-slate-900 text-lg">
-                              ₱
-                              {Number(
-                                view === "overview"
-                                  ? item.amount_paid
-                                  : item.amount_due || 0,
-                              ).toLocaleString("en-PH", {
-                                minimumFractionDigits: 2,
-                              })}
-                            </span>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+
+                  {/* shadcn Pagination UI */}
+                  <div className="p-6 border-t border-slate-100 bg-slate-50/30">
+                    <Pagination>
+                      <PaginationContent>
+                        <PaginationItem>
+                          <PaginationPrevious
+                            href="#"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              if (currentPage > 1) setCurrentPage((p) => p - 1);
+                            }}
+                            className={
+                              currentPage === 1
+                                ? "pointer-events-none opacity-50"
+                                : "cursor-pointer"
+                            }
+                          />
+                        </PaginationItem>
+
+                        {[...Array(totalPages)].map((_, i) => (
+                          <PaginationItem key={i}>
+                            <PaginationLink
+                              href="#"
+                              isActive={currentPage === i + 1}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setCurrentPage(i + 1);
+                              }}
+                              className="cursor-pointer"
+                            >
+                              {i + 1}
+                            </PaginationLink>
+                          </PaginationItem>
+                        ))}
+
+                        <PaginationItem>
+                          <PaginationNext
+                            href="#"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              if (currentPage < totalPages)
+                                setCurrentPage((p) => p + 1);
+                            }}
+                            className={
+                              currentPage === totalPages
+                                ? "pointer-events-none opacity-50"
+                                : "cursor-pointer"
+                            }
+                          />
+                        </PaginationItem>
+                      </PaginationContent>
+                    </Pagination>
+                  </div>
+                </>
               )}
             </div>
           </div>
