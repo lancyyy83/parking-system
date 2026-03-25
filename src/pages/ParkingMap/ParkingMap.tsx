@@ -3,6 +3,8 @@ import { useState, useEffect, useMemo } from 'react';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
 import { Layers, ChevronRight, Loader2, Search, Map as MapIcon, Building2 } from 'lucide-react';
+import { EntitlementsSidebar } from './EntitlementsSidebar';
+import type { StaffEntitlement, TenantAllocation } from '../../services/parkingService';
 
 // Sub-components
 import { MapFilters } from './mapFilters';
@@ -16,18 +18,18 @@ const ParkingMap = () => {
   const [lots, setLots] = useState<any[]>([]);
   const [slots, setSlots] = useState<any[]>([]);
   
-  // CHANGED: Tracking the selected Lot instead of Zone
   const [selectedLotId, setSelectedLotId] = useState<number | null>(null);
+  const [selectedEntitlementId, setSelectedEntitlementId] = useState<number | null>(null);
+  const [selectedAllocationId, setSelectedAllocationId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   
-  // Split search queries so the sidebar and the top bar don't conflict
   const [lotSearchQuery, setLotSearchQuery] = useState('');
   const [slotSearchQuery, setSlotSearchQuery] = useState('');
 
   // Filters
   const [filterSpaceType, setFilterSpaceType] = useState("All");
   const [filterStatus, setFilterStatus] = useState("All");
-  const [filterLot, setFilterLot] = useState("All"); // Kept for MapFilters compatibility
+  const [filterLot, setFilterLot] = useState("All");
 
   const fetchData = async () => {
     try {
@@ -46,7 +48,6 @@ const ParkingMap = () => {
       if (lotsRes.ok) {
         const lData = await lotsRes.json();
         setLots(lData);
-        // AUTO-SELECT the first Lot on load
         if (lData.length > 0 && !selectedLotId) setSelectedLotId(lData[0].lot_id);
       }
     } catch (err) {
@@ -58,28 +59,37 @@ const ParkingMap = () => {
 
   useEffect(() => { fetchData(); }, []);
 
-  // --- LOGIC ---
+  // Handle selection from entitlements sidebar
+  const handleSelectEntitlement = (entitlement: StaffEntitlement) => {
+    setSelectedEntitlementId(entitlement.entitlement_id);
+    // Find and highlight the slot matching this vehicle's plate number
+    const matchingSlot = slots.find(slot => slot.plate_number === entitlement.plate_number);
+    if (matchingSlot && matchingSlot.lot_id) {
+      setSelectedLotId(matchingSlot.lot_id);
+    }
+  };
 
-  // 1. Sidebar Lots Filtering (Search bar on the left)
+  const handleSelectAllocation = (allocation: TenantAllocation) => {
+    setSelectedAllocationId(allocation.allocation_id);
+    // Highlight the zone for this allocation
+    // This could trigger a highlight effect in the grid
+  };
+
+  // Sidebar Lots Filtering
   const filteredSidebarLots = useMemo(() => {
     if (!lotSearchQuery) return lots;
     return lots.filter(l => l.name.toLowerCase().includes(lotSearchQuery.toLowerCase()));
   }, [lots, lotSearchQuery]);
 
-  // 2. Currently Selected Lot
   const activeLot = useMemo(() => 
     lots.find(l => l.lot_id === selectedLotId), [lots, selectedLotId]
   );
 
-  // 3. Main Grid Slots Filtering
   const activeSlots = useMemo(() => {
     return slots.filter(s => {
-      // CHANGED: Filter by lot_id instead of zone_id
       const lotMatch = s.lot_id === selectedLotId;
       const typeMatch = filterSpaceType === "All" || s.space_type === filterSpaceType;
       const statusMatch = filterStatus === "All" || s.status?.toLowerCase() === filterStatus.toLowerCase();
-      
-      // Allow searching by space code OR zone name in the top bar
       const searchMatch = 
         s.space_code.toLowerCase().includes(slotSearchQuery.toLowerCase()) || 
         (s.zone_name && s.zone_name.toLowerCase().includes(slotSearchQuery.toLowerCase()));
@@ -93,9 +103,9 @@ const ParkingMap = () => {
       <PageWrapper>
         <div className="flex gap-6 h-[calc(100vh-160px)]">
           
-          {/* LEFT SIDEBAR: LOT Selector */}
-          <div className="w-80 bg-white rounded-[2.5rem] border border-slate-200 shadow-sm flex flex-col overflow-hidden shrink-0">
-            <div className="p-6 border-b border-slate-100 bg-slate-50/50">
+          {/* LEFT SIDEBAR: Lots */}
+          <div className="w-72 bg-white rounded-[2rem] border border-slate-200 shadow-sm flex flex-col overflow-hidden shrink-0">
+            <div className="p-5 border-b border-slate-100 bg-slate-50/50">
               <h3 className="flex items-center gap-2 text-xs font-black uppercase text-slate-400 tracking-widest mb-4">
                 <Building2 size={16}/> Parking Lots
               </h3>
@@ -111,9 +121,8 @@ const ParkingMap = () => {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-2 custom-scroll">
+            <div className="flex-1 overflow-y-auto p-3 space-y-2 custom-scroll">
               {filteredSidebarLots.map(lot => {
-                // Count how many spaces belong to this lot
                 const lotSpaceCount = slots.filter(s => s.lot_id === lot.lot_id).length;
                 const isSelected = selectedLotId === lot.lot_id;
 
@@ -121,24 +130,24 @@ const ParkingMap = () => {
                   <button
                     key={lot.lot_id}
                     onClick={() => setSelectedLotId(lot.lot_id)}
-                    className={`w-full flex items-center justify-between p-4 rounded-2xl transition-all ${
+                    className={`w-full flex items-center justify-between p-3 rounded-xl transition-all ${
                       isSelected 
-                      ? 'bg-primary text-white shadow-lg shadow-primary/20 scale-[1.02]' 
+                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                       : 'bg-white hover:bg-slate-50 text-slate-600 border border-transparent hover:border-slate-200'
                     }`}
                   >
                     <div className="flex items-center gap-3 text-left">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isSelected ? 'bg-white/20' : 'bg-slate-100'}`}>
-                        <Building2 size={18} className={isSelected ? 'text-white' : 'text-slate-400'} />
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${isSelected ? 'bg-white/20' : 'bg-slate-100'}`}>
+                        <Building2 size={16} className={isSelected ? 'text-white' : 'text-slate-400'} />
                       </div>
                       <div>
                         <p className="font-bold text-sm leading-none">{lot.name}</p>
-                        <p className={`text-[10px] mt-1.5 font-bold tracking-widest uppercase ${isSelected ? 'text-blue-200' : 'text-slate-400'}`}>
-                          {lotSpaceCount} Total Bays
+                        <p className={`text-[9px] mt-1 font-bold tracking-widest uppercase ${isSelected ? 'text-blue-200' : 'text-slate-400'}`}>
+                          {lotSpaceCount} Bays
                         </p>
                       </div>
                     </div>
-                    <ChevronRight size={16} className={isSelected ? 'opacity-100' : 'opacity-20'} />
+                    <ChevronRight size={14} className={isSelected ? 'opacity-100' : 'opacity-20'} />
                   </button>
                 );
               })}
@@ -147,6 +156,14 @@ const ParkingMap = () => {
               )}
             </div>
           </div>
+
+          {/* MIDDLE: Entitlements Sidebar */}
+          <EntitlementsSidebar
+            selectedEntitlementId={selectedEntitlementId}
+            onSelectEntitlement={handleSelectEntitlement}
+            selectedAllocationId={selectedAllocationId}
+            onSelectAllocation={handleSelectAllocation}
+          />
 
           {/* RIGHT CONTENT: The Grid View */}
           <div className="flex-1 flex flex-col gap-4 overflow-hidden">
@@ -176,6 +193,7 @@ const ParkingMap = () => {
                   lot={activeLot} 
                   slots={activeSlots}
                   handleSlotClick={(slot) => console.log("Clicked:", slot)}
+                  selectedSpaceId={null}
                 />
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center text-slate-300">
