@@ -6,6 +6,7 @@ const router = express.Router();
 router.use(async (req, res, next) => {
   try {
     await pool.query("SET search_path TO test, public");
+    await pool.query("SET search_path TO test, public");
     next();
   } catch (err) {
     next(err);
@@ -45,6 +46,7 @@ router.get("/", async (req, res) => {
 });
 
 // GET Financial Summary Stats
+// GET /api/financial/summary
 router.get("/summary", async (req, res) => {
   try {
     const statsQuery = `

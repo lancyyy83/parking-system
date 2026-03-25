@@ -5,9 +5,7 @@ dotenv.config();
 
 // 1. Verifies WHO the user is
 export const authenticateToken = (req, res, next) => {
-
-    
-    // 1. Get the token from the header
+    // Get the token from the header
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
 
@@ -28,6 +26,7 @@ const permissionMap = {
     'GET /api/dashboard': 'view_dashboard',
     'GET /api/audit/logs': 'view_stats',
     'GET /api/ai/activity': 'view_dashboard',
+    'GET /api/notifications': 'view_dashboard', 
 
     // ====================================
     // CHECK-IN & CHECK-OUT & AI
@@ -53,7 +52,7 @@ const permissionMap = {
     'DELETE /api/reservations': 'process_checkin',
 
     // ====================================
-    // PARKING MAP & SPACES (Viewing vs Editing)
+    // PARKING MAP, ZONES & SPACES 
     // ====================================
     // Viewing the map is allowed if you have dashboard or checkin access
     'GET /api/parking-map': 'view_dashboard',
@@ -63,6 +62,20 @@ const permissionMap = {
     'POST /api/parking-map/spaces/layout': 'manage_map',
     'POST /api/parking-spaces': 'manage_map',
     'PUT /api/parking-spaces': 'manage_map',
+    
+    // Facility Management Routes
+    'GET /api/facility/lots': 'manage_map',
+    'POST /api/facility/lots': 'manage_map',
+    'PUT /api/facility/lots': 'manage_map',
+
+    'GET /api/facility/zones': 'manage_map',
+    'POST /api/facility/zones': 'manage_map',
+    'PUT /api/facility/zones': 'manage_map',
+
+    'GET /api/facility/spaces': 'manage_map',
+    'POST /api/facility/spaces': 'manage_map', 
+    'PUT /api/facility/spaces': 'manage_map',
+    'POST /api/facility/spaces/bulk-append': 'manage_map',
 
     // ====================================
     // FINANCIALS & REPORTS
@@ -106,7 +119,7 @@ const permissionMap = {
 
 // 3. THE GLOBAL GATEKEEPER
 export const globalPermissionGuard = (req, res, next) => {
-    // 👑 SystemAdmins automatically bypass all permission checks
+    //  SystemAdmins automatically bypass all permission checks
     if (req.user?.role === 'SystemAdmin') return next();
 
     const method = req.method;
