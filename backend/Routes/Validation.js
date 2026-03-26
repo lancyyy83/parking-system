@@ -38,18 +38,21 @@ router.get("/parked-vehicles", async (req, res) => {
   }
 });
 
-// 2. NEW POST: Apply the actual validation
+// 2. NEW POST: Apply the actual validation (WITH AUDIT WRAPPER)
 router.post("/", authenticateToken, async (req, res) => {
-  const { 
-    session_id, 
-    discount_type, 
-    discount_value, 
-    reason, 
-    validator_user_id 
-  } = req.body;
+  // Wrap the entire process in your audit transaction
+  await withAuditTransaction(req, res, async (client) => {
+    const { 
+      session_id, 
+      discount_type, 
+      discount_value, 
+      reason, 
+      validator_user_id 
+    } = req.body;
 
-  try {
-    const result = await pool.query(
+    // IMPORTANT: We use 'client.query' here, not 'pool.query', 
+    // so it stays within the tracked transaction block.
+    const result = await client.query(
       `
       INSERT INTO test.parking_validation 
       (session_id, discount_type, discount_value, reason, validator_user_id, applied_at)
@@ -59,15 +62,18 @@ router.post("/", authenticateToken, async (req, res) => {
       [session_id, discount_type, discount_value, reason, validator_user_id || 1]
     );
 
-    res.status(201).json({
+    // Return the response data alongside the specific audit metadata
+    return {
       success: true,
       message: "Validation applied successfully",
-      data: result.rows[0]
-    });
-  } catch (err) {
-    console.error("Validation Error:", err);
-    res.status(500).json({ error: "Failed to save validation" });
-  }
+      data: result.rows[0],
+      
+      // Meta fields for your dbHelper audit log
+      action: "APPLY_VALIDATION",
+      table: "parking_validation",
+      record_id: result.rows[0].validation_id, 
+    };
+  });
 });
 
 // 3. POST: Record a payment (Existing logic)
