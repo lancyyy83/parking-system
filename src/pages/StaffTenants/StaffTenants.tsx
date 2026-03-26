@@ -564,6 +564,386 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
   );
 };
 
+// Vehicle Modal Component
+interface VehicleModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (vehicleData: any) => void;
+  tenantId?: number;
+  loading: boolean;
+}
+
+const VehicleModal: React.FC<VehicleModalProps> = ({ isOpen, onClose, onSave, tenantId, loading }) => {
+  const [formData, setFormData] = useState({
+    plate_number: '',
+    vehicle_type: 'Car',
+    brand: '',
+    model: '',
+    color: '',
+    tenant_id: tenantId || ''
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (tenantId) {
+      setFormData(prev => ({ ...prev, tenant_id: tenantId.toString() }));
+    }
+  }, [tenantId]);
+
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.plate_number.trim()) {
+      newErrors.plate_number = 'Plate number is required';
+    } else if (!/^[A-Z0-9-]{3,20}$/i.test(formData.plate_number)) {
+      newErrors.plate_number = 'Invalid plate number format';
+    }
+
+    if (!formData.tenant_id) {
+      newErrors.tenant_id = 'Please select a tenant';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (validateForm()) {
+      onSave({
+        ...formData,
+        plate_number: formData.plate_number.toUpperCase(),
+        tenant_id: parseInt(formData.tenant_id)
+      });
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-semibold text-gray-800">Register Vehicle</h2>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Plate Number *</label>
+              <input
+                type="text"
+                value={formData.plate_number}
+                onChange={(e) => setFormData({ ...formData, plate_number: e.target.value.toUpperCase() })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm font-mono uppercase focus:ring-2 focus:ring-blue-600 ${errors.plate_number ? 'border-red-500' : 'border-gray-300'}`}
+                placeholder="ABC-1234"
+              />
+              {errors.plate_number && <p className="text-red-500 text-xs mt-1">{errors.plate_number}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Vehicle Type</label>
+              <select
+                value={formData.vehicle_type}
+                onChange={(e) => setFormData({ ...formData, vehicle_type: e.target.value })}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Car">Car</option>
+                <option value="SUV">SUV</option>
+                <option value="Motorcycle">Motorcycle</option>
+                <option value="Van">Van</option>
+                <option value="Truck">Truck</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Brand</label>
+              <input
+                type="text"
+                value={formData.brand}
+                onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                placeholder="Toyota, Honda, etc."
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
+              <input
+                type="text"
+                value={formData.model}
+                onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                placeholder="Camry, Civic, etc."
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Color</label>
+            <input
+              type="text"
+              value={formData.color}
+              onChange={(e) => setFormData({ ...formData, color: e.target.value })}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+              placeholder="White, Black, Silver, etc."
+            />
+          </div>
+
+          <div className="flex justify-end space-x-4 pt-4">
+            <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+              Cancel
+            </button>
+            <button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50">
+              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Register Vehicle</>}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// Space Assignment Modal
+interface SpaceAssignmentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (spaceIds: number[]) => void;
+  tenant: Tenant | null;
+  availableSpaces: any[];
+  assignedSpaces: any[];
+  loading: boolean;
+}
+
+const SpaceAssignmentModal: React.FC<SpaceAssignmentModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  tenant,
+  availableSpaces,
+  assignedSpaces,
+  loading
+}) => {
+  const [selectedSpaces, setSelectedSpaces] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (assignedSpaces) {
+      setSelectedSpaces(assignedSpaces.map(s => s.space_id));
+    } else {
+      setSelectedSpaces([]);
+    }
+  }, [assignedSpaces, isOpen]);
+
+  const toggleSpace = (spaceId: number) => {
+    setSelectedSpaces(prev =>
+      prev.includes(spaceId)
+        ? prev.filter(id => id !== spaceId)
+        : [...prev, spaceId]
+    );
+  };
+
+  const handleSubmit = () => {
+    onSave(selectedSpaces);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl p-8 max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-800">Assign Parking Spaces</h2>
+            <p className="text-sm text-gray-500 mt-1">Tenant: {tenant?.name}</p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
+          <p className="text-sm text-blue-800">
+            <strong>Contract Max Slots: {tenant?.contract_count || 0}</strong><br />
+            Select specific parking spaces to assign to this tenant.
+            {assignedSpaces.length > 0 && ` Currently assigned: ${assignedSpaces.length} spaces`}
+          </p>
+        </div>
+
+        <div className="space-y-4 mb-8">
+          {/* Available Spaces Section */}
+          {availableSpaces.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Available Spaces</h3>
+              <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
+                {availableSpaces.map(space => (
+                  <button
+                    key={space.space_id}
+                    type="button"
+                    onClick={() => toggleSpace(space.space_id)}
+                    className={`p-3 rounded-lg border-2 text-center transition-all ${
+                      selectedSpaces.includes(space.space_id)
+                        ? 'border-blue-500 bg-blue-50 text-blue-700'
+                        : 'border-gray-200 hover:border-blue-300 text-gray-600'
+                    }`}
+                  >
+                    <p className="font-mono font-bold text-sm">{space.space_code}</p>
+                    <p className="text-xs text-gray-500">{space.space_type}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Already Assigned Spaces Section */}
+          {assignedSpaces.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Currently Assigned</h3>
+              <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
+                {assignedSpaces.map(space => (
+                  <div
+                    key={space.space_id}
+                    className="p-3 rounded-lg border-2 border-green-200 bg-green-50 text-center"
+                  >
+                    <p className="font-mono font-bold text-sm text-green-700">{space.space_code}</p>
+                    <p className="text-xs text-gray-500">{space.space_type}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end space-x-4 pt-4 border-t border-gray-200">
+          <button onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={loading}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50"
+          >
+            {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Assign Spaces</>}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Zone Allocation Modal
+interface ZoneAllocationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (allocations: any[]) => void;
+  tenant: Tenant | null;
+  zones: any[];
+  currentAllocations: any[];
+  loading: boolean;
+}
+
+const ZoneAllocationModal: React.FC<ZoneAllocationModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  tenant,
+  zones,
+  currentAllocations,
+  loading
+}) => {
+  const [allocations, setAllocations] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const initialAllocations: Record<string, number> = {};
+    currentAllocations.forEach(alloc => {
+      initialAllocations[alloc.zone_name] = alloc.allocated_spaces;
+    });
+    setAllocations(initialAllocations);
+  }, [currentAllocations, isOpen]);
+
+  const handleAllocationChange = (zoneName: string, value: number) => {
+    setAllocations(prev => ({
+      ...prev,
+      [zoneName]: value
+    }));
+  };
+
+  const handleSubmit = () => {
+    const allocationsArray = Object.entries(allocations).map(([zone_name, allocated_spaces]) => ({
+      zone_name,
+      allocated_spaces
+    }));
+    onSave(allocationsArray);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-800">Zone Allocation</h2>
+            <p className="text-sm text-gray-500 mt-1">Tenant: {tenant?.name}</p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
+          <p className="text-sm text-blue-800">
+            Define how many spaces this tenant can use in each parking zone.
+            This creates a flexible quota rather than assigning specific spaces.
+          </p>
+        </div>
+
+        <div className="space-y-4 mb-8">
+          {zones.map(zone => (
+            <div key={zone.zone_id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+              <div>
+                <p className="font-semibold text-gray-800">{zone.name}</p>
+                <p className="text-xs text-gray-500">
+                  {zone.lot_name || 'Main Lot'} • {zone.space_count || 0} total spaces
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="text-sm text-gray-600">Allocated:</label>
+                <input
+                  type="number"
+                  min="0"
+                  max={zone.space_count || 99}
+                  value={allocations[zone.name] || 0}
+                  onChange={(e) => handleAllocationChange(zone.name, parseInt(e.target.value) || 0)}
+                  className="w-20 px-3 py-2 border border-gray-300 rounded-lg text-center focus:ring-2 focus:ring-blue-600"
+                />
+                <span className="text-sm text-gray-500">spaces</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-end space-x-4 pt-4 border-t border-gray-200">
+          <button onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={loading}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50"
+          >
+            {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Save Allocations</>}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // Main Component
 const StaffTenants = () => {
   const navigate = useNavigate();
@@ -592,6 +972,16 @@ const StaffTenants = () => {
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+  
+  // Additional modal states
+  const [isVehicleModalOpen, setIsVehicleModalOpen] = useState(false);
+  const [isSpaceAssignmentModalOpen, setIsSpaceAssignmentModalOpen] = useState(false);
+  const [isZoneAllocationModalOpen, setIsZoneAllocationModalOpen] = useState(false);
+  const [selectedVehicleTenant, setSelectedVehicleTenant] = useState<Tenant | null>(null);
+  const [availableSpaces, setAvailableSpaces] = useState<any[]>([]);
+  const [assignedSpaces, setAssignedSpaces] = useState<any[]>([]);
+  const [zones, setZones] = useState<any[]>([]);
+  const [currentAllocations, setCurrentAllocations] = useState<any[]>([]);
 
   // Notification state
   const [notification, setNotification] = useState<{
@@ -803,6 +1193,167 @@ const StaffTenants = () => {
     }
   };
 
+  // Handlers for Vehicles
+  const handleRegisterVehicle = (tenant: Tenant) => {
+    setSelectedVehicleTenant(tenant);
+    setIsVehicleModalOpen(true);
+  };
+
+  const handleSaveVehicle = async (vehicleData: any) => {
+    try {
+      setModalLoading(true);
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/vehicles`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(vehicleData)
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setIsVehicleModalOpen(false);
+        showNotification('Vehicle Registered', data.message, 'success');
+      } else {
+        showNotification('Error', data.message || 'Failed to register vehicle', 'error');
+      }
+    } catch (error) {
+      console.error('Error saving vehicle:', error);
+      showNotification('Error', 'An error occurred while saving', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Handlers for Space Assignment
+  const handleAssignSpaces = async (tenant: Tenant) => {
+    setSelectedTenant(tenant);
+    try {
+      setModalLoading(true);
+      const token = sessionStorage.getItem('token');
+      
+      // Fetch available spaces
+      const spacesResponse = await fetch(`${API_BASE}/parking-spaces/available`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const spacesData = await spacesResponse.json();
+      if (spacesData.success) {
+        setAvailableSpaces(spacesData.data);
+      }
+
+      // Fetch assigned spaces for this tenant
+      const assignedResponse = await fetch(`${API_BASE}/tenants/${tenant.tenant_id}/spaces`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const assignedData = await assignedResponse.json();
+      if (assignedData.success) {
+        setAssignedSpaces(assignedData.data);
+      }
+
+      setIsSpaceAssignmentModalOpen(true);
+    } catch (error) {
+      console.error('Error fetching space data:', error);
+      showNotification('Error', 'Failed to load parking spaces', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleSaveSpaceAssignment = async (spaceIds: number[]) => {
+    try {
+      setModalLoading(true);
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/tenants/${selectedTenant?.tenant_id}/spaces`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ space_ids: spaceIds })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setIsSpaceAssignmentModalOpen(false);
+        showNotification('Spaces Assigned', data.message, 'success');
+      } else {
+        showNotification('Error', data.message || 'Failed to assign spaces', 'error');
+      }
+    } catch (error) {
+      console.error('Error assigning spaces:', error);
+      showNotification('Error', 'An error occurred while assigning spaces', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Handlers for Zone Allocation
+  const handleAllocateZones = async (tenant: Tenant) => {
+    setSelectedTenant(tenant);
+    try {
+      setModalLoading(true);
+      const token = sessionStorage.getItem('token');
+      
+      // Fetch zones
+      const zonesResponse = await fetch(`${API_BASE}/parking-zones`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const zonesData = await zonesResponse.json();
+      if (zonesData.success) {
+        setZones(zonesData.data);
+      }
+
+      // Fetch current allocations for this tenant
+      const allocationsResponse = await fetch(`${API_BASE}/tenants/${tenant.tenant_id}/zone-allocations`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const allocationsData = await allocationsResponse.json();
+      if (allocationsData.success) {
+        setCurrentAllocations(allocationsData.data);
+      }
+
+      setIsZoneAllocationModalOpen(true);
+    } catch (error) {
+      console.error('Error fetching zone data:', error);
+      showNotification('Error', 'Failed to load zone data', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleSaveZoneAllocation = async (allocations: any[]) => {
+    try {
+      setModalLoading(true);
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/tenants/${selectedTenant?.tenant_id}/zone-allocations`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ allocations })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setIsZoneAllocationModalOpen(false);
+        showNotification('Allocations Saved', data.message, 'success');
+      } else {
+        showNotification('Error', data.message || 'Failed to save allocations', 'error');
+      }
+    } catch (error) {
+      console.error('Error saving allocations:', error);
+      showNotification('Error', 'An error occurred while saving allocations', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
   // Handlers for Contracts
   const handleAddContract = () => {
     setSelectedContract(null);
@@ -854,7 +1405,6 @@ const StaffTenants = () => {
 
   return (
     <Layout>
-
       <PageWrapper>
         <div className="w-full pb-12">
           {/* Stats Cards */}
@@ -979,7 +1529,7 @@ const StaffTenants = () => {
                         <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
                       </>
                     )}
-                  </tr>
+                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {activeTab === 'contracts' ? (
@@ -1089,8 +1639,30 @@ const StaffTenants = () => {
                             <button
                               onClick={() => handleEditTenant(tenant)}
                               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Edit tenant"
                             >
                               <Edit2 className="w-4 h-4 text-slate-400" />
+                            </button>
+                            <button
+                              onClick={() => handleRegisterVehicle(tenant)}
+                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Register vehicle"
+                            >
+                              <Car className="w-4 h-4 text-slate-400" />
+                            </button>
+                            <button
+                              onClick={() => handleAssignSpaces(tenant)}
+                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Assign parking spaces"
+                            >
+                              <Tag className="w-4 h-4 text-slate-400" />
+                            </button>
+                            <button
+                              onClick={() => handleAllocateZones(tenant)}
+                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Zone allocation"
+                            >
+                              <Filter className="w-4 h-4 text-slate-400" />
                             </button>
                             <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
                               <MoreVertical className="w-4 h-4 text-slate-400" />
@@ -1135,6 +1707,34 @@ const StaffTenants = () => {
           onSave={handleSaveContract}
           contract={selectedContract}
           tenants={tenants}
+          loading={modalLoading}
+        />
+
+        <VehicleModal
+          isOpen={isVehicleModalOpen}
+          onClose={() => setIsVehicleModalOpen(false)}
+          onSave={handleSaveVehicle}
+          tenantId={selectedVehicleTenant?.tenant_id}
+          loading={modalLoading}
+        />
+
+        <SpaceAssignmentModal
+          isOpen={isSpaceAssignmentModalOpen}
+          onClose={() => setIsSpaceAssignmentModalOpen(false)}
+          onSave={handleSaveSpaceAssignment}
+          tenant={selectedTenant}
+          availableSpaces={availableSpaces}
+          assignedSpaces={assignedSpaces}
+          loading={modalLoading}
+        />
+
+        <ZoneAllocationModal
+          isOpen={isZoneAllocationModalOpen}
+          onClose={() => setIsZoneAllocationModalOpen(false)}
+          onSave={handleSaveZoneAllocation}
+          tenant={selectedTenant}
+          zones={zones}
+          currentAllocations={currentAllocations}
           loading={modalLoading}
         />
 

@@ -123,6 +123,356 @@ router.get('/tenants', async (req, res) => {
 });
 
 // ==========================================
+// VEHICLE ROUTES
+// ==========================================
+
+// GET vehicle types (for dropdown)
+router.get('/vehicle-types', async (req, res) => {
+    try {
+        const result = await pool.query(
+            'SELECT type_id, name FROM test.vehicle_types ORDER BY name'
+        );
+        
+        res.json({ 
+            success: true, 
+            data: result.rows 
+        });
+    } catch (error) {
+        console.error('Error fetching vehicle types:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to fetch vehicle types',
+            error: error.message
+        });
+    }
+});
+
+// POST - Register a new vehicle
+router.post('/vehicles', async (req, res) => {
+    try {
+        const { plate_number, vehicle_type, brand, model, color, tenant_id } = req.body;
+        
+        // Validate required fields
+        if (!plate_number || !tenant_id) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Plate number and tenant ID are required' 
+            });
+        }
+        
+        // Get vehicle type ID from vehicle_types table
+        let type_id = null;
+        if (vehicle_type) {
+            const typeResult = await pool.query(
+                'SELECT type_id FROM test.vehicle_types WHERE name ILIKE $1',
+                [vehicle_type]
+            );
+            if (typeResult.rows.length > 0) {
+                type_id = typeResult.rows[0].type_id;
+            }
+        }
+        
+        // Check if vehicle already exists
+        const existingVehicle = await pool.query(
+            'SELECT * FROM test.vehicle WHERE plate_number = $1',
+            [plate_number]
+        );
+        
+        if (existingVehicle.rows.length > 0) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Vehicle with this plate number already exists' 
+            });
+        }
+        
+        // Check if tenant exists
+        const tenantExists = await pool.query(
+            'SELECT tenant_id FROM test.hospital_tenant WHERE tenant_id = $1',
+            [tenant_id]
+        );
+        
+        if (tenantExists.rows.length === 0) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Tenant not found' 
+            });
+        }
+        
+        // Insert new vehicle
+        const result = await pool.query(
+            `INSERT INTO test.vehicle (plate_number, brand, model, color, type_id, tenant_id, is_whitelisted)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *`,
+            [plate_number, brand, model, color, type_id, tenant_id, true]
+        );
+        
+        res.json({ 
+            success: true, 
+            message: 'Vehicle registered successfully',
+            data: result.rows[0]
+        });
+    } catch (error) {
+        console.error('Error registering vehicle:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to register vehicle',
+            error: error.message
+        });
+    }
+});
+
+// GET vehicles for a specific tenant
+router.get('/tenants/:tenantId/vehicles', async (req, res) => {
+    try {
+        const { tenantId } = req.params;
+        
+        const result = await pool.query(
+            `SELECT v.*, vt.name as vehicle_type_name
+             FROM test.vehicle v
+             LEFT JOIN test.vehicle_types vt ON v.type_id = vt.type_id
+             WHERE v.tenant_id = $1
+             ORDER BY v.created_at DESC`,
+            [tenantId]
+        );
+        
+        res.json({ 
+            success: true, 
+            data: result.rows 
+        });
+    } catch (error) {
+        console.error('Error fetching vehicles:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to fetch vehicles',
+            error: error.message
+        });
+    }
+});
+
+// ==========================================
+// PARKING SPACES ROUTES
+// ==========================================
+
+// GET available parking spaces
+router.get('/parking-spaces/available', async (req, res) => {
+    try {
+        // Get spaces that are not assigned to any tenant exclusively
+        const result = await pool.query(
+            `SELECT ps.space_id, ps.space_code, ps.space_type, ps.status, 
+                    pl.name as lot_name, pz.name as zone_name
+             FROM test.parkingspace ps
+             LEFT JOIN test.parkinglot pl ON ps.lot_id = pl.lot_id
+             LEFT JOIN test.parking_zone pz ON ps.zone_id = pz.zone_id
+             WHERE (ps.exclusive_tenant_id IS NULL OR ps.exclusive_tenant_id = 0)
+               AND ps.status = 'Available'
+             ORDER BY pl.name, ps.space_code`
+        );
+        
+        res.json({ 
+            success: true, 
+            data: result.rows 
+        });
+    } catch (error) {
+        console.error('Error fetching available spaces:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to fetch available spaces',
+            error: error.message
+        });
+    }
+});
+
+// GET spaces assigned to a specific tenant
+router.get('/tenants/:tenantId/spaces', async (req, res) => {
+    try {
+        const { tenantId } = req.params;
+        
+        const result = await pool.query(
+            `SELECT ps.space_id, ps.space_code, ps.space_type, ps.status,
+                    pl.name as lot_name, pz.name as zone_name
+             FROM test.parkingspace ps
+             LEFT JOIN test.parkinglot pl ON ps.lot_id = pl.lot_id
+             LEFT JOIN test.parking_zone pz ON ps.zone_id = pz.zone_id
+             WHERE ps.exclusive_tenant_id = $1
+             ORDER BY pl.name, ps.space_code`,
+            [tenantId]
+        );
+        
+        res.json({ 
+            success: true, 
+            data: result.rows 
+        });
+    } catch (error) {
+        console.error('Error fetching assigned spaces:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to fetch assigned spaces',
+            error: error.message
+        });
+    }
+});
+
+// PUT - Assign spaces to a tenant
+router.put('/tenants/:tenantId/spaces', async (req, res) => {
+    const client = await pool.connect();
+    
+    try {
+        const { tenantId } = req.params;
+        const { space_ids } = req.body;
+        
+        await client.query('BEGIN');
+        
+        // First, unassign all current spaces for this tenant
+        await client.query(
+            'UPDATE test.parkingspace SET exclusive_tenant_id = NULL WHERE exclusive_tenant_id = $1',
+            [tenantId]
+        );
+        
+        // Then assign new spaces if any
+        if (space_ids && space_ids.length > 0) {
+            await client.query(
+                `UPDATE test.parkingspace 
+                 SET exclusive_tenant_id = $1 
+                 WHERE space_id = ANY($2::int[])`,
+                [tenantId, space_ids]
+            );
+        }
+        
+        await client.query('COMMIT');
+        
+        res.json({ 
+            success: true, 
+            message: `Successfully assigned ${space_ids?.length || 0} spaces` 
+        });
+    } catch (error) {
+        await client.query('ROLLBACK');
+        console.error('Error assigning spaces:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to assign spaces',
+            error: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+// ==========================================
+// PARKING ZONES ROUTES
+// ==========================================
+
+// GET all parking zones with space counts
+router.get('/parking-zones', async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT pz.zone_id, pz.name, pz.description, 
+                    pl.name as lot_name, pl.lot_id,
+                    COUNT(ps.space_id) as space_count
+             FROM test.parking_zone pz
+             LEFT JOIN test.parkinglot pl ON pz.lot_id = pl.lot_id
+             LEFT JOIN test.parkingspace ps ON pz.zone_id = ps.zone_id
+             GROUP BY pz.zone_id, pl.name, pl.lot_id
+             ORDER BY pl.name, pz.name`
+        );
+        
+        res.json({ 
+            success: true, 
+            data: result.rows 
+        });
+    } catch (error) {
+        console.error('Error fetching zones:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to fetch zones',
+            error: error.message
+        });
+    }
+});
+
+// GET zone allocations for a tenant
+router.get('/tenants/:tenantId/zone-allocations', async (req, res) => {
+    try {
+        const { tenantId } = req.params;
+        
+        const result = await pool.query(
+            `SELECT za.allocation_id, za.zone_id, za.allocated_spaces, 
+                    za.created_at, za.updated_at,
+                    pz.name as zone_name
+             FROM test.zone_allocation za
+             JOIN test.parking_zone pz ON za.zone_id = pz.zone_id
+             WHERE za.tenant_id = $1`,
+            [tenantId]
+        );
+        
+        res.json({ 
+            success: true, 
+            data: result.rows 
+        });
+    } catch (error) {
+        console.error('Error fetching zone allocations:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to fetch zone allocations',
+            error: error.message
+        });
+    }
+});
+
+// PUT - Save zone allocations for a tenant
+router.put('/tenants/:tenantId/zone-allocations', async (req, res) => {
+    const client = await pool.connect();
+    
+    try {
+        const { tenantId } = req.params;
+        const { allocations } = req.body;
+        
+        await client.query('BEGIN');
+        
+        // Delete existing allocations for this tenant
+        await client.query(
+            'DELETE FROM test.zone_allocation WHERE tenant_id = $1',
+            [tenantId]
+        );
+        
+        // Insert new allocations
+        for (const allocation of allocations) {
+            if (allocation.allocated_spaces > 0) {
+                // Get zone_id from zone_name
+                const zoneResult = await client.query(
+                    'SELECT zone_id FROM test.parking_zone WHERE name = $1',
+                    [allocation.zone_name]
+                );
+                
+                if (zoneResult.rows.length > 0) {
+                    await client.query(
+                        `INSERT INTO test.zone_allocation (tenant_id, zone_id, allocated_spaces, created_at, updated_at)
+                         VALUES ($1, $2, $3, NOW(), NOW())`,
+                        [tenantId, zoneResult.rows[0].zone_id, allocation.allocated_spaces]
+                    );
+                }
+            }
+        }
+        
+        await client.query('COMMIT');
+        
+        res.json({ 
+            success: true, 
+            message: 'Zone allocations saved successfully' 
+        });
+    } catch (error) {
+        await client.query('ROLLBACK');
+        console.error('Error saving zone allocations:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to save zone allocations',
+            error: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+// ==========================================
 // CONTRACTS ROUTES
 // ==========================================
 
@@ -193,7 +543,7 @@ router.post('/contracts', async (req, res) => {
   try {
     const { 
       tenant_id, start_date, end_date, 
-      monthly_rate, max_slots, status = 'Inactive' // Change default to 'Inactive'
+      monthly_rate, max_slots, status = 'Inactive'
     } = req.body;
     
     // Validate required fields
@@ -247,11 +597,10 @@ router.post('/contracts', async (req, res) => {
     // Calculate the actual status based on dates
     let computedStatus = 'Inactive';
     
-    // If dates are valid and within range, set to Active
     if (start <= today && end >= today) {
       computedStatus = 'Active';
     } else if (start > today) {
-      computedStatus = 'Pending'; // Optional: Add 'Pending' status for future contracts
+      computedStatus = 'Pending';
     }
     
     // Check for overlapping active contracts
@@ -273,7 +622,6 @@ router.post('/contracts', async (req, res) => {
       });
     }
     
-    // Use the computed status instead of the user-provided status
     const finalStatus = status !== 'Inactive' ? computedStatus : 'Inactive';
     
     const result = await pool.query(`
@@ -321,7 +669,6 @@ router.put('/contracts/:id', async (req, res) => {
       });
     }
     
-    // Get the current contract data to use for date validation
     const currentContract = await pool.query(
       'SELECT start_date, end_date FROM tenant_contract WHERE contract_id = $1',
       [id]
@@ -330,7 +677,6 @@ router.put('/contracts/:id', async (req, res) => {
     const finalStartDate = start_date || currentContract.rows[0].start_date;
     const finalEndDate = end_date || currentContract.rows[0].end_date;
     
-    // Validate dates if both are provided or using existing
     const start = new Date(finalStartDate);
     const end = new Date(finalEndDate);
     const today = new Date();
@@ -343,7 +689,6 @@ router.put('/contracts/:id', async (req, res) => {
       });
     }
     
-    // Check for overlapping contracts
     const overlapping = await pool.query(`
       SELECT contract_id FROM tenant_contract 
       WHERE tenant_id = $1 
@@ -363,7 +708,6 @@ router.put('/contracts/:id', async (req, res) => {
       });
     }
     
-    // Calculate the actual status based on dates if status is being set to Active
     let finalStatus = status;
     if (status === 'Active') {
       if (start <= today && end >= today) {
