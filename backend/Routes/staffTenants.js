@@ -3,11 +3,20 @@ import pool from "../db.js";
 import { authenticateToken } from "./authmiddleware.js";
 import { withAuditTransaction } from "./dbHelper.js";
 
+
+
+
 const router = express.Router();
+
+
+
 
 // ==========================================
 // STAFF ROUTES (Internal_Department)
 // ==========================================
+
+
+
 
 router.get("/staff", authenticateToken, async (req, res) => {
   try {
@@ -19,13 +28,22 @@ router.get("/staff", authenticateToken, async (req, res) => {
         `;
     const params = [];
 
+
+
+
     if (search && search.trim()) {
       query += ` AND (name ILIKE $1 OR billing_email ILIKE $1)`;
       params.push(`%${search}%`);
     }
 
+
+
+
     query += ` ORDER BY name ASC`;
     const result = await pool.query(query, params);
+
+
+
 
     const staff = result.rows.map((row) => ({
       staff_id: row.tenant_id,
@@ -39,6 +57,9 @@ router.get("/staff", authenticateToken, async (req, res) => {
       verification_status: row.status === "Active" ? "Verified" : "Pending",
     }));
 
+
+
+
     res.json({ success: true, data: staff });
   } catch (error) {
     console.error("Error fetching staff:", error);
@@ -46,9 +67,15 @@ router.get("/staff", authenticateToken, async (req, res) => {
   }
 });
 
+
+
+
 // ==========================================
 // TENANTS ROUTES (External_Clinic)
 // ==========================================
+
+
+
 
 router.get("/tenants", authenticateToken, async (req, res) => {
   try {
@@ -60,13 +87,22 @@ router.get("/tenants", authenticateToken, async (req, res) => {
         `;
     const params = [];
 
+
+
+
     if (search && search.trim()) {
       query += ` AND (name ILIKE $1 OR billing_email ILIKE $1)`;
       params.push(`%${search}%`);
     }
 
+
+
+
     query += ` ORDER BY name ASC`;
     const result = await pool.query(query, params);
+
+
+
 
     const tenantsWithContracts = await Promise.all(
       result.rows.map(async (tenant) => {
@@ -82,6 +118,9 @@ router.get("/tenants", authenticateToken, async (req, res) => {
       }),
     );
 
+
+
+
     res.json({ success: true, data: tenantsWithContracts });
   } catch (error) {
     console.error("Error fetching tenants:", error);
@@ -89,16 +128,22 @@ router.get("/tenants", authenticateToken, async (req, res) => {
   }
 });
 
+
+
+
 // ==========================================
 // ALLOCATIONS ROUTES (The Bridge to Parking Spaces)
 // ==========================================
+
+
+
 
 // Get specific tenant's space allocations
 router.get("/:id/allocations", authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
     const result = await pool.query(`
-      SELECT a.*, z.name as zone_name 
+      SELECT a.*, z.name as zone_name
       FROM test.zone_allocation a
       JOIN test.parking_zone z ON a.zone_id = z.zone_id
       WHERE a.tenant_id = $1
@@ -109,13 +154,22 @@ router.get("/:id/allocations", authenticateToken, async (req, res) => {
   }
 });
 
+
+
+
 // Save/Update allocations
 router.post("/allocations", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const { tenant_id, allocations } = req.body;
 
+
+
+
     // 1. Wipe existing allocations for this tenant to do a clean replace
     await client.query(`DELETE FROM test.zone_allocation WHERE tenant_id = $1`, [tenant_id]);
+
+
+
 
     // 2. Insert the new ones (only if they allocated more than 0 spaces)
     for (const alloc of allocations) {
@@ -127,13 +181,22 @@ router.post("/allocations", authenticateToken, async (req, res) => {
       }
     }
 
+
+
+
     res.json({ success: true, message: "Space allocations updated successfully!" });
   });
 });
 
+
+
+
 // ==========================================
 // CONTRACTS ROUTES
 // ==========================================
+
+
+
 
 router.get("/contracts", authenticateToken, async (req, res) => {
   try {
@@ -150,13 +213,22 @@ router.get("/contracts", authenticateToken, async (req, res) => {
         `;
     const params = [];
 
+
+
+
     if (search && search.trim()) {
       query += ` AND t.name ILIKE $1`;
       params.push(`%${search}%`);
     }
 
+
+
+
     query += ` ORDER BY c.end_date ASC`;
     const result = await pool.query(query, params);
+
+
+
 
     const updatedContracts = result.rows.map((contract) => {
       let computedStatus = contract.status;
@@ -167,6 +239,9 @@ router.get("/contracts", authenticateToken, async (req, res) => {
       return { ...contract, computed_status: computedStatus };
     });
 
+
+
+
     res.json({ success: true, data: updatedContracts });
   } catch (error) {
     console.error("Error fetching contracts:", error);
@@ -174,27 +249,45 @@ router.get("/contracts", authenticateToken, async (req, res) => {
   }
 });
 
+
+
+
 router.post("/contracts", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const { tenant_id, start_date, end_date, monthly_rate, max_slots, status = "Inactive" } = req.body;
+
+
+
 
     if (!tenant_id || !start_date || !end_date || !monthly_rate || !max_slots) {
       throw new Error("Missing required fields");
     }
 
+
+
+
     const tenantCheck = await client.query("SELECT tenant_type FROM test.hospital_tenant WHERE tenant_id = $1", [tenant_id]);
     if (tenantCheck.rows.length === 0) throw new Error("Tenant not found");
     if (tenantCheck.rows[0].tenant_type !== "External_Clinic") throw new Error("Only External Clinics can have contracts");
+
+
+
 
     const start = new Date(start_date);
     const end = new Date(end_date);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
+
+
+
     if (end <= start) throw new Error("End date must be after start date");
 
+
+
+
     const overlapping = await client.query(`
-      SELECT contract_id FROM test.tenant_contract 
+      SELECT contract_id FROM test.tenant_contract
       WHERE tenant_id = $1 AND status = 'Active'
       AND (
           (start_date <= $2 AND end_date >= $2) OR
@@ -202,7 +295,13 @@ router.post("/contracts", authenticateToken, async (req, res) => {
           (start_date >= $2 AND end_date <= $3)
       )`, [tenant_id, start_date, end_date]);
 
+
+
+
     if (overlapping.rows.length > 0) throw new Error("Contract overlaps with an existing active contract");
+
+
+
 
     let finalStatus = status;
     if (status === "Active") {
@@ -211,19 +310,31 @@ router.post("/contracts", authenticateToken, async (req, res) => {
       else finalStatus = "Expired";
     }
 
+
+
+
     const result = await client.query(`
       INSERT INTO test.tenant_contract (tenant_id, start_date, end_date, monthly_rate, max_slots, status)
       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *
     `, [tenant_id, start_date, end_date, monthly_rate, max_slots, finalStatus]);
 
+
+
+
     res.status(201).json({ success: true, message: "Contract created successfully", data: result.rows[0] });
   });
 });
+
+
+
 
 router.put("/contracts/:id", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const { id } = req.params;
     const { start_date, end_date, monthly_rate, max_slots, status } = req.body;
+
+
+
 
     const result = await client.query(`
       UPDATE test.tenant_contract
@@ -233,11 +344,20 @@ router.put("/contracts/:id", authenticateToken, async (req, res) => {
       WHERE contract_id = $6 RETURNING *
     `, [start_date, end_date, monthly_rate, max_slots, status, id]);
 
+
+
+
     if (result.rows.length === 0) throw new Error("Contract not found");
+
+
+
 
     res.json({ success: true, message: "Contract updated successfully", data: result.rows[0] });
   });
 });
+
+
+
 
 router.delete("/contracts/:id", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
@@ -247,23 +367,38 @@ router.delete("/contracts/:id", authenticateToken, async (req, res) => {
   });
 });
 
+
+
+
 // ==========================================
 // TENANT MANAGEMENT
 // ==========================================
+
+
+
 
 router.post("/", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const { name, tenant_type, billing_email, status = "Active" } = req.body;
     if (!name || !tenant_type) throw new Error("Name and type required");
 
+
+
+
     const result = await client.query(`
       INSERT INTO test.hospital_tenant (name, tenant_type, billing_email, status)
       VALUES ($1, $2, $3, $4) RETURNING *
     `, [name, tenant_type, billing_email, status]);
 
+
+
+
     res.status(201).json({ success: true, data: result.rows[0] });
   });
 });
+
+
+
 
 router.put("/:id", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
@@ -274,10 +409,13 @@ router.put("/:id", authenticateToken, async (req, res) => {
           billing_email = COALESCE($3, billing_email), status = COALESCE($4, status)
       WHERE tenant_id = $5 RETURNING *
     `, [name, tenant_type, billing_email, status, req.params.id]);
-    
+   
     res.json({ success: true, data: result.rows[0] });
   });
 });
+
+
+
 
 router.get("/stats", authenticateToken, async (req, res) => {
   try {
@@ -295,13 +433,19 @@ router.get("/stats", authenticateToken, async (req, res) => {
   }
 });
 
+
+
+
 // ==========================================
 // VISUAL MAP: TOGGLE SPACE ASSIGNMENT
 // ==========================================
 router.patch("/assign-space/:space_id", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const { space_id } = req.params;
-    const { tenant_id } = req.body; 
+    const { tenant_id } = req.body;
+
+
+
 
     // 👉 THE BACKEND GUARD: Enforce Contract Limits
     if (tenant_id) { // If we are assigning (not unassigning)
@@ -313,12 +457,18 @@ router.patch("/assign-space/:space_id", authenticateToken, async (req, res) => {
             WHERE t.tenant_id = $1
         `, [tenant_id]);
 
+
+
+
         if (limitCheck.rows.length > 0) {
             const { max_slots, tenant_type, current_count, tenant_status } = limitCheck.rows[0];
-            
+           
             if (tenant_status !== 'Active') {
                 throw new Error(`Cannot assign spaces. This tenant's account is currently ${tenant_status}.`);
             }
+
+
+
 
             if (tenant_type === 'External_Clinic') {
                 if (!max_slots) throw new Error("This clinic does not have an active contract. Please create one first.");
@@ -329,23 +479,32 @@ router.patch("/assign-space/:space_id", authenticateToken, async (req, res) => {
         }
     }
 
+
+
+
     // If all checks pass, update the space
     await client.query(`
-      UPDATE test.parkingspace 
-      SET exclusive_tenant_id = $1 
+      UPDATE test.parkingspace
+      SET exclusive_tenant_id = $1
       WHERE space_id = $2
     `, [tenant_id || null, space_id]);
+
+
+
 
     res.json({ success: true, message: "Space assignment updated" });
   });
 });
 
+
+
+
 // GET: Fetch Tenant Contract Limit for UI
 router.get("/:id/contract-limit", authenticateToken, async (req, res) => {
     try {
         const result = await pool.query(`
-            SELECT c.max_slots 
-            FROM test.tenant_contract c 
+            SELECT c.max_slots
+            FROM test.tenant_contract c
             WHERE c.tenant_id = $1 AND c.status = 'Active' LIMIT 1
         `, [req.params.id]);
         res.json({ success: true, max_slots: result.rows.length > 0 ? result.rows[0].max_slots : null });
@@ -354,33 +513,42 @@ router.get("/:id/contract-limit", authenticateToken, async (req, res) => {
     }
 });
 
+
+
+
 // GET all spaces with tenant info for the visual map
 router.get("/map-data", authenticateToken, async (req, res) => {
   try {
     const lots = await pool.query('SELECT * FROM test.parkinglot ORDER BY lot_id ASC');
     const zones = await pool.query('SELECT * FROM test.parking_zone ORDER BY lot_id, name ASC');
     const spaces = await pool.query(`
-      SELECT s.*, t.name as tenant_name 
+      SELECT s.*, t.name as tenant_name
       FROM test.parkingspace s
       LEFT JOIN test.hospital_tenant t ON s.exclusive_tenant_id = t.tenant_id
       ORDER BY s.space_code ASC
     `);
-    
+   
     res.json({ success: true, lots: lots.rows, zones: zones.rows, spaces: spaces.rows });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
+
+
+
 // ==========================================
 // VEHICLE MANAGEMENT
 // ==========================================
+
+
+
 
 // GET: Fetch all vehicles registered to this staff/tenant
 router.get("/:id/vehicles", authenticateToken, async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT v.vehicle_id, v.plate_number, v.brand, v.model, v.color, vt.type_name 
+      SELECT v.vehicle_id, v.plate_number, v.brand, v.model, v.color, vt.type_name
       FROM test.vehicle v
       LEFT JOIN test.vehicle_types vt ON v.type_id = vt.type_id
       WHERE v.tenant_id = $1
@@ -392,14 +560,23 @@ router.get("/:id/vehicles", authenticateToken, async (req, res) => {
   }
 });
 
+
+
+
 // POST: Register a vehicle to this staff/tenant
 router.post("/:id/vehicles", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const tenant_id = req.params.id;
     const { plate_number, type_id, brand, model, color } = req.body;
 
+
+
+
     // 1. Check if the plate is already in the database
     const existing = await client.query('SELECT vehicle_id, tenant_id FROM test.vehicle WHERE plate_number = $1', [plate_number.toUpperCase()]);
+
+
+
 
     if (existing.rows.length > 0) {
       // If the vehicle exists but belongs to someone else, block it
@@ -408,8 +585,8 @@ router.post("/:id/vehicles", authenticateToken, async (req, res) => {
       }
       // If it exists but is unregistered, update it to belong to this tenant
       await client.query(`
-        UPDATE test.vehicle 
-        SET tenant_id = $1, type_id = COALESCE($2, type_id), brand = COALESCE($3, brand), 
+        UPDATE test.vehicle
+        SET tenant_id = $1, type_id = COALESCE($2, type_id), brand = COALESCE($3, brand),
             model = COALESCE($4, model), color = COALESCE($5, color)
         WHERE plate_number = $6
       `, [tenant_id, type_id || null, brand, model, color, plate_number.toUpperCase()]);
@@ -421,18 +598,24 @@ router.post("/:id/vehicles", authenticateToken, async (req, res) => {
       `, [plate_number.toUpperCase(), type_id || 1, brand, model, color, tenant_id]);
     }
 
+
+
+
     res.json({ success: true, message: "Vehicle registered successfully!" });
   });
 });
+
+
+
 
 // DELETE: Unlink a vehicle (Doesn't delete the car history, just removes ownership)
 router.delete("/:id/vehicles/:plate", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     await client.query(`
-      UPDATE test.vehicle SET tenant_id = NULL 
+      UPDATE test.vehicle SET tenant_id = NULL
       WHERE plate_number = $1 AND tenant_id = $2
     `, [req.params.plate, req.params.id]);
-    
+   
     res.json({ success: true, message: "Vehicle unlinked." });
   });
 });
