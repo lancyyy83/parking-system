@@ -38,7 +38,7 @@ router.get("/parked-vehicles", async (req, res) => {
   }
 });
 
-// 2. NEW POST: Apply the actual validation (FIXES THE 404)
+// 2. NEW POST: Apply the actual validation
 router.post("/", authenticateToken, async (req, res) => {
   const { 
     session_id, 
@@ -52,8 +52,8 @@ router.post("/", authenticateToken, async (req, res) => {
     const result = await pool.query(
       `
       INSERT INTO test.parking_validation 
-      (session_id, discount_type, discount_value, reason, validator_user_id, validated_at)
-      VALUES ($1, $2, $3, $4, $5, NOW())
+      (session_id, discount_type, discount_value, reason, validator_user_id, applied_at)
+      VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
       RETURNING *;
       `,
       [session_id, discount_type, discount_value, reason, validator_user_id || 1]
