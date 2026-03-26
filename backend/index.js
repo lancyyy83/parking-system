@@ -22,7 +22,7 @@ import FinancialeRoutes from "./Routes/Financial.js";
 import parkingMapRoutes from "./Routes/parkingMap.js";
 import { validationResult } from "express-validator";
 import staffTenantRoutes from "./Routes/staffTenants.js";
-import roleRoutes from "./routes/role.js";
+import roleRoutes from "./Routes/role.js";
 import notificationsRoutes from "./Routes/notifications.js";
 import vehicleTypesRoutes from "./Routes/vehicleTypes.js";
 import facilityRoutes from "./Routes/facility.js";
@@ -64,7 +64,6 @@ app.use((req, res, next) => {
 // ==========================================
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reservations", reservationRoutes);
-app.use("/api", apiRouter);
 app.use("/api/checkout", checkoutRoutes);
 app.use("/api/parking-history", parkingHistoryRoutes);
 app.use("/api/reports", reportsRoutes);
@@ -80,6 +79,7 @@ app.use("/api/notifications", notificationsRoutes);
 app.use("/api/facility", facilityRoutes);
 app.use("/api/validation", validationRoutes);
 app.use("/api/vehicle-types", vehicleTypesRoutes);
+app.use("/api", apiRouter);
 
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));

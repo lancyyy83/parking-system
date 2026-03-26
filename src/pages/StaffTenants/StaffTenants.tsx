@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
-import TenantMapAssigner from './tenantmapassigner';
+import TenantMapAssigner from './TenantMapAssigner';
 import {
   Users, Building2, Plus, Search, FileText,
   ShieldCheck, MoreVertical, Calendar, Clock, DollarSign,

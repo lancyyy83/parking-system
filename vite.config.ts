@@ -16,7 +16,7 @@ export default defineConfig({
     proxy: {
       "/api": {
         // Change 'localhost' to '127.0.0.1' or the VM's internal IP
-        target: "http://127.0.0.1:5006", 
+        target: "http://0.0.0.0:5006", 
         changeOrigin: true,
       },
     },
