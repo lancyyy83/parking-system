@@ -24,6 +24,7 @@ const headerConfig: Record<string, any> = {
   '/rates': { title: 'Parking Rates', desc: 'Subject to change without prior notice.', icon: BanknoteArrowUp, color: 'from-sky-500 to-blue-600' },
   '/reports': { title: 'Reports & Analytics', desc: 'Comprehensive parking operation insights', icon: ChartColumnStacked, color: 'from-purple-500 to-indigo-600' },
   '/help': { title: 'Help Center', desc: 'User manual for each module in the system.', icon: HelpCircle, color: 'from-teal-500 to-cyan-600' },
+  '/settings/vehicle-types/add': { title: 'Vehicle Management', desc: 'Manage vehicle information and permits.', icon: MapPin, color: 'from-green-500 to-emerald-600' },
 };
 
 const Layout = ({ children }: LayoutProps) => {

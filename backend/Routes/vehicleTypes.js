@@ -22,7 +22,7 @@ router.get('/', authenticateToken, async (req, res) => {
     }
 });
 
-// POST - Add new vehicle type
+
 // POST - Add new vehicle type
 router.post('/', authenticateToken, async (req, res) => {
     try {
@@ -56,6 +56,43 @@ router.post('/', authenticateToken, async (req, res) => {
             error: "Failed to create vehicle type",
             details: err.message
         });
+    }
+});
+
+// PATCH - Update existing vehicle type
+router.patch('/:id', authenticateToken, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { name } = req.body;
+
+        const result = await pool.query(`
+            UPDATE test.vehicle_types
+            SET type_name = $1
+            WHERE type_id = $2
+            RETURNING type_id, type_name
+        `, [name, id]);
+
+        res.json(result.rows[0]);
+
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// DELETE - Remove a vehicle type
+router.delete('/:id', authenticateToken, async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        await pool.query(`
+            DELETE FROM test.vehicle_types
+            WHERE type_id = $1
+        `, [id]);
+
+        res.json({ success: true });
+
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
 });
 

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
-import { Car, Plus, Loader2, ArrowLeft } from 'lucide-react';
+import { Car, Plus, Loader2, AlertCircle, Edit2, Trash2 } from 'lucide-react';
 import Modal from '@/components/Modal';
 import { useCallback } from 'react';
 import PopUpModal from '@/components/pop_up_modal';
@@ -14,12 +14,19 @@ type VehicleType = {
 };
 
 const VehicleTypes = () => {
+
+    const [selectedType, setSelectedType] = useState<VehicleType | null>(null);
+    const [editName, setEditName] = useState('');
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
     const API_BASE = "http://localhost:5006/api";
     const [showConfirm, setShowConfirm] = useState(false);
     const [showSuccess, setShowSuccess] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
+
     const [newTypeName, setNewTypeName] = useState('');
     const [submitting, setSubmitting] = useState(false);
+
     const [data, setData] = useState<VehicleType[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -111,6 +118,67 @@ const VehicleTypes = () => {
         }
     };
 
+    // EDIT HANDLER (for future use if you want to implement editing)
+    const handleEditClick = (type: VehicleType) => {
+        setSelectedType(type);
+        setEditName(type.type_name);
+        setIsModalOpen(true);
+    };
+    const handleUpdateVehicleType = async () => {
+        if (!editName.trim() || !selectedType) return;
+
+        try {
+            setSubmitting(true);
+            const token = sessionStorage.getItem('token');
+
+            const res = await fetch(`/api/vehicle-types/${selectedType.type_id}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ name: editName.trim() })
+            });
+
+            if (!res.ok) throw new Error("Failed to update");
+
+            setIsModalOpen(false);
+            setSelectedType(null);
+            setEditName('');
+            fetchVehicleTypes();
+
+        } catch (err: any) {
+            alert(err.message);
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    // DELETE HANDLER
+    const handleDeleteVehicleType = async () => {
+        if (!selectedType) return;
+
+        try {
+            const token = sessionStorage.getItem('token');
+
+            const res = await fetch(`/api/vehicle-types/${selectedType.type_id}`, {
+                method: 'DELETE',
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+
+            if (!res.ok) throw new Error("Failed to delete");
+
+            setShowDeleteConfirm(false);
+            setSelectedType(null);
+            fetchVehicleTypes();
+
+        } catch (err: any) {
+            alert(err.message);
+        }
+    };
+
     // ✅ SAME STYLE AS BOOKING.TSX
     const fetchVehicleTypes = async () => {
         try {
@@ -146,38 +214,14 @@ const VehicleTypes = () => {
     return (
         <Layout>
             <PageWrapper>
-                <div className="max-w-5xl mx-auto">
+                <div className="max-w-full mx-auto">
 
                     {/* HEADER (unchanged) */}
                     <div className="flex items-center justify-between mb-6">
 
-                        <div>
-                            <Link
-                                to="/settings"
-                                className="inline-flex items-center text-sm text-gray-600 hover:text-black mb-3"
-                            >
-                                <ArrowLeft className="w-4 h-4 mr-2" />
-                                Back to Settings
-                            </Link>
-
-                            <div className="flex items-center space-x-3">
-                                <div className="p-3 bg-blue-50 rounded-xl">
-                                    <Car className="w-6 h-6 text-blue-600" />
-                                </div>
-
-                                <h1 className="text-2xl font-semibold text-gray-800">
-                                    Vehicle Types
-                                </h1>
-                            </div>
-
-                            <p className="text-gray-600 mt-2">
-                                Manage all vehicle classifications used for parking rates and entry validation.
-                            </p>
-                        </div>
-
                         <button
                             onClick={() => setIsModalOpen(true)}
-                            className="bg-black text-white px-5 py-3 rounded-lg hover:bg-gray-800 inline-flex items-center"
+                            className="flex items-center gap-2 px-6 py-2.5 w-fit bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg ml-auto"
                         >
                             <Plus className="w-4 h-4 mr-2" />
                             Add Type
@@ -185,61 +229,95 @@ const VehicleTypes = () => {
 
                     </div>
 
-                    {/* TABLE CONTAINER (IMPROVED LIKE BOOKING STYLE) */}
-                    <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-
+                    {/* TABLE SECTION - MATCH HISTORY DESIGN */}
+                    <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
                         {loading ? (
-                            <div className="flex items-center justify-center py-10">
-                                <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                                Loading...
+                            <div className="p-12 text-center">
+                                <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
+                                <p className="text-gray-500">Loading vehicle types...</p>
                             </div>
-
                         ) : error ? (
-                            <div className="p-6 text-red-500">{error}</div>
-
-                        ) : data.length === 0 ? (
-                            <div className="p-10 text-center text-gray-500">
-                                No vehicle types found.
+                            <div className="p-12 text-center text-red-500">
+                                {error}
                             </div>
-
                         ) : (
-                            <>
-                                {/* HEADER ROW LIKE BOOKING STYLE */}
-                                <div className="px-6 py-4 border-b bg-gray-50 flex justify-between items-center">
-                                    <p className="font-bold text-gray-700">Vehicle Types</p>
-                                    <span className="text-sm text-gray-500">
-                                        Total: {data.length}
-                                    </span>
-                                </div>
+                            <table className="w-full text-left border-collapse">
 
-                                <table className="w-full text-left">
-                                    <thead>
-                                        <tr className="text-xs uppercase text-gray-500 border-b">
-                                            <th className="px-6 py-3">ID</th>
-                                            <th className="px-6 py-3">Type Name</th>
+                                {/* HEADER */}
+                                <thead className="bg-slate-50 border-b border-slate-200">
+                                    <tr>
+                                        <th className="w-1/4 px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                            ID
+                                        </th>
+                                        <th className="w-1/2 px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                            Vehicle Type
+                                        </th>
+                                        <th className="w-1/4 px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-center">
+                                            Actions
+                                        </th>
+                                    </tr>
+                                </thead>
+
+                                {/* BODY */}
+                                <tbody className="divide-y divide-slate-100">
+                                    {data.length > 0 ? data.map((item) => (
+                                        <tr
+                                            key={item.type_id}
+                                            className="hover:bg-slate-50/50 transition-colors"
+                                        >
+                                            {/* ID */}
+                                            <td className="px-6 py-5 text-sm font-bold text-slate-800">
+                                                {item.type_id}
+                                            </td>
+
+                                            {/* NAME */}
+                                            <td className="px-6 py-5">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="p-2 bg-blue-50 rounded-lg">
+                                                        <Car size={18} className="text-blue-600" />
+                                                    </div>
+                                                    <p className="font-bold text-slate-900">
+                                                        {item.type_name || item.name}
+                                                    </p>
+                                                </div>
+                                            </td>
+
+                                            {/* ACTIONS */}
+                                            <td className="px-6 py-5 text-center">
+                                                <div className="flex items-center justify-center gap-2">
+
+                                                    {/* EDIT */}
+                                                    <button
+                                                        onClick={() => handleEditClick(item)}
+                                                        className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                                                    >
+                                                        <Edit2 className="w-4 h-4 text-slate-400" />
+                                                    </button>
+
+                                                    {/* DELETE */}
+                                                    <button
+                                                        onClick={() => {
+                                                            setSelectedType(item);
+                                                            setShowDeleteConfirm(true);
+                                                        }}
+                                                        className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                                                    >
+                                                        <Trash2 className="w-4 h-4 text-red-400" />
+                                                    </button>
+
+                                                </div>
+                                            </td>
                                         </tr>
-                                    </thead>
-
-                                    <tbody>
-                                        {data.map((item) => (
-                                            <tr
-                                                key={item.type_id}
-                                                className="border-b hover:bg-gray-50 transition"
-                                            >
-                                                <td className="px-6 py-4 font-medium text-gray-600">
-                                                    {item.type_id}
-                                                </td>
-
-                                                <td className="px-6 py-4 font-semibold text-gray-800">
-                                                    {item.type_name || item.name}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </>
+                                    )) : (
+                                        <tr>
+                                            <td colSpan={3} className="px-6 py-12 text-center text-slate-400">
+                                                No vehicle types found
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
                         )}
-
                     </div>
 
                 </div>
@@ -248,7 +326,7 @@ const VehicleTypes = () => {
                     <div className="p-6">
 
                         <h2 className="text-xl font-semibold mb-4">
-                            Add Vehicle Type
+                            {selectedType ? "Edit Vehicle Type" : "Add Vehicle Type"}
                         </h2>
 
                         <label className="text-sm text-gray-600">
@@ -257,8 +335,12 @@ const VehicleTypes = () => {
 
                         <input
                             type="text"
-                            value={newTypeName}
-                            onChange={(e) => setNewTypeName(e.target.value)}
+                            value={selectedType ? editName : newTypeName}
+                            onChange={(e) =>
+                                selectedType
+                                    ? setEditName(e.target.value)
+                                    : setNewTypeName(e.target.value)
+                            }
                             placeholder="e.g. Sedan, SUV, Truck"
                             className="w-full mt-2 px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
                         />
@@ -273,8 +355,12 @@ const VehicleTypes = () => {
 
                             <button
                                 onClick={() => {
-                                    if (!newTypeName.trim()) return;
-                                    setShowConfirm(true);
+                                    if (selectedType) {
+                                        handleUpdateVehicleType();
+                                    } else {
+                                        if (!newTypeName.trim()) return;
+                                        setShowConfirm(true);
+                                    }
                                 }}
                                 disabled={submitting}
                                 className="bg-black text-white px-5 py-2 rounded-lg hover:bg-gray-800 flex items-center"
@@ -308,6 +394,17 @@ const VehicleTypes = () => {
                     title="Success!"
                     description="Vehicle type has been added successfully."
                     confirmText="OK"
+                />
+
+                <PopUpModal
+                    isOpen={showDeleteConfirm}
+                    onClose={() => setShowDeleteConfirm(false)}
+                    onConfirm={handleDeleteVehicleType}
+                    variant="error"
+                    title="Delete Vehicle Type"
+                    description={`Are you sure you want to delete "${selectedType?.type_name || selectedType?.name}"?`}
+                    confirmText="Yes, Delete"
+                    cancelText="Cancel"
                 />
             </PageWrapper>
         </Layout>
