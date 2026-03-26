@@ -3,7 +3,8 @@ import ProtectedRoute from './components/Protectedroute';
 import LoginPage from './pages/Login/Login';      
 
 // === Page Imports ===
-import Dashboard from './pages/Dashboard/Dashboard';
+// 👉 Use the wrapper instead of the direct dashboard component
+import DashboardWrapper from './pages/Dashboard/DashboardWrapper'; 
 import CheckIn from './pages/CheckIn/CheckIn';
 import CheckOut from './pages/CheckOut/CheckOut';
 import ParkingMap from './pages/ParkingMap/ParkingMap';
@@ -54,10 +55,12 @@ function App() {
           
           {/* 1. DASHBOARD & MAP (Requires view_dashboard) */}
           <Route element={<ProtectedRoute requiredPermission="view_dashboard" />}>
-            <Route path="/dashboard" element={<Dashboard />} />
+            
+            {/* 👉 Point this to your new Wrapper! */}
+            <Route path="/dashboard" element={<DashboardWrapper />} />
+            
             <Route path="/parking-map" element={<ParkingMap />} />
             <Route path="/notifications" element={<NotificationsPage />} />
-            
           </Route>
 
           {/* 2. GATE OPERATIONS (Requires specific gate perms) */}
