@@ -185,28 +185,6 @@ const fetchRates = async () => {
         })
       });
 
-
-      // 2️⃣ Log to audit trail
-      await fetch('/api/audit-trail', {
-        method: 'POST',
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          timestamp: new Date().toISOString(),
-          module: "Parking Rates",
-          action: "Update Rate",
-          changes: {
-            vehicle_type: rate.vehicle_type,
-            base_rate: rate.base_rate,
-            hourly_rate: rate.hourly_rate,
-            overnight_rate: rate.overnight_rate
-          }
-        })
-      });
-
-
       // 3️⃣ Reset UI
       setShowSuccessModal(true);
       fetchRates();
@@ -241,7 +219,7 @@ const fetchRates = async () => {
                     if (el) cardRefs.current.set(rate.rate_id, el);
                     else cardRefs.current.delete(rate.rate_id);
                   }}
-                  className={`group relative bg-white rounded-3xl shadow-lg border-2 transition-all duration-300 overflow-hidden `}
+                  className={`group relative bg-white rounded-3xl shadow-lg transition-all duration-300 overflow-hidden `}
                 >
                   {/* Gradient Header Bar */}
                   <div className={`absolute top-0 left-0 right-0 h-2 bg-gradient-to-r ${gradientColor}`}></div>

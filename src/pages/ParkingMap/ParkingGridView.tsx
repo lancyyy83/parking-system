@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useMemo } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { Car, Zap, Accessibility, ShieldAlert, Layers } from 'lucide-react';
 import { VehicleDetailsModal } from './VehicleDetailsModal';
 
@@ -14,9 +14,11 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
   const [highlightedZone, setHighlightedZone] = useState<string | null>(null);
   const [viewingVehicle, setViewingVehicle] = useState<any | null>(null);
 
+  // 👉 WE DELETED THE TIME MATH! Just trust the Backend 'slots' array directly!
+
   const uniqueZones = useMemo(() => {
     const zoneMap = new Map<string, string>();
-    slots.forEach(s => {
+    slots.forEach(s => { // changed from processedSlots to slots
       const zName = s.zone_name || 'General Zone';
       const zColor = s.color_code || '#cbd5e1'; 
       if (!zoneMap.has(zName)) zoneMap.set(zName, zColor);
@@ -26,7 +28,7 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
 
   const groupedSlots = useMemo(() => {
     const groups: Record<string, any[]> = {};
-    slots.forEach(s => {
+    slots.forEach(s => { // changed from processedSlots to slots
       const zName = s.zone_name || 'General Zone';
       if (!groups[zName]) groups[zName] = [];
       groups[zName].push(s);
@@ -153,12 +155,10 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
                         <button
                           key={slot.space_id}
                           onClick={() => {
-                            // 1. Always call the parent handler first
+                            // 1. Pass the dynamically updated slot, NOT the old slot
                             handleSlotClick(slot);
 
                             // 2. MODAL LOGIC: 
-                            // Only show the info modal if the slot is NOT the one we are currently trying to select
-                            // and it is occupied or reserved by someone else.
                             const isOccupied = slot.status?.toLowerCase() === 'occupied';
                             const isReservedBySomeoneElse = slot.status?.toLowerCase() === 'reserved' && !isSelected;
 

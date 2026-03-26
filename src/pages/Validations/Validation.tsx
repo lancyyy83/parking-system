@@ -30,12 +30,6 @@ const Validations = () => {
     try {
       const token = sessionStorage.getItem("token");
 
-      if (!token) {
-        alert("Please login again. No authentication token found.");
-        return;
-      }
-
-      // Using the exact route you specified: /api/validation
       const res = await fetch(
         `/api/validation/parked-vehicles?plate=${searchPlate.toUpperCase()}`,
         {
@@ -53,12 +47,21 @@ const Validations = () => {
 
       if (!data) {
         alert("Vehicle not found in the parking lot or session is not active.");
-        setActiveSession(null);
-      } else {
-        setActiveSession(data);
+        return;
       }
+
+      // --- NEW LOGIC HERE ---
+      // If the backend found a record in parking_validation, data.is_validated will be true
+      if (data.is_validated) {
+        alert("This plate number is already validated.");
+        setSearchPlate("");
+        return;
+      }
+
+      // If it's not validated, show the session info as usual
+      setActiveSession(data);
     } catch (err) {
-      alert("Vehicle not found in the parking lot or session is not active.");
+      alert("Error searching for vehicle.");
       setActiveSession(null);
     } finally {
       setLoading(false);
@@ -67,6 +70,17 @@ const Validations = () => {
 
   const applyValidation = async () => {
     if (!activeSession) return;
+
+    // --- LOGIC UPDATED FOR MULTIPLIERS ---
+    let storedDiscountValue = 0;
+
+    if (discountType === "Full_Waiver") {
+      storedDiscountValue = 1.0; // 100% discount
+    } else if (discountType === "Percentage") {
+      storedDiscountValue = 0.2; // 20% discount
+    } else if (discountType === "Flat_Rate") {
+      storedDiscountValue = 50; // Flat peso rate
+    }
 
     try {
       const token = sessionStorage.getItem("token");
@@ -85,8 +99,9 @@ const Validations = () => {
         body: JSON.stringify({
           session_id: activeSession.session_id,
           discount_type: discountType,
+          discount_value: storedDiscountValue, // Sending the rate/multiplier
           reason: reason,
-          applied_by: "Admin",
+          validator_user_id: 1,
         }),
       });
 
@@ -109,9 +124,7 @@ const Validations = () => {
         <div className="w-full pb-12">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
-            {/* Empty spacer to keep the clock on the right side */}
             <div aria-hidden="true" />
-
             <div className="bg-white px-4 py-2 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-2 text-sm font-medium">
               <Clock size={18} className="text-slate-400" />
               {new Date().toLocaleTimeString([], {
@@ -120,6 +133,7 @@ const Validations = () => {
               })}
             </div>
           </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* LEFT: Lookup Panel */}
             <div className="lg:col-span-5">
@@ -195,24 +209,14 @@ const Validations = () => {
                     </div>
 
                     <div className="p-8 space-y-8">
-                      <div className="grid grid-cols-2 gap-6">
+                      {/* --- CURRENT FEE REMOVED FROM GRID --- */}
+                      <div className="grid grid-cols-1 gap-6">
                         <div>
                           <p className="text-xs font-black uppercase text-slate-400 mb-1">
-                            Space
+                            Assigned Space
                           </p>
                           <p className="text-2xl font-bold">
                             {activeSession.space_id || "—"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-xs font-black uppercase text-slate-400 mb-1">
-                            Current Fee
-                          </p>
-                          <p className="text-2xl font-bold">
-                            ₱
-                            {Number(
-                              activeSession.total_fee || 0,
-                            ).toLocaleString()}
                           </p>
                         </div>
                       </div>
@@ -229,11 +233,8 @@ const Validations = () => {
                           <option value="Full_Waiver">
                             Full Waiver (100%)
                           </option>
-                          <option value="Senior">
-                            Senior Citizen Discount
-                          </option>
-                          <option value="PWD">PWD Discount</option>
-                          <option value="Employee">Hospital Employee</option>
+                          <option value="Percentage">Senior/PWD (20%)</option>
+                          <option value="Flat_Rate">Employee Flat Rate</option>
                         </select>
                       </div>
 

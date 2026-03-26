@@ -21,8 +21,9 @@ interface AuditLog {
   changed_at: string;
   table_name: string; // Changed from 'module'
   operation: string;
-  changed_by: number; // Changed from 'changed_by_name'
-  user_role?: string; // Optional until joined with a users table
+  changed_by: number; // Changed from 'changed_by_name' // Optional until joined with a users table
+  user_name?: string; 
+  user_role?: string;
   old_data: Record<string, unknown> | null; // Changed from 'changed_from'
   new_data: Record<string, unknown> | null; // Changed from 'changed_to'
 }
@@ -259,7 +260,12 @@ const AuditTrails = () => {
                       <tr key={log.audit_id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 text-sm text-gray-600">{formatDateTime(log.changed_at)}</td>
                         {/* Fallback to User ID if Name isn't available */}
-                        <td className="px-6 py-4"><div className="flex items-center text-sm text-gray-800"><User className="w-4 h-4 text-gray-400 mr-2" />{log.changed_by ? `User ID: ${log.changed_by}` : 'System'}</div></td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center text-sm text-gray-800 font-medium">
+                            <User className="w-4 h-4 text-gray-400 mr-2" />
+                            {log.user_name || (log.changed_by ? `ID: ${log.changed_by}` : 'System')}
+                          </div>
+                        </td>
                         <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getRoleColor(logRole)}`}>{logRole}</span></td>
                         <td className="px-6 py-4 text-sm text-gray-600">{log.table_name}</td>
                         <td className="px-6 py-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getActionColor(log.operation)}`}>{getActionIcon(log.operation)}{log.operation}</span></td>
@@ -308,7 +314,7 @@ const AuditTrails = () => {
             <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
               <div className="bg-gray-50 p-3 rounded-lg border">
                 <span className="block text-gray-500 text-xs font-bold uppercase mb-1">Performed By</span>
-                <span className="font-bold">{selectedLog.changed_by ? `User ID: ${selectedLog.changed_by}` : 'System'} ({selectedLog.user_role || 'System'})</span>
+                <span className="font-bold">{selectedLog.user_name ? selectedLog.user_name : (selectedLog.changed_by ? `User ID: ${selectedLog.changed_by}` : 'System')}</span>
               </div>
               <div className="bg-gray-50 p-3 rounded-lg border">
                 <span className="block text-gray-500 text-xs font-bold uppercase mb-1">Action</span>

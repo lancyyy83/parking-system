@@ -8,38 +8,40 @@ export const initReservationSweeper = () => {
     try {
       await client.query('BEGIN');
 
-      // TASK 1: CLEAN UP EXPIRED SLOTS
-      // Finds Active reservations that ended in the last minute and marks them 'Completed'
+      // TASK 1: CLEAN UP EXPIRED RESERVATIONS
+      // Finds 'Active' reservations that ended in the past and marks them 'Completed'
       await client.query(`
-        UPDATE public.reservation 
+        UPDATE test.reservation 
         SET status = 'Completed' 
         WHERE status = 'Active' AND end_at <= NOW()
       `);
 
-      // TASK 2: ACTIVATE NEW RESERVATIONS
-      // Finds spaces that should be 'Reserved' RIGHT NOW and updates the table
+      // TASK 2: ACTIVATE NEW RESERVATIONS (4-Hour Buffer)
+      // Updates the space to 'Reserved' AND attaches the reservation_id so the Map can read it
       await client.query(`
-        UPDATE public.parkingspace
-        SET status = 'Reserved'
-        WHERE space_id IN (
-          SELECT space_id 
-          FROM public.reservation 
-          WHERE status = 'Active' 
-            AND start_at <= NOW() 
-            AND end_at > NOW()
-        )
-        AND status = 'Available'
+        UPDATE test.parkingspace ps
+        SET status = 'Reserved',
+            upcoming_reservation_id = r.reservation_id
+        FROM test.reservation r
+        WHERE ps.space_id = r.space_id
+          AND r.status = 'Active' 
+          AND r.start_at <= NOW() + INTERVAL '4 hours' 
+          AND r.end_at > NOW()
+          AND (ps.status = 'Available' OR ps.upcoming_reservation_id IS DISTINCT FROM r.reservation_id)
       `);
       
-      // TASK 3: RESET CANCELLED SPACES
-      // Just in case a manual update failed, this ensures 'Available' is correct
+      // TASK 3: RESET EXPIRED/CANCELLED SPACES (4-Hour Buffer)
+      // Forces the space back to 'Available' and wipes the ID if no active reservation exists right now
       await client.query(`
-        UPDATE public.parkingspace
-        SET status = 'Available'
+        UPDATE test.parkingspace
+        SET status = 'Available', 
+            upcoming_reservation_id = NULL
         WHERE status = 'Reserved'
         AND space_id NOT IN (
-          SELECT space_id FROM public.reservation 
-          WHERE status = 'Active' AND NOW() BETWEEN start_at AND end_at
+          SELECT space_id FROM test.reservation 
+          WHERE status = 'Active' 
+            AND start_at <= NOW() + INTERVAL '4 hours' 
+            AND end_at > NOW()
         )
       `);
 
@@ -52,5 +54,5 @@ export const initReservationSweeper = () => {
     }
   });
 
-  console.log('✅ Background Sweeper: Watching the clock...');
+  console.log('✅ Background Sweeper: Watching the clock (4-Hour Rule Active)...');
 };

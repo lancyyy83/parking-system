@@ -1,5 +1,6 @@
 import express from "express";
 import pool from "../db.js";
+import { withAuditTransaction } from "./dbHelper.js";
 
 const router = express.Router();
 
@@ -204,10 +205,9 @@ router.post("/", async (req, res) => {
   }
 });
 
-router.post("/payments", async (req, res) => {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
+router.post("/payments", authenticateToken, async (req, res) => {
+  // Pass req and res to the wrapper to handle the transaction and audit log
+  await withAuditTransaction(req, res, async (client) => {
     const {
       invoice_id,
       amount_paid,
@@ -216,13 +216,14 @@ router.post("/payments", async (req, res) => {
       paid_at,
     } = req.body;
 
-    // 1. Get the current amount_due for this invoice
+    // 1. Get the current amount_due (using the transaction-safe 'client')
     const invoiceCheck = await client.query(
       "SELECT amount_due FROM test.invoice WHERE invoice_id = $1",
       [invoice_id],
     );
 
     if (invoiceCheck.rows.length === 0) {
+      // Throwing an error inside the wrapper triggers an automatic ROLLBACK
       throw new Error("Invoice not found");
     }
 
@@ -230,7 +231,6 @@ router.post("/payments", async (req, res) => {
     const amountPaid = parseFloat(amount_paid);
 
     // 2. Determine new status
-    // If they pay less than the due amount, it's 'Partially Paid'
     const newStatus = amountPaid >= amountDue ? "Paid" : "Partially Paid";
 
     // 3. Insert the payment record
@@ -238,7 +238,7 @@ router.post("/payments", async (req, res) => {
       INSERT INTO test.payments (invoice_id, amount_paid, payment_method, transaction_reference, paid_at)
       VALUES ($1, $2, $3, $4, $5) RETURNING *;
     `;
-    await client.query(paymentQuery, [
+    const paymentResult = await client.query(paymentQuery, [
       invoice_id,
       amountPaid,
       payment_method,
@@ -246,24 +246,18 @@ router.post("/payments", async (req, res) => {
       paid_at,
     ]);
 
-    // 4. Update the invoice status based on the comparison
+    // 4. Update the invoice status
     await client.query(
       "UPDATE test.invoice SET status = $1 WHERE invoice_id = $2",
       [newStatus, invoice_id],
     );
 
-    await client.query("COMMIT");
-    res.status(201).json({
+    // Return the data you want the wrapper to send back to the user
+    return {
       success: true,
       message: `Payment recorded. Status updated to ${newStatus}`,
-    });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Payment Error:", error);
-    res.status(500).json({ error: error.message || "Database error occurred" });
-  } finally {
-    client.release();
-  }
+      payment_id: paymentResult.rows[0].payment_id, // Optional: return the new ID
+    };
+  });
 });
-
 export default router;

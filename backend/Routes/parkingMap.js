@@ -37,17 +37,23 @@ router.get('/spaces', authenticateToken, async (req, res) => {
         s.space_id, 
         s.space_code, 
         s.space_type, 
-        s.status, 
         s.lot_id, 
         s.dedicated_vehicle_type_id,
         z.name AS zone_name,
         z.color_code,
-        -- NEW: IF occupied grab session plate, IF reserved grab reservation plate
+        
+        -- 👉 DYNAMIC STATUS: Instantly accurate
+        CASE 
+          WHEN ps.session_id IS NOT NULL THEN 'Occupied'
+          WHEN r.reservation_id IS NOT NULL THEN 'Reserved'
+          ELSE 'Available'
+        END AS status,
+        
         COALESCE(v_session.plate_number, v_res.plate_number) AS plate_number,
         COALESCE(v_session.brand, v_res.brand) AS brand,
         COALESCE(v_session.model, v_res.model) AS model,
-        -- NEW: IF occupied grab entry time, IF reserved grab scheduled start time
-        COALESCE(ps.entry_time, r.start_at) AS time_log
+        COALESCE(ps.entry_time, r.start_at) AS time_log,
+        r.end_at AS end_time 
       FROM test.parkingspace s
       LEFT JOIN test.parking_zone z ON s.zone_id = z.zone_id
       
@@ -55,15 +61,22 @@ router.get('/spaces', authenticateToken, async (req, res) => {
       LEFT JOIN test.parking_session ps ON s.current_session_id = ps.session_id
       LEFT JOIN test.vehicle v_session ON ps.vehicle_id = v_session.vehicle_id
       
-      -- Join the upcoming reservation (For Reserved spaces)
-      LEFT JOIN test.reservation r ON s.upcoming_reservation_id = r.reservation_id
+      -- 👉 THE FIX: Join directly on space_id! No more middleman.
+      LEFT JOIN test.reservation r ON s.space_id = r.space_id
+        AND r.status = 'Active' 
+        AND r.start_at <= NOW() + INTERVAL '4 hours'
+        AND r.end_at >= NOW()
+      
+      -- Join the vehicle for that SPECIFIC valid reservation
       LEFT JOIN test.vehicle v_res ON r.vehicle_id = v_res.vehicle_id
       
       ORDER BY s.space_code ASC;
     `;
+    
     const result = await pool.query(query);
     res.json(result.rows);
   } catch (err) {
+    console.error("Fetch Spaces Error:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
