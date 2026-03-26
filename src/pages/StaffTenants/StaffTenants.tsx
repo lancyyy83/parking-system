@@ -532,23 +532,23 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
           </div>
 
           {contract && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({...formData, status: e.target.value})}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
-                >
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Expired">Expired</option>
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Note: Contract status will be automatically updated based on dates when set to Active
-                </p>
-              </div>
-            )}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({...formData, status: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+                <option value="Pending">Pending</option>
+                <option value="Expired">Expired</option>
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                Note: Contract status will be automatically updated based on dates when set to Active
+              </p>
+            </div>
+          )}
 
           <div className="flex justify-end space-x-4 pt-4">
             <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
@@ -944,6 +944,80 @@ const ZoneAllocationModal: React.FC<ZoneAllocationModalProps> = ({
   );
 };
 
+// View Vehicles Modal
+interface ViewVehiclesModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  staff: Staff | null;
+  vehicles: any[];
+  loading: boolean;
+  onRegisterVehicle: () => void;
+}
+
+const ViewVehiclesModal: React.FC<ViewVehiclesModalProps> = ({ isOpen, onClose, staff, vehicles, loading, onRegisterVehicle }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-800">Registered Vehicles</h2>
+            <p className="text-sm text-gray-500 mt-1">Staff: {staff?.name}</p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          </div>
+        ) : vehicles.length > 0 ? (
+          <div className="space-y-3">
+            {vehicles.map((vehicle) => (
+              <div key={vehicle.vehicle_id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-blue-50 rounded-lg">
+                    <Car className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="font-mono font-bold text-gray-800">{vehicle.plate_number}</p>
+                    <p className="text-sm text-gray-500">
+                      {vehicle.brand} {vehicle.model} • {vehicle.color} • {vehicle.vehicle_type}
+                    </p>
+                  </div>
+                </div>
+                <button className="text-red-500 hover:text-red-700">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-8 text-gray-500">
+            <Car className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+            <p>No vehicles registered for this staff member</p>
+            <button
+              onClick={onRegisterVehicle}
+              className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"
+            >
+              Register Vehicle
+            </button>
+          </div>
+        )}
+
+        <div className="flex justify-end mt-6 pt-4 border-t border-gray-200">
+          <button onClick={onClose} className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // Main Component
 const StaffTenants = () => {
   const navigate = useNavigate();
@@ -977,7 +1051,9 @@ const StaffTenants = () => {
   const [isVehicleModalOpen, setIsVehicleModalOpen] = useState(false);
   const [isSpaceAssignmentModalOpen, setIsSpaceAssignmentModalOpen] = useState(false);
   const [isZoneAllocationModalOpen, setIsZoneAllocationModalOpen] = useState(false);
-  const [selectedVehicleTenant, setSelectedVehicleTenant] = useState<Tenant | null>(null);
+  const [isViewVehiclesModalOpen, setIsViewVehiclesModalOpen] = useState(false);
+  const [selectedStaffForVehicle, setSelectedStaffForVehicle] = useState<Staff | null>(null);
+  const [staffVehicles, setStaffVehicles] = useState<any[]>([]);
   const [availableSpaces, setAvailableSpaces] = useState<any[]>([]);
   const [assignedSpaces, setAssignedSpaces] = useState<any[]>([]);
   const [zones, setZones] = useState<any[]>([]);
@@ -1091,6 +1167,81 @@ const StaffTenants = () => {
     }
   };
 
+  const fetchStaffVehicles = async (staffId: number) => {
+    try {
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/staff/${staffId}/vehicles`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setStaffVehicles(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching staff vehicles:', error);
+    }
+  };
+
+  const fetchAvailableSpaces = async () => {
+    try {
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/parking-spaces/available`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setAvailableSpaces(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching available spaces:', error);
+    }
+  };
+
+  const fetchAssignedSpaces = async (tenantId: number) => {
+    try {
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/tenants/${tenantId}/spaces`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setAssignedSpaces(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching assigned spaces:', error);
+    }
+  };
+
+  const fetchZones = async () => {
+    try {
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/parking-zones`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setZones(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching zones:', error);
+    }
+  };
+
+  const fetchCurrentAllocations = async (tenantId: number) => {
+    try {
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/tenants/${tenantId}/zone-allocations`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (data.success) {
+        setCurrentAllocations(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching current allocations:', error);
+    }
+  };
+
   const showNotification = (title: string, message: string, type: 'success' | 'error') => {
     setNotification({ isOpen: true, title, message, type });
   };
@@ -1193,9 +1344,15 @@ const StaffTenants = () => {
     }
   };
 
-  // Handlers for Vehicles
-  const handleRegisterVehicle = (tenant: Tenant) => {
-    setSelectedVehicleTenant(tenant);
+  // Handlers for Staff Vehicles
+  const handleViewStaffVehicles = (staff: Staff) => {
+    setSelectedStaffForVehicle(staff);
+    fetchStaffVehicles(staff.staff_id);
+    setIsViewVehiclesModalOpen(true);
+  };
+
+  const handleRegisterVehicleForStaff = (staff: Staff) => {
+    setSelectedStaffForVehicle(staff);
     setIsVehicleModalOpen(true);
   };
 
@@ -1216,6 +1373,10 @@ const StaffTenants = () => {
 
       if (data.success) {
         setIsVehicleModalOpen(false);
+        // Refresh vehicles if view modal is open
+        if (selectedStaffForVehicle) {
+          fetchStaffVehicles(selectedStaffForVehicle.staff_id);
+        }
         showNotification('Vehicle Registered', data.message, 'success');
       } else {
         showNotification('Error', data.message || 'Failed to register vehicle', 'error');
@@ -1231,35 +1392,11 @@ const StaffTenants = () => {
   // Handlers for Space Assignment
   const handleAssignSpaces = async (tenant: Tenant) => {
     setSelectedTenant(tenant);
-    try {
-      setModalLoading(true);
-      const token = sessionStorage.getItem('token');
-      
-      // Fetch available spaces
-      const spacesResponse = await fetch(`${API_BASE}/parking-spaces/available`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const spacesData = await spacesResponse.json();
-      if (spacesData.success) {
-        setAvailableSpaces(spacesData.data);
-      }
-
-      // Fetch assigned spaces for this tenant
-      const assignedResponse = await fetch(`${API_BASE}/tenants/${tenant.tenant_id}/spaces`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const assignedData = await assignedResponse.json();
-      if (assignedData.success) {
-        setAssignedSpaces(assignedData.data);
-      }
-
-      setIsSpaceAssignmentModalOpen(true);
-    } catch (error) {
-      console.error('Error fetching space data:', error);
-      showNotification('Error', 'Failed to load parking spaces', 'error');
-    } finally {
-      setModalLoading(false);
-    }
+    await Promise.all([
+      fetchAvailableSpaces(),
+      fetchAssignedSpaces(tenant.tenant_id)
+    ]);
+    setIsSpaceAssignmentModalOpen(true);
   };
 
   const handleSaveSpaceAssignment = async (spaceIds: number[]) => {
@@ -1294,35 +1431,11 @@ const StaffTenants = () => {
   // Handlers for Zone Allocation
   const handleAllocateZones = async (tenant: Tenant) => {
     setSelectedTenant(tenant);
-    try {
-      setModalLoading(true);
-      const token = sessionStorage.getItem('token');
-      
-      // Fetch zones
-      const zonesResponse = await fetch(`${API_BASE}/parking-zones`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const zonesData = await zonesResponse.json();
-      if (zonesData.success) {
-        setZones(zonesData.data);
-      }
-
-      // Fetch current allocations for this tenant
-      const allocationsResponse = await fetch(`${API_BASE}/tenants/${tenant.tenant_id}/zone-allocations`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const allocationsData = await allocationsResponse.json();
-      if (allocationsData.success) {
-        setCurrentAllocations(allocationsData.data);
-      }
-
-      setIsZoneAllocationModalOpen(true);
-    } catch (error) {
-      console.error('Error fetching zone data:', error);
-      showNotification('Error', 'Failed to load zone data', 'error');
-    } finally {
-      setModalLoading(false);
-    }
+    await Promise.all([
+      fetchZones(),
+      fetchCurrentAllocations(tenant.tenant_id)
+    ]);
+    setIsZoneAllocationModalOpen(true);
   };
 
   const handleSaveZoneAllocation = async (allocations: any[]) => {
@@ -1516,6 +1629,7 @@ const StaffTenants = () => {
                       <>
                         <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Name</th>
                         <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Email</th>
+                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Vehicles</th>
                         <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
                         <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
                       </>
@@ -1529,7 +1643,7 @@ const StaffTenants = () => {
                         <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
                       </>
                     )}
-                   </tr>
+                  </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {activeTab === 'contracts' ? (
@@ -1589,6 +1703,15 @@ const StaffTenants = () => {
                         <td className="px-6 py-5 font-bold text-slate-900">{member.name}</td>
                         <td className="px-6 py-5 text-sm text-slate-600">{member.email || '—'}</td>
                         <td className="px-6 py-5">
+                          <button
+                            onClick={() => handleViewStaffVehicles(member)}
+                            className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-medium hover:bg-blue-100 transition-colors"
+                          >
+                            <Car size={14} />
+                            <span>View Vehicles</span>
+                          </button>
+                        </td>
+                        <td className="px-6 py-5">
                           <span className={`px-2 py-1 rounded-full text-xs font-bold ${member.status === 'Active' ? 'bg-green-50 text-green-600' :
                               member.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
                                 'bg-slate-50 text-slate-600'
@@ -1601,8 +1724,16 @@ const StaffTenants = () => {
                             <button
                               onClick={() => handleEditStaff(member)}
                               className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Edit staff"
                             >
                               <Edit2 className="w-4 h-4 text-slate-400" />
+                            </button>
+                            <button
+                              onClick={() => handleRegisterVehicleForStaff(member)}
+                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                              title="Register vehicle"
+                            >
+                              <Car className="w-4 h-4 text-slate-400" />
                             </button>
                             <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
                               <MoreVertical className="w-4 h-4 text-slate-400" />
@@ -1612,7 +1743,7 @@ const StaffTenants = () => {
                       </tr>
                     )) : (
                       <tr>
-                        <td colSpan={4} className="px-6 py-12 text-center text-slate-400">
+                        <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
                           No staff members found
                         </td>
                       </tr>
@@ -1620,9 +1751,9 @@ const StaffTenants = () => {
                   ) : (
                     tenants.length > 0 ? tenants.map((tenant) => (
                       <tr key={`tenant-${tenant.tenant_id}`} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-6 py-5 font-bold text-slate-900">{tenant.name}</td>
-                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.tenant_type}</td>
-                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.billing_email || '—'}</td>
+                        <td className="px-6 py-5 font-bold text-slate-900">{tenant.name} \</td>
+                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.tenant_type} \</td>
+                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.billing_email || '—'} \</td>
                         <td className="px-6 py-5">
                           <span className={`px-2 py-1 rounded-full text-xs font-bold ${tenant.status === 'Active' ? 'bg-green-50 text-green-600' :
                               tenant.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
@@ -1642,13 +1773,6 @@ const StaffTenants = () => {
                               title="Edit tenant"
                             >
                               <Edit2 className="w-4 h-4 text-slate-400" />
-                            </button>
-                            <button
-                              onClick={() => handleRegisterVehicle(tenant)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Register vehicle"
-                            >
-                              <Car className="w-4 h-4 text-slate-400" />
                             </button>
                             <button
                               onClick={() => handleAssignSpaces(tenant)}
@@ -1714,7 +1838,7 @@ const StaffTenants = () => {
           isOpen={isVehicleModalOpen}
           onClose={() => setIsVehicleModalOpen(false)}
           onSave={handleSaveVehicle}
-          tenantId={selectedVehicleTenant?.tenant_id}
+          tenantId={selectedStaffForVehicle?.tenant_id}
           loading={modalLoading}
         />
 
@@ -1736,6 +1860,15 @@ const StaffTenants = () => {
           zones={zones}
           currentAllocations={currentAllocations}
           loading={modalLoading}
+        />
+
+        <ViewVehiclesModal
+          isOpen={isViewVehiclesModalOpen}
+          onClose={() => setIsViewVehiclesModalOpen(false)}
+          staff={selectedStaffForVehicle}
+          vehicles={staffVehicles}
+          loading={modalLoading}
+          onRegisterVehicle={() => handleRegisterVehicleForStaff(selectedStaffForVehicle!)}
         />
 
         {/* Notification Modal */}
