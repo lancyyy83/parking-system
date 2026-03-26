@@ -16,7 +16,7 @@ export const initReservationSweeper = () => {
         WHERE status = 'Active' AND end_at <= NOW()
       `);
 
-      // TASK 2: ACTIVATE NEW RESERVATIONS (Includes the 30-min buffer and ID Link)
+      // TASK 2: ACTIVATE NEW RESERVATIONS (4-Hour Buffer)
       // Updates the space to 'Reserved' AND attaches the reservation_id so the Map can read it
       await client.query(`
         UPDATE test.parkingspace ps
@@ -25,12 +25,12 @@ export const initReservationSweeper = () => {
         FROM test.reservation r
         WHERE ps.space_id = r.space_id
           AND r.status = 'Active' 
-          AND r.start_at <= NOW() + INTERVAL '30 minutes' 
+          AND r.start_at <= NOW() + INTERVAL '4 hours' 
           AND r.end_at > NOW()
           AND (ps.status = 'Available' OR ps.upcoming_reservation_id IS DISTINCT FROM r.reservation_id)
       `);
       
-      // TASK 3: RESET EXPIRED/CANCELLED SPACES
+      // TASK 3: RESET EXPIRED/CANCELLED SPACES (4-Hour Buffer)
       // Forces the space back to 'Available' and wipes the ID if no active reservation exists right now
       await client.query(`
         UPDATE test.parkingspace
@@ -40,7 +40,7 @@ export const initReservationSweeper = () => {
         AND space_id NOT IN (
           SELECT space_id FROM test.reservation 
           WHERE status = 'Active' 
-            AND start_at <= NOW() + INTERVAL '30 minutes' 
+            AND start_at <= NOW() + INTERVAL '4 hours' 
             AND end_at > NOW()
         )
       `);
@@ -54,5 +54,5 @@ export const initReservationSweeper = () => {
     }
   });
 
-  console.log('✅ Background Sweeper: Watching the clock...');
+  console.log('✅ Background Sweeper: Watching the clock (4-Hour Rule Active)...');
 };

@@ -185,28 +185,6 @@ const fetchRates = async () => {
         })
       });
 
-
-      // 2️⃣ Log to audit trail
-      await fetch('/api/audit-trail', {
-        method: 'POST',
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          timestamp: new Date().toISOString(),
-          module: "Parking Rates",
-          action: "Update Rate",
-          changes: {
-            vehicle_type: rate.vehicle_type,
-            base_rate: rate.base_rate,
-            hourly_rate: rate.hourly_rate,
-            overnight_rate: rate.overnight_rate
-          }
-        })
-      });
-
-
       // 3️⃣ Reset UI
       setShowSuccessModal(true);
       fetchRates();

@@ -37,12 +37,18 @@ router.get('/spaces', authenticateToken, async (req, res) => {
         s.space_id, 
         s.space_code, 
         s.space_type, 
-        s.status, 
         s.lot_id, 
         s.dedicated_vehicle_type_id,
         z.name AS zone_name,
         z.color_code,
-        -- Priority given to active sessions, then valid current reservations
+        
+        -- 👉 DYNAMIC STATUS: Instantly accurate
+        CASE 
+          WHEN ps.session_id IS NOT NULL THEN 'Occupied'
+          WHEN r.reservation_id IS NOT NULL THEN 'Reserved'
+          ELSE 'Available'
+        END AS status,
+        
         COALESCE(v_session.plate_number, v_res.plate_number) AS plate_number,
         COALESCE(v_session.brand, v_res.brand) AS brand,
         COALESCE(v_session.model, v_res.model) AS model,
@@ -55,10 +61,10 @@ router.get('/spaces', authenticateToken, async (req, res) => {
       LEFT JOIN test.parking_session ps ON s.current_session_id = ps.session_id
       LEFT JOIN test.vehicle v_session ON ps.vehicle_id = v_session.vehicle_id
       
-      -- 
-      LEFT JOIN test.reservation r ON s.upcoming_reservation_id = r.reservation_id
+      -- 👉 THE FIX: Join directly on space_id! No more middleman.
+      LEFT JOIN test.reservation r ON s.space_id = r.space_id
         AND r.status = 'Active' 
-        AND r.start_at <= NOW() + INTERVAL '30 minutes'
+        AND r.start_at <= NOW() + INTERVAL '4 hours'
         AND r.end_at >= NOW()
       
       -- Join the vehicle for that SPECIFIC valid reservation

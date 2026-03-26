@@ -14,7 +14,6 @@ import authRoutes from "./Routes/auth.js";
 import checkoutRoutes from './Routes/checkout.js';
 import parkingHistoryRoutes from "./Routes/parkingHistory.js";
 import reservationRoutes from "./Routes/reservation.js";
-import parkingSpaceRoutes from "./Routes/parkingSpace.js";
 import ratesRouter from "./Routes/rates.js";
 import reportsRoutes from "./Routes/Reports.js";
 import userRoutes from "./Routes/user.js";
@@ -66,7 +65,6 @@ app.use((req, res, next) => {
 // ==========================================
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reservations", reservationRoutes);
-app.use("/api/parking-spaces", parkingSpaceRoutes);
 app.use("/api", apiRouter);
 app.use('/api/checkout', checkoutRoutes); 
 app.use('/api/parking-history', parkingHistoryRoutes);
