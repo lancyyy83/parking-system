@@ -476,10 +476,10 @@ router.get('/tenants/:tenantId/vehicles', async (req, res) => {
 // PARKING SPACES ROUTES
 // ==========================================
 
-// GET available parking spaces
+// GET available parking spaces for staff (only physician spaces)
 router.get('/parking-spaces/available', async (req, res) => {
     try {
-        // Get spaces that are not assigned to any tenant exclusively
+        // Get spaces that are designated for physicians
         const result = await pool.query(
             `SELECT ps.space_id, ps.space_code, ps.space_type, ps.status, 
                     pl.name as lot_name, pz.name as zone_name
@@ -488,6 +488,7 @@ router.get('/parking-spaces/available', async (req, res) => {
              LEFT JOIN test.parking_zone pz ON ps.zone_id = pz.zone_id
              WHERE (ps.exclusive_tenant_id IS NULL OR ps.exclusive_tenant_id = 0)
                AND ps.status = 'Available'
+               AND ps.space_type = 'Physician'  -- Only show physician spaces
              ORDER BY pl.name, ps.space_code`
         );
         
