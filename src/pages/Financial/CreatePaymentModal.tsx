@@ -27,7 +27,15 @@ export default function CreatePaymentModal({
     amount_paid: 0,
     payment_method: "Cash",
     transaction_reference: "",
-    paid_at: new Date().toISOString().slice(0, 16),
+    // FIX: Generate local ISO string instead of UTC
+    paid_at: (() => {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000; // offset in milliseconds
+      const localISOTime = new Date(now.getTime() - offset)
+        .toISOString()
+        .slice(0, 16);
+      return localISOTime;
+    })(),
   });
 
   const [invoices, setInvoices] = useState<UnpaidInvoice[]>([]);
