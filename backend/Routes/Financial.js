@@ -234,7 +234,7 @@ router.post("/", authenticateToken, async (req, res) => {
 
     // 2. Update contract status to Active
     await client.query(
-      "UPDATE test.tenant_contract SET status = Active WHERE tenant_id = $1",
+      "UPDATE test.tenant_contract SET status = 'Active' WHERE tenant_id = $1",
       [tenant_id],
     );
 
