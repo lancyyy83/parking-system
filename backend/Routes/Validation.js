@@ -5,6 +5,7 @@ import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
+// 1. GET: Lookup parked vehicle by plate
 router.get("/parked-vehicles", async (req, res) => {
   const { plate } = req.query;
   try {
@@ -17,7 +18,6 @@ router.get("/parked-vehicles", async (req, res) => {
         ps.entry_time,
         ps.total_fee,
         ps.status,
-        -- This subquery checks if the session_id already exists in the validation table
         EXISTS (
           SELECT 1 FROM test.parking_validation pv 
           WHERE pv.session_id = ps.session_id
@@ -28,7 +28,7 @@ router.get("/parked-vehicles", async (req, res) => {
         AND ps.exit_time IS NULL
       LIMIT 1
     `,
-      [plate?.toString().toUpperCase()],
+      [plate ? plate.toString().toUpperCase() : null],
     );
 
     res.json(result.rows[0] || null);
@@ -38,7 +38,39 @@ router.get("/parked-vehicles", async (req, res) => {
   }
 });
 
-// POST: Record a new validation entry
+// 2. NEW POST: Apply the actual validation (FIXES THE 404)
+router.post("/", authenticateToken, async (req, res) => {
+  const { 
+    session_id, 
+    discount_type, 
+    discount_value, 
+    reason, 
+    validator_user_id 
+  } = req.body;
+
+  try {
+    const result = await pool.query(
+      `
+      INSERT INTO test.parking_validation 
+      (session_id, discount_type, discount_value, reason, validator_user_id, validated_at)
+      VALUES ($1, $2, $3, $4, $5, NOW())
+      RETURNING *;
+      `,
+      [session_id, discount_type, discount_value, reason, validator_user_id || 1]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Validation applied successfully",
+      data: result.rows[0]
+    });
+  } catch (err) {
+    console.error("Validation Error:", err);
+    res.status(500).json({ error: "Failed to save validation" });
+  }
+});
+
+// 3. POST: Record a payment (Existing logic)
 router.post("/payments", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const {
@@ -60,7 +92,6 @@ router.post("/payments", authenticateToken, async (req, res) => {
 
     const amountDue = parseFloat(invoiceCheck.rows[0].amount_due);
     const amountPaid = parseFloat(amount_paid);
-
     const newStatus = amountPaid >= amountDue ? "Paid" : "Partially Paid";
 
     const paymentResult = await client.query(
@@ -78,17 +109,15 @@ router.post("/payments", authenticateToken, async (req, res) => {
       [newStatus, invoice_id],
     );
 
-    // ✅ RETURN metadata for audit
     return {
       success: true,
       message: `Payment recorded. Status updated to ${newStatus}`,
       payment_id: paymentResult.rows[0].payment_id,
-
-      // 🔥 audit fields
       action: "CREATE_PAYMENT",
       table: "payments",
       record_id: paymentResult.rows[0].payment_id,
     };
   });
 });
+
 export default router;
