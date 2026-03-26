@@ -17,7 +17,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 
-// Types based on your hospital_tenant table
+// Types
 interface Staff {
   staff_id: number;
   name: string;
@@ -65,7 +65,7 @@ interface Stats {
   expiring_soon: number;
 }
 
-// Notification Modal Props
+// Notification Modal
 interface NotificationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -74,7 +74,6 @@ interface NotificationModalProps {
   type: 'success' | 'error';
 }
 
-// Success/Error Notification Modal Component
 const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, title, message, type }) => {
   if (!isOpen) return null;
 
@@ -106,7 +105,7 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
   );
 };
 
-// Staff Modal Component
+// Staff Modal
 interface StaffModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -237,7 +236,7 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
   );
 };
 
-// Tenant Modal Component
+// Tenant Modal
 interface TenantModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -368,7 +367,7 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
   );
 };
 
-// Contract Modal Component
+// Contract Modal
 interface ContractModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -564,7 +563,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
   );
 };
 
-// Vehicle Modal Component
+// Vehicle Modal
 interface VehicleModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -709,241 +708,6 @@ const VehicleModal: React.FC<VehicleModalProps> = ({ isOpen, onClose, onSave, te
   );
 };
 
-// Space Assignment Modal
-interface SpaceAssignmentModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSave: (spaceIds: number[]) => void;
-  tenant: Tenant | null;
-  availableSpaces: any[];
-  assignedSpaces: any[];
-  loading: boolean;
-}
-
-const SpaceAssignmentModal: React.FC<SpaceAssignmentModalProps> = ({
-  isOpen,
-  onClose,
-  onSave,
-  tenant,
-  availableSpaces,
-  assignedSpaces,
-  loading
-}) => {
-  const [selectedSpaces, setSelectedSpaces] = useState<number[]>([]);
-
-  useEffect(() => {
-    if (assignedSpaces) {
-      setSelectedSpaces(assignedSpaces.map(s => s.space_id));
-    } else {
-      setSelectedSpaces([]);
-    }
-  }, [assignedSpaces, isOpen]);
-
-  const toggleSpace = (spaceId: number) => {
-    setSelectedSpaces(prev =>
-      prev.includes(spaceId)
-        ? prev.filter(id => id !== spaceId)
-        : [...prev, spaceId]
-    );
-  };
-
-  const handleSubmit = () => {
-    onSave(selectedSpaces);
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl p-8 max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h2 className="text-2xl font-semibold text-gray-800">Assign Parking Spaces</h2>
-            <p className="text-sm text-gray-500 mt-1">Tenant: {tenant?.name}</p>
-          </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
-            <X className="w-6 h-6 text-gray-500" />
-          </button>
-        </div>
-
-        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
-          <p className="text-sm text-blue-800">
-            <strong>Contract Max Slots: {tenant?.contract_count || 0}</strong><br />
-            Select specific parking spaces to assign to this tenant.
-            {assignedSpaces.length > 0 && ` Currently assigned: ${assignedSpaces.length} spaces`}
-          </p>
-        </div>
-
-        <div className="space-y-4 mb-8">
-          {/* Available Spaces Section */}
-          {availableSpaces.length > 0 && (
-            <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Available Spaces</h3>
-              <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
-                {availableSpaces.map(space => (
-                  <button
-                    key={space.space_id}
-                    type="button"
-                    onClick={() => toggleSpace(space.space_id)}
-                    className={`p-3 rounded-lg border-2 text-center transition-all ${
-                      selectedSpaces.includes(space.space_id)
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 hover:border-blue-300 text-gray-600'
-                    }`}
-                  >
-                    <p className="font-mono font-bold text-sm">{space.space_code}</p>
-                    <p className="text-xs text-gray-500">{space.space_type}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Already Assigned Spaces Section */}
-          {assignedSpaces.length > 0 && (
-            <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-3">Currently Assigned</h3>
-              <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
-                {assignedSpaces.map(space => (
-                  <div
-                    key={space.space_id}
-                    className="p-3 rounded-lg border-2 border-green-200 bg-green-50 text-center"
-                  >
-                    <p className="font-mono font-bold text-sm text-green-700">{space.space_code}</p>
-                    <p className="text-xs text-gray-500">{space.space_type}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex justify-end space-x-4 pt-4 border-t border-gray-200">
-          <button onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
-            Cancel
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50"
-          >
-            {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Assign Spaces</>}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// Zone Allocation Modal
-interface ZoneAllocationModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSave: (allocations: any[]) => void;
-  tenant: Tenant | null;
-  zones: any[];
-  currentAllocations: any[];
-  loading: boolean;
-}
-
-const ZoneAllocationModal: React.FC<ZoneAllocationModalProps> = ({
-  isOpen,
-  onClose,
-  onSave,
-  tenant,
-  zones,
-  currentAllocations,
-  loading
-}) => {
-  const [allocations, setAllocations] = useState<Record<string, number>>({});
-
-  useEffect(() => {
-    const initialAllocations: Record<string, number> = {};
-    currentAllocations.forEach(alloc => {
-      initialAllocations[alloc.zone_name] = alloc.allocated_spaces;
-    });
-    setAllocations(initialAllocations);
-  }, [currentAllocations, isOpen]);
-
-  const handleAllocationChange = (zoneName: string, value: number) => {
-    setAllocations(prev => ({
-      ...prev,
-      [zoneName]: value
-    }));
-  };
-
-  const handleSubmit = () => {
-    const allocationsArray = Object.entries(allocations).map(([zone_name, allocated_spaces]) => ({
-      zone_name,
-      allocated_spaces
-    }));
-    onSave(allocationsArray);
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8">
-        <div className="flex justify-between items-center mb-6">
-          <div>
-            <h2 className="text-2xl font-semibold text-gray-800">Zone Allocation</h2>
-            <p className="text-sm text-gray-500 mt-1">Tenant: {tenant?.name}</p>
-          </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
-            <X className="w-6 h-6 text-gray-500" />
-          </button>
-        </div>
-
-        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
-          <p className="text-sm text-blue-800">
-            Define how many spaces this tenant can use in each parking zone.
-            This creates a flexible quota rather than assigning specific spaces.
-          </p>
-        </div>
-
-        <div className="space-y-4 mb-8">
-          {zones.map(zone => (
-            <div key={zone.zone_id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
-              <div>
-                <p className="font-semibold text-gray-800">{zone.name}</p>
-                <p className="text-xs text-gray-500">
-                  {zone.lot_name || 'Main Lot'} • {zone.space_count || 0} total spaces
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="text-sm text-gray-600">Allocated:</label>
-                <input
-                  type="number"
-                  min="0"
-                  max={zone.space_count || 99}
-                  value={allocations[zone.name] || 0}
-                  onChange={(e) => handleAllocationChange(zone.name, parseInt(e.target.value) || 0)}
-                  className="w-20 px-3 py-2 border border-gray-300 rounded-lg text-center focus:ring-2 focus:ring-blue-600"
-                />
-                <span className="text-sm text-gray-500">spaces</span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex justify-end space-x-4 pt-4 border-t border-gray-200">
-          <button onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
-            Cancel
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50"
-          >
-            {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Save Allocations</>}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // View Vehicles Modal
 interface ViewVehiclesModalProps {
   isOpen: boolean;
@@ -1011,6 +775,238 @@ const ViewVehiclesModal: React.FC<ViewVehiclesModalProps> = ({ isOpen, onClose, 
         <div className="flex justify-end mt-6 pt-4 border-t border-gray-200">
           <button onClick={onClose} className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
             Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Space Assignment Modal (for Staff)
+interface SpaceAssignmentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (spaceIds: number[]) => void;
+  staff: Staff | null;
+  availableSpaces: any[];
+  assignedSpaces: any[];
+  loading: boolean;
+}
+
+const SpaceAssignmentModal: React.FC<SpaceAssignmentModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  staff,
+  availableSpaces,
+  assignedSpaces,
+  loading
+}) => {
+  const [selectedSpaces, setSelectedSpaces] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (assignedSpaces) {
+      setSelectedSpaces(assignedSpaces.map(s => s.space_id));
+    } else {
+      setSelectedSpaces([]);
+    }
+  }, [assignedSpaces, isOpen]);
+
+  const toggleSpace = (spaceId: number) => {
+    setSelectedSpaces(prev =>
+      prev.includes(spaceId)
+        ? prev.filter(id => id !== spaceId)
+        : [...prev, spaceId]
+    );
+  };
+
+  const handleSubmit = () => {
+    onSave(selectedSpaces);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-3xl p-8 max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-800">Assign Parking Spaces</h2>
+            <p className="text-sm text-gray-500 mt-1">Staff: {staff?.name}</p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
+          <p className="text-sm text-blue-800">
+            Select specific parking spaces to assign to this staff member.
+            {assignedSpaces.length > 0 && ` Currently assigned: ${assignedSpaces.length} spaces`}
+          </p>
+        </div>
+
+        <div className="space-y-4 mb-8">
+          {availableSpaces.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Available Spaces</h3>
+              <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
+                {availableSpaces.map(space => (
+                  <button
+                    key={space.space_id}
+                    type="button"
+                    onClick={() => toggleSpace(space.space_id)}
+                    className={`p-3 rounded-lg border-2 text-center transition-all ${
+                      selectedSpaces.includes(space.space_id)
+                        ? 'border-blue-500 bg-blue-50 text-blue-700'
+                        : 'border-gray-200 hover:border-blue-300 text-gray-600'
+                    }`}
+                  >
+                    <p className="font-mono font-bold text-sm">{space.space_code}</p>
+                    <p className="text-xs text-gray-500">{space.space_type}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {assignedSpaces.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Currently Assigned</h3>
+              <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
+                {assignedSpaces.map(space => (
+                  <div
+                    key={space.space_id}
+                    className="p-3 rounded-lg border-2 border-green-200 bg-green-50 text-center"
+                  >
+                    <p className="font-mono font-bold text-sm text-green-700">{space.space_code}</p>
+                    <p className="text-xs text-gray-500">{space.space_type}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end space-x-4 pt-4 border-t border-gray-200">
+          <button onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={loading}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50"
+          >
+            {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Assign Spaces</>}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Zone Allocation Modal (for Staff)
+interface ZoneAllocationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (allocations: any[]) => void;
+  staff: Staff | null;
+  zones: any[];
+  currentAllocations: any[];
+  loading: boolean;
+}
+
+const ZoneAllocationModal: React.FC<ZoneAllocationModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  staff,
+  zones,
+  currentAllocations,
+  loading
+}) => {
+  const [allocations, setAllocations] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const initialAllocations: Record<string, number> = {};
+    currentAllocations.forEach(alloc => {
+      initialAllocations[alloc.zone_name] = alloc.allocated_spaces;
+    });
+    setAllocations(initialAllocations);
+  }, [currentAllocations, isOpen]);
+
+  const handleAllocationChange = (zoneName: string, value: number) => {
+    setAllocations(prev => ({
+      ...prev,
+      [zoneName]: value
+    }));
+  };
+
+  const handleSubmit = () => {
+    const allocationsArray = Object.entries(allocations).map(([zone_name, allocated_spaces]) => ({
+      zone_name,
+      allocated_spaces
+    }));
+    onSave(allocationsArray);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl p-8">
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-800">Zone Allocation</h2>
+            <p className="text-sm text-gray-500 mt-1">Staff: {staff?.name}</p>
+          </div>
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
+            <X className="w-6 h-6 text-gray-500" />
+          </button>
+        </div>
+
+        <div className="mb-6 p-4 bg-blue-50 rounded-lg">
+          <p className="text-sm text-blue-800">
+            Define how many spaces this staff member can use in each parking zone.
+            This creates a flexible quota rather than assigning specific spaces.
+          </p>
+        </div>
+
+        <div className="space-y-4 mb-8">
+          {zones.map(zone => (
+            <div key={zone.zone_id} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg">
+              <div>
+                <p className="font-semibold text-gray-800">{zone.name}</p>
+                <p className="text-xs text-gray-500">
+                  {zone.lot_name || 'Main Lot'} • {zone.space_count || 0} total spaces
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="text-sm text-gray-600">Allocated:</label>
+                <input
+                  type="number"
+                  min="0"
+                  max={zone.space_count || 99}
+                  value={allocations[zone.name] || 0}
+                  onChange={(e) => handleAllocationChange(zone.name, parseInt(e.target.value) || 0)}
+                  className="w-20 px-3 py-2 border border-gray-300 rounded-lg text-center focus:ring-2 focus:ring-blue-600"
+                />
+                <span className="text-sm text-gray-500">spaces</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-end space-x-4 pt-4 border-t border-gray-200">
+          <button onClick={onClose} className="px-6 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={loading}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg text-sm font-medium inline-flex items-center disabled:opacity-50"
+          >
+            {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Save Allocations</>}
           </button>
         </div>
       </div>
@@ -1197,10 +1193,10 @@ const StaffTenants = () => {
     }
   };
 
-  const fetchAssignedSpaces = async (tenantId: number) => {
+  const fetchStaffAssignedSpaces = async (staffId: number) => {
     try {
       const token = sessionStorage.getItem('token');
-      const response = await fetch(`${API_BASE}/tenants/${tenantId}/spaces`, {
+      const response = await fetch(`${API_BASE}/staff/${staffId}/assigned-spaces`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -1208,7 +1204,7 @@ const StaffTenants = () => {
         setAssignedSpaces(data.data);
       }
     } catch (error) {
-      console.error('Error fetching assigned spaces:', error);
+      console.error('Error fetching staff assigned spaces:', error);
     }
   };
 
@@ -1227,10 +1223,10 @@ const StaffTenants = () => {
     }
   };
 
-  const fetchCurrentAllocations = async (tenantId: number) => {
+  const fetchStaffZoneAllocations = async (staffId: number) => {
     try {
       const token = sessionStorage.getItem('token');
-      const response = await fetch(`${API_BASE}/tenants/${tenantId}/zone-allocations`, {
+      const response = await fetch(`${API_BASE}/staff/${staffId}/zone-allocations`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await response.json();
@@ -1238,7 +1234,7 @@ const StaffTenants = () => {
         setCurrentAllocations(data.data);
       }
     } catch (error) {
-      console.error('Error fetching current allocations:', error);
+      console.error('Error fetching staff zone allocations:', error);
     }
   };
 
@@ -1246,7 +1242,7 @@ const StaffTenants = () => {
     setNotification({ isOpen: true, title, message, type });
   };
 
-  // Handlers for Staff
+  // Staff handlers
   const handleAddStaff = () => {
     setSelectedStaff(null);
     setIsStaffModalOpen(true);
@@ -1295,7 +1291,147 @@ const StaffTenants = () => {
     }
   };
 
-  // Handlers for Tenants
+  // Vehicle handlers
+  const handleViewStaffVehicles = (staff: Staff) => {
+    setSelectedStaffForVehicle(staff);
+    fetchStaffVehicles(staff.staff_id);
+    setIsViewVehiclesModalOpen(true);
+  };
+
+  // Register vehicle (from anywhere - including from View Vehicles Modal)
+const handleRegisterVehicleForStaff = (staff: Staff) => {
+  setSelectedStaffForVehicle(staff);
+  
+  // Close View Vehicles Modal first
+  setIsViewVehiclesModalOpen(false);
+  
+  // Small delay to avoid visual overlap (optional but smoother)
+  setTimeout(() => {
+    setIsVehicleModalOpen(true);
+  }, 100);
+};
+
+  const handleSaveVehicle = async (vehicleData: any) => {
+  try {
+    setModalLoading(true);
+    const token = sessionStorage.getItem('token');
+
+    const payload = {
+      plate_number: vehicleData.plate_number,
+      vehicle_type: vehicleData.vehicle_type,
+      brand: vehicleData.brand,
+      model: vehicleData.model,
+      color: vehicleData.color,
+      tenant_id: selectedStaffForVehicle?.staff_id || vehicleData.tenant_id
+    };
+
+    const response = await fetch(`${API_BASE}/vehicles`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+
+    if (data.success) {
+      setIsVehicleModalOpen(false);
+      if (selectedStaffForVehicle) {
+        await fetchStaffVehicles(selectedStaffForVehicle.staff_id);
+      }
+      showNotification('Success', 'Vehicle registered successfully!', 'success');
+    } else {
+      showNotification('Error', data.message || 'Failed to register vehicle', 'error');
+    }
+  } catch (error) {
+    console.error('Error saving vehicle:', error);
+    showNotification('Error', 'An error occurred while registering the vehicle', 'error');
+  } finally {
+    setModalLoading(false);
+  }
+};
+
+  // Space Assignment handlers
+  const handleAssignStaffParkingSpace = async (staff: Staff) => {
+    setSelectedStaff(staff);
+    await Promise.all([
+      fetchAvailableSpaces(),
+      fetchStaffAssignedSpaces(staff.staff_id)
+    ]);
+    setIsSpaceAssignmentModalOpen(true);
+  };
+
+  const handleSaveStaffSpaceAssignment = async (spaceIds: number[]) => {
+    try {
+      setModalLoading(true);
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/staff/${selectedStaff?.staff_id}/assigned-spaces`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ space_ids: spaceIds })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setIsSpaceAssignmentModalOpen(false);
+        showNotification('Spaces Assigned', data.message, 'success');
+      } else {
+        showNotification('Error', data.message || 'Failed to assign spaces', 'error');
+      }
+    } catch (error) {
+      console.error('Error assigning spaces:', error);
+      showNotification('Error', 'An error occurred while assigning spaces', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Zone Allocation handlers
+  const handleStaffZoneAllocation = async (staff: Staff) => {
+    setSelectedStaff(staff);
+    await Promise.all([
+      fetchZones(),
+      fetchStaffZoneAllocations(staff.staff_id)
+    ]);
+    setIsZoneAllocationModalOpen(true);
+  };
+
+  const handleSaveStaffZoneAllocation = async (allocations: any[]) => {
+    try {
+      setModalLoading(true);
+      const token = sessionStorage.getItem('token');
+      const response = await fetch(`${API_BASE}/staff/${selectedStaff?.staff_id}/zone-allocations`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ allocations })
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setIsZoneAllocationModalOpen(false);
+        showNotification('Allocations Saved', data.message, 'success');
+      } else {
+        showNotification('Error', data.message || 'Failed to save allocations', 'error');
+      }
+    } catch (error) {
+      console.error('Error saving allocations:', error);
+      showNotification('Error', 'An error occurred while saving allocations', 'error');
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  // Tenant handlers
   const handleAddTenant = () => {
     setSelectedTenant(null);
     setIsTenantModalOpen(true);
@@ -1344,130 +1480,7 @@ const StaffTenants = () => {
     }
   };
 
-  // Handlers for Staff Vehicles
-  const handleViewStaffVehicles = (staff: Staff) => {
-    setSelectedStaffForVehicle(staff);
-    fetchStaffVehicles(staff.staff_id);
-    setIsViewVehiclesModalOpen(true);
-  };
-
-  const handleRegisterVehicleForStaff = (staff: Staff) => {
-    setSelectedStaffForVehicle(staff);
-    setIsVehicleModalOpen(true);
-  };
-
-  const handleSaveVehicle = async (vehicleData: any) => {
-    try {
-      setModalLoading(true);
-      const token = sessionStorage.getItem('token');
-      const response = await fetch(`${API_BASE}/vehicles`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(vehicleData)
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setIsVehicleModalOpen(false);
-        // Refresh vehicles if view modal is open
-        if (selectedStaffForVehicle) {
-          fetchStaffVehicles(selectedStaffForVehicle.staff_id);
-        }
-        showNotification('Vehicle Registered', data.message, 'success');
-      } else {
-        showNotification('Error', data.message || 'Failed to register vehicle', 'error');
-      }
-    } catch (error) {
-      console.error('Error saving vehicle:', error);
-      showNotification('Error', 'An error occurred while saving', 'error');
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
-  // Handlers for Space Assignment
-  const handleAssignSpaces = async (tenant: Tenant) => {
-    setSelectedTenant(tenant);
-    await Promise.all([
-      fetchAvailableSpaces(),
-      fetchAssignedSpaces(tenant.tenant_id)
-    ]);
-    setIsSpaceAssignmentModalOpen(true);
-  };
-
-  const handleSaveSpaceAssignment = async (spaceIds: number[]) => {
-    try {
-      setModalLoading(true);
-      const token = sessionStorage.getItem('token');
-      const response = await fetch(`${API_BASE}/tenants/${selectedTenant?.tenant_id}/spaces`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ space_ids: spaceIds })
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setIsSpaceAssignmentModalOpen(false);
-        showNotification('Spaces Assigned', data.message, 'success');
-      } else {
-        showNotification('Error', data.message || 'Failed to assign spaces', 'error');
-      }
-    } catch (error) {
-      console.error('Error assigning spaces:', error);
-      showNotification('Error', 'An error occurred while assigning spaces', 'error');
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
-  // Handlers for Zone Allocation
-  const handleAllocateZones = async (tenant: Tenant) => {
-    setSelectedTenant(tenant);
-    await Promise.all([
-      fetchZones(),
-      fetchCurrentAllocations(tenant.tenant_id)
-    ]);
-    setIsZoneAllocationModalOpen(true);
-  };
-
-  const handleSaveZoneAllocation = async (allocations: any[]) => {
-    try {
-      setModalLoading(true);
-      const token = sessionStorage.getItem('token');
-      const response = await fetch(`${API_BASE}/tenants/${selectedTenant?.tenant_id}/zone-allocations`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ allocations })
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setIsZoneAllocationModalOpen(false);
-        showNotification('Allocations Saved', data.message, 'success');
-      } else {
-        showNotification('Error', data.message || 'Failed to save allocations', 'error');
-      }
-    } catch (error) {
-      console.error('Error saving allocations:', error);
-      showNotification('Error', 'An error occurred while saving allocations', 'error');
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
-  // Handlers for Contracts
+  // Contract handlers
   const handleAddContract = () => {
     setSelectedContract(null);
     setIsContractModalOpen(true);
@@ -1604,208 +1617,206 @@ const StaffTenants = () => {
             </div>
           </div>
 
-          {/* Table Container */}
-          <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
-            {loading ? (
-              <div className="p-12 text-center">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
-                <p className="text-gray-500">Loading data...</p>
-              </div>
-            ) : (
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr>
-                    {activeTab === 'contracts' ? (
-                      <>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Tenant / Dept</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Start Date</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">End Date</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Monthly Rate</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Slots</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
-                      </>
-                    ) : activeTab === 'staff' ? (
-                      <>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Name</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Email</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Vehicles</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
-                      </>
-                    ) : (
-                      <>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Tenant Name</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Type</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Billing Email</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Contracts</th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
-                      </>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {activeTab === 'contracts' ? (
-                    contracts.length > 0 ? contracts.map((contract) => (
-                      <tr key={`contract-${contract.contract_id}`} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-6 py-5">
-                          <div>
-                            <p className="font-bold text-slate-900">{contract.tenant_name}</p>
-                            <p className="text-xs text-slate-400">{contract.tenant_type}</p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-5 text-sm text-slate-600">
-                          {new Date(contract.start_date).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-5 text-sm text-slate-600">
-                          {new Date(contract.end_date).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-5 font-bold text-slate-700">
-                          ₱{parseFloat(contract.monthly_rate.toString()).toLocaleString()}.00
-                        </td>
-                        <td className="px-6 py-5 text-sm text-slate-600">
-                          {contract.max_slots} slots
-                        </td>
-                        <td className="px-6 py-5">
-                          <span className={`px-3 py-1 text-[10px] font-black rounded-full uppercase ${contract.computed_status === 'Active' ? 'bg-emerald-50 text-emerald-600' :
-                              contract.computed_status === 'Expiring' ? 'bg-amber-50 text-amber-600' :
-                                'bg-slate-50 text-slate-600'
-                            }`}>
-                            {contract.computed_status || contract.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleEditContract(contract)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Edit contract"
-                            >
-                              <Edit2 className="w-4 h-4 text-slate-400" />
-                            </button>
-                            <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-                              <MoreVertical className="w-4 h-4 text-slate-400" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )) : (
-                      <tr>
-                        <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
-                          No contracts found
-                        </td>
-                      </tr>
-                    )
-                  ) : activeTab === 'staff' ? (
-                    staff.length > 0 ? staff.map((member) => (
-                      <tr key={`staff-${member.staff_id}`} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-6 py-5 font-bold text-slate-900">{member.name}</td>
-                        <td className="px-6 py-5 text-sm text-slate-600">{member.email || '—'}</td>
-                        <td className="px-6 py-5">
-                          <button
-                            onClick={() => handleViewStaffVehicles(member)}
-                            className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-medium hover:bg-blue-100 transition-colors"
-                          >
-                            <Car size={14} />
-                            <span>View Vehicles</span>
-                          </button>
-                        </td>
-                        <td className="px-6 py-5">
-                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${member.status === 'Active' ? 'bg-green-50 text-green-600' :
-                              member.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
-                                'bg-slate-50 text-slate-600'
-                            }`}>
-                            {member.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleEditStaff(member)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Edit staff"
-                            >
-                              <Edit2 className="w-4 h-4 text-slate-400" />
-                            </button>
-                            <button
-                              onClick={() => handleRegisterVehicleForStaff(member)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Register vehicle"
-                            >
-                              <Car className="w-4 h-4 text-slate-400" />
-                            </button>
-                            <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-                              <MoreVertical className="w-4 h-4 text-slate-400" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )) : (
-                      <tr>
-                        <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
-                          No staff members found
-                        </td>
-                      </tr>
-                    )
-                  ) : (
-                    tenants.length > 0 ? tenants.map((tenant) => (
-                      <tr key={`tenant-${tenant.tenant_id}`} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-6 py-5 font-bold text-slate-900">{tenant.name} \</td>
-                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.tenant_type} \</td>
-                        <td className="px-6 py-5 text-sm text-slate-600">{tenant.billing_email || '—'} \</td>
-                        <td className="px-6 py-5">
-                          <span className={`px-2 py-1 rounded-full text-xs font-bold ${tenant.status === 'Active' ? 'bg-green-50 text-green-600' :
-                              tenant.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
-                                'bg-slate-50 text-slate-600'
-                            }`}>
-                            {tenant.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-5 text-sm text-slate-600">
-                          {tenant.contract_count || 0} active
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleEditTenant(tenant)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Edit tenant"
-                            >
-                              <Edit2 className="w-4 h-4 text-slate-400" />
-                            </button>
-                            <button
-                              onClick={() => handleAssignSpaces(tenant)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Assign parking spaces"
-                            >
-                              <Tag className="w-4 h-4 text-slate-400" />
-                            </button>
-                            <button
-                              onClick={() => handleAllocateZones(tenant)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                              title="Zone allocation"
-                            >
-                              <Filter className="w-4 h-4 text-slate-400" />
-                            </button>
-                            <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-                              <MoreVertical className="w-4 h-4 text-slate-400" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )) : (
-                      <tr>
-                        <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
-                          No tenants found
-                        </td>
-                      </tr>
-                    )
-                  )}
-                </tbody>
-              </table>
-            )}
-          </div>
+         {/* Table Container */}
+<div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+  {loading ? (
+    <div className="p-12 text-center">
+      <Loader2 className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-4" />
+      <p className="text-gray-500">Loading data...</p>
+    </div>
+  ) : (
+    <table className="w-full text-left border-collapse">
+      <thead className="bg-slate-50 border-b border-slate-200">
+        <tr>
+          {activeTab === 'contracts' ? (
+            <>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Tenant / Dept</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Start Date</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">End Date</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Monthly Rate</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Slots</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
+            </>
+          ) : activeTab === 'staff' ? (
+            <>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Name</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Email</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Vehicles</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Parking</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
+            </>
+          ) : (
+            <>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Tenant Name</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Type</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Billing Email</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Status</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Contracts</th>
+              <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">Actions</th>
+            </>
+          )}
+        </tr>
+      </thead>
+
+      <tbody className="divide-y divide-slate-100">
+        {activeTab === 'contracts' ? (
+          contracts.length > 0 ? (
+            contracts.map((contract) => (
+              <tr key={`contract-${contract.contract_id}`} className="hover:bg-slate-50/50 transition-colors">
+                <td className="px-6 py-5">
+                  <div>
+                    <p className="font-bold text-slate-900">{contract.tenant_name}</p>
+                    <p className="text-xs text-slate-400">{contract.tenant_type}</p>
+                  </div>
+                </td>
+                <td className="px-6 py-5 text-sm text-slate-600">
+                  {new Date(contract.start_date).toLocaleDateString()}
+                </td>
+                <td className="px-6 py-5 text-sm text-slate-600">
+                  {new Date(contract.end_date).toLocaleDateString()}
+                </td>
+                <td className="px-6 py-5 font-bold text-slate-700">
+                  ₱{parseFloat(contract.monthly_rate.toString()).toLocaleString()}.00
+                </td>
+                <td className="px-6 py-5 text-sm text-slate-600">
+                  {contract.max_slots} slots
+                </td>
+                <td className="px-6 py-5">
+                  <span className={`px-3 py-1 text-[10px] font-black rounded-full uppercase ${
+                    contract.computed_status === 'Active' ? 'bg-emerald-50 text-emerald-600' :
+                    contract.computed_status === 'Expiring' ? 'bg-amber-50 text-amber-600' :
+                    'bg-slate-50 text-slate-600'
+                  }`}>
+                    {contract.computed_status || contract.status}
+                  </span>
+                </td>
+                <td className="px-6 py-5">
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => handleEditContract(contract)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                      <Edit2 className="w-4 h-4 text-slate-400" />
+                    </button>
+                    <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                      <MoreVertical className="w-4 h-4 text-slate-400" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr><td colSpan={7} className="px-6 py-12 text-center text-slate-400">No contracts found</td></tr>
+          )
+        ) : activeTab === 'staff' ? (
+          staff.length > 0 ? (
+            staff.map((member) => (
+              <tr key={`staff-${member.staff_id}`} className="hover:bg-slate-50/50 transition-colors">
+                <td className="px-6 py-5 font-bold text-slate-900">{member.name}</td>
+                <td className="px-6 py-5 text-sm text-slate-600">{member.email || '—'}</td>
+                
+                {/* Vehicles Column */}
+                <td className="px-6 py-5">
+                  <button
+                    onClick={() => handleViewStaffVehicles(member)}
+                    className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-medium hover:bg-blue-100 transition-colors"
+                  >
+                    <Car size={14} />
+                    View Vehicles
+                  </button>
+                </td>
+
+                {/* Parking Column */}
+                <td className="px-6 py-5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleAssignStaffParkingSpace(member)}
+                      className="inline-flex items-center gap-1 px-3 py-1 bg-purple-50 text-purple-600 rounded-lg text-xs font-medium hover:bg-purple-100 transition-colors"
+                      title="Assign parking space"
+                    >
+                      <Tag size={14} /> Assign Space
+                    </button>
+                    <button
+                      onClick={() => handleStaffZoneAllocation(member)}
+                      className="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 text-amber-600 rounded-lg text-xs font-medium hover:bg-amber-100 transition-colors"
+                      title="Zone allocation"
+                    >
+                      <Filter size={14} /> Zone Alloc
+                    </button>
+                  </div>
+                </td>
+
+                {/* Status Column */}
+                <td className="px-6 py-5">
+                  <span className={`px-2 py-1 rounded-full text-xs font-bold ${
+                    member.status === 'Active' ? 'bg-green-50 text-green-600' :
+                    member.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
+                    'bg-slate-50 text-slate-600'
+                  }`}>
+                    {member.status}
+                  </span>
+                </td>
+
+                {/* Actions Column */}
+                <td className="px-6 py-5">
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => handleEditStaff(member)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="Edit staff">
+                      <Edit2 className="w-4 h-4 text-slate-400" />
+                    </button>
+                    <button onClick={() => handleRegisterVehicleForStaff(member)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="Register vehicle">
+                      <Car className="w-4 h-4 text-slate-400" />
+                    </button>
+                    <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                      <MoreVertical className="w-4 h-4 text-slate-400" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={6} className="px-6 py-12 text-center text-slate-400">No staff members found</td>
+            </tr>
+          )
+        ) : (
+          // Tenants tab (unchanged)
+          tenants.length > 0 ? tenants.map((tenant) => (
+            <tr key={`tenant-${tenant.tenant_id}`} className="hover:bg-slate-50/50 transition-colors">
+              <td className="px-6 py-5 font-bold text-slate-900">{tenant.name}</td>
+              <td className="px-6 py-5 text-sm text-slate-600">{tenant.tenant_type}</td>
+              <td className="px-6 py-5 text-sm text-slate-600">{tenant.billing_email || '—'}</td>
+              <td className="px-6 py-5">
+                <span className={`px-2 py-1 rounded-full text-xs font-bold ${
+                  tenant.status === 'Active' ? 'bg-green-50 text-green-600' :
+                  tenant.status === 'Suspended' ? 'bg-amber-50 text-amber-600' :
+                  'bg-slate-50 text-slate-600'
+                }`}>
+                  {tenant.status}
+                </span>
+              </td>
+              <td className="px-6 py-5 text-sm text-slate-600">
+                {tenant.contract_count || 0} active
+              </td>
+              <td className="px-6 py-5">
+                <div className="flex items-center gap-2">
+                  <button onClick={() => handleEditTenant(tenant)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                    <Edit2 className="w-4 h-4 text-slate-400" />
+                  </button>
+                  <button className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                    <MoreVertical className="w-4 h-4 text-slate-400" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          )) : (
+            <tr>
+              <td colSpan={6} className="px-6 py-12 text-center text-slate-400">No tenants found</td>
+            </tr>
+          )
+        )}
+      </tbody>
+    </table>
+  )}
+</div>
         </div>
 
         {/* Modals */}
@@ -1838,15 +1849,15 @@ const StaffTenants = () => {
           isOpen={isVehicleModalOpen}
           onClose={() => setIsVehicleModalOpen(false)}
           onSave={handleSaveVehicle}
-          tenantId={selectedStaffForVehicle?.tenant_id}
+          tenantId={selectedStaffForVehicle?.staff_id}
           loading={modalLoading}
         />
 
         <SpaceAssignmentModal
           isOpen={isSpaceAssignmentModalOpen}
           onClose={() => setIsSpaceAssignmentModalOpen(false)}
-          onSave={handleSaveSpaceAssignment}
-          tenant={selectedTenant}
+          onSave={handleSaveStaffSpaceAssignment}
+          staff={selectedStaff}
           availableSpaces={availableSpaces}
           assignedSpaces={assignedSpaces}
           loading={modalLoading}
@@ -1855,8 +1866,8 @@ const StaffTenants = () => {
         <ZoneAllocationModal
           isOpen={isZoneAllocationModalOpen}
           onClose={() => setIsZoneAllocationModalOpen(false)}
-          onSave={handleSaveZoneAllocation}
-          tenant={selectedTenant}
+          onSave={handleSaveStaffZoneAllocation}
+          staff={selectedStaff}
           zones={zones}
           currentAllocations={currentAllocations}
           loading={modalLoading}
@@ -1885,3 +1896,4 @@ const StaffTenants = () => {
 };
 
 export default StaffTenants;
+
