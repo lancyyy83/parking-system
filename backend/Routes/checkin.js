@@ -47,12 +47,11 @@ router.get('/vehicles', authenticateToken, async (req, res) => {
   }
 });
 
-// 3. MANUAL CHECK-IN (With Strict Gatekeeper)
+// 3. MANUAL CHECK-IN (With Strict Gatekeepers)
 router.post('/event', authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
       const { vehicle, space_id, reservation_id } = req.body; 
-      let active_reservation_id = reservation_id; // Allow reassignment
-      
+      let active_reservation_id = reservation_id; 
       
       try {
         await client.query('BEGIN');
@@ -74,13 +73,13 @@ router.post('/event', authenticateToken, async (req, res) => {
           });
         }
 
-        // 👉 GATEKEEPER 2: STRICT RESERVATION TIME LOCK (Updated for Future Reservations)
+        // 👉 GATEKEEPER 2: STRICT RESERVATION TIME LOCK (For incoming vehicle)
         const reservationCheck = await client.query(`
           SELECT r.reservation_id, r.start_at 
           FROM test.reservation r
           JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
           WHERE v.plate_number = $1 
-          AND r.status = 'Active' -- 👈 MUST BE 'Active'
+          AND r.status = 'Active' 
           AND r.start_at <= NOW() + INTERVAL '30 minutes'
           ORDER BY r.start_at ASC LIMIT 1
         `, [vehicle.plate_number.toUpperCase()]);
@@ -88,9 +87,8 @@ router.post('/event', authenticateToken, async (req, res) => {
         if (reservationCheck.rows.length > 0) {
           const startTime = new Date(reservationCheck.rows[0].start_at);
           const now = new Date();
-          const bufferTime = new Date(startTime.getTime() - 30 * 60000); // 30 mins buffer
+          const bufferTime = new Date(startTime.getTime() - 30 * 60000); 
 
-          // If they try to check in too early, the database REJECTS it.
           if (now < bufferTime) {
             await client.query('ROLLBACK');
             return res.status(400).json({ 
@@ -98,9 +96,67 @@ router.post('/event', authenticateToken, async (req, res) => {
             });
           }
           
-          // Auto-attach the reservation ID if the frontend missed it due to a race condition
           if (!active_reservation_id) {
               active_reservation_id = reservationCheck.rows[0].reservation_id;
+          }
+        }
+
+        // 👉 GATEKEEPER 3: STRICT TENANT/STAFF EXCLUSIVITY & REPERCUSSIONS
+        const spaceCheck = await client.query(`
+          SELECT exclusive_tenant_id, space_code 
+          FROM test.parkingspace 
+          WHERE space_id = $1
+        `, [space_id]);
+
+        if (spaceCheck.rows.length > 0 && spaceCheck.rows[0].exclusive_tenant_id) {
+          const exclusiveTenantId = spaceCheck.rows[0].exclusive_tenant_id;
+          
+          const vehicleCheck = await client.query(`
+            SELECT v.tenant_id, t.status as tenant_status, c.status as contract_status, t.tenant_type
+            FROM test.vehicle v
+            LEFT JOIN test.hospital_tenant t ON v.tenant_id = t.tenant_id
+            LEFT JOIN test.tenant_contract c ON t.tenant_id = c.tenant_id AND c.status = 'Active'
+            WHERE v.plate_number = $1
+          `, [vehicle.plate_number.toUpperCase()]);
+
+          if (vehicleCheck.rows.length === 0 || vehicleCheck.rows[0].tenant_id !== exclusiveTenantId) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ 
+              error: `Access Denied! Bay ${spaceCheck.rows[0].space_code} is exclusively assigned to a specific Clinic or Staff department.` 
+            });
+          }
+
+          const { tenant_status, contract_status, tenant_type } = vehicleCheck.rows[0];
+          
+          if (tenant_status === 'Suspended') {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ error: "ACCESS DENIED: This account has been suspended due to non-payment or violations." });
+          }
+
+          if (tenant_type === 'External_Clinic' && contract_status !== 'Active') {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ error: "ACCESS DENIED: This clinic's parking contract has expired or is missing." });
+          }
+        }
+
+        // 👉 NEW GATEKEEPER 4: ANTI-THEFT GUARD (Is this space reserved by someone else?)
+        const spaceTheftCheck = await client.query(`
+          SELECT v.plate_number, COALESCE(t.name, 'Another User') as owner_name
+          FROM test.reservation r
+          JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
+          LEFT JOIN test.hospital_tenant t ON v.tenant_id = t.tenant_id
+          WHERE r.space_id = $1 
+          AND r.status = 'Active'
+        `, [space_id]);
+
+        if (spaceTheftCheck.rows.length > 0) {
+          const reservedPlate = spaceTheftCheck.rows[0].plate_number;
+          // If the space is reserved, and the car arriving doesn't match the reservation plate: BLOCK IT.
+          if (reservedPlate !== vehicle.plate_number.toUpperCase()) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ 
+              error: `ACCESS DENIED: Space theft prevented. This bay is actively reserved for ${spaceTheftCheck.rows[0].owner_name} (Plate: ${reservedPlate}).` 
+            });
           }
         }
         // 👈 END GATEKEEPERS
@@ -157,8 +213,6 @@ router.post('/event', authenticateToken, async (req, res) => {
         await client.query('ROLLBACK');
         console.error("Check-in Error:", err.message);
         res.status(500).json({ error: err.message });
-      } finally {
-        client.release();
       }
  });
 });

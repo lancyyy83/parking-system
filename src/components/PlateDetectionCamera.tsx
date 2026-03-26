@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Camera, ScanLine, CheckCircle, X, Loader2, AlertTriangle, RefreshCcw } from 'lucide-react';
 
 interface PlateDetectionCameraProps {
@@ -10,44 +10,51 @@ interface PlateDetectionCameraProps {
 export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose }: PlateDetectionCameraProps) {
   const [detectionStatus, setDetectionStatus] = useState<'idle' | 'scanning' | 'success' | 'error'>('idle');
   const [detectedPlate, setDetectedPlate] = useState('');
+  const [isCameraReady, setIsCameraReady] = useState(false);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
 
+  // --- 1. CAMERA LIFECYCLE (The Clean React Way) ---
   useEffect(() => {
-    if (isOpen) startCamera();
-    else stopCamera();
-    return () => stopCamera();
-  }, [isOpen]);
+    let activeStream: MediaStream | null = null;
 
-  const startCamera = async () => {
-    try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
-      });
-      setStream(mediaStream);
-    } catch (err) {
-      console.error("Camera access denied or unavailable", err);
-      alert("Please allow camera permissions in your browser!");
+    const startVideo = async () => {
+      try {
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        
+        activeStream = mediaStream;
+
+        // Because the video element is ALWAYS in the DOM now, this works instantly!
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+        }
+        
+        // This is safe because it happens asynchronously after the await
+        setIsCameraReady(true);
+      } catch (err) {
+        console.error("Camera access denied or unavailable", err);
+        alert("Please allow camera permissions in your browser!");
+      }
+    };
+
+    if (isOpen) {
+      startVideo();
     }
-  };
 
-  useEffect(() => {
-    if (stream && videoRef.current) {
-      videoRef.current.srcObject = stream;
-    }
-  }, [stream]);
+    // This cleanup function safely stops the camera when the modal closes
+    return () => {
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+      }
+      setIsCameraReady(false);
+    };
+  }, [isOpen]); // Only depends on isOpen. No loops!
 
-  const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-      setStream(null);
-    }
-  };
-
+  // --- 2. LOGIC FUNCTIONS ---
   const handleClose = () => {
-    stopCamera();
     setDetectionStatus('idle');
     setDetectedPlate('');
     onClose();
@@ -81,9 +88,7 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
     
     ctx.drawImage(video, 0, 0, width, height);
     
-    // Quality up to 0.9 to help YOLO see it clearly
     const base64Image = canvas.toDataURL('image/jpeg', 0.9);
-    
     const aiBaseUrl = import.meta.env.VITE_AI_API_URL || 'http://127.0.0.1:5007';
 
     try {
@@ -94,10 +99,7 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
       });
       
       const data = await res.json();
-      
-      if (res.ok && data.success) {
-        return data.plate; 
-      }
+      if (res.ok && data.success) return data.plate; 
       return null; 
     } catch (error) {
       console.error(`AI Connection Error at ${aiBaseUrl}:`, error);
@@ -115,7 +117,6 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
 
     while (attempts < maxAttempts && !foundPlate) {
       foundPlate = await captureAndAnalyze();
-      
       if (foundPlate === 'ERROR') break; 
       
       if (!foundPlate) {
@@ -141,7 +142,7 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
       <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white">
+        <div className="bg-linear-to-r from-blue-600 to-purple-600 p-6 text-white">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-white/20 rounded-lg">
@@ -160,17 +161,20 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
 
         {/* Camera View Area */}
         <div className="relative bg-black aspect-video">
-          {stream ? (
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full bg-gray-900 flex items-center justify-center">
-              <p className="text-gray-400">Requesting camera access...</p>
+          
+          {/* 👉 THE FIX: Video is always rendered, just hidden if not ready */}
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`w-full h-full object-cover ${isCameraReady ? 'block' : 'hidden'}`}
+          />
+          
+          {/* Show a loading screen while the camera boots up */}
+          {!isCameraReady && (
+            <div className="absolute inset-0 bg-gray-900 flex items-center justify-center">
+              <p className="text-gray-400 animate-pulse">Requesting camera access...</p>
             </div>
           )}
           
@@ -180,7 +184,7 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="relative w-4/5 h-2/3 border-4 border-blue-500 rounded-2xl">
                 <div className="absolute inset-0 overflow-hidden">
-                  <div className="scanning-line h-1 bg-gradient-to-r from-transparent via-blue-400 to-transparent animate-scan" />
+                  <div className="scanning-line h-1 bg-linear-to-r from-transparent via-blue-400 to-transparent animate-scan" />
                 </div>
               </div>
             </div>
@@ -253,8 +257,8 @@ export default function PlateDetectionCamera({ onPlateDetected, isOpen, onClose 
               </button>
               <button
                 onClick={triggerAIDetection}
-                disabled={detectionStatus === 'scanning' || !stream}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium flex items-center justify-center gap-2"
+                disabled={detectionStatus === 'scanning' || !isCameraReady}
+                className="flex-1 px-6 py-3 bg-linear-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium flex items-center justify-center gap-2"
               >
                 {detectionStatus === 'scanning' ? (
                   <><Loader2 className="w-5 h-5 animate-spin" /> Scanning...</>
