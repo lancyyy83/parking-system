@@ -457,8 +457,8 @@ export default function Booking() {
                       id: Date.now(),
                       startDate: format(new Date(), "yyyy-MM-dd"),
                       endDate: format(new Date(), "yyyy-MM-dd"),
-                      startTime: '09:00',
-                      endTime: '17:00',
+                      startTime: '07:00',
+                      endTime: '16:00',
                     }]);
                   }}
                     className="bg-slate-900 hover:bg-black gap-2 font-black uppercase tracking-widest px-8 h-11 rounded-2xl shadow-lg shadow-slate-200 transition-all active:scale-95 text-xs">
@@ -495,11 +495,17 @@ export default function Booking() {
                       <div className="flex items-center gap-12">
                         <div className="text-right hidden md:block">
                           <p className="text-sm font-bold text-slate-700">{format(new Date(r.startDate || r.start_at), "MMM dd, yyyy")}</p>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase">{format(new Date(r.startDate || r.start_at), "hh:mm a")}</p>
+                          <p className="text-[10px] text-slate-400 font-bold uppercase">{format(new Date(r.startDate || r.start_at), "hh:mm a")} ● {format(new Date(r.endDate || r.end_at), "hh:mm a")}</p>
                         </div>
-                        <div className="text-right w-24">
-                          <p className="text-2xl font-black text-indigo-600 leading-none">{r.spaceCode}</p>
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{r.lotName}</p>
+                        <div className="text-right min-w-[140px]">
+                          <div className="px-3 py-2 rounded-xl w-[150px] flex flex-col justify-center items-end">
+                            <p className="text-xl font-black text-indigo-700 leading-none">
+                              {r.spaceCode}
+                            </p>
+                            <p className="text-[11px] font-bold text-indigo-500 uppercase tracking-wide truncate w-full text-right">
+                              {r.lotName}
+                            </p>
+                          </div>
                         </div>
                         <div className="w-24 text-center">{getStatusBadge(r.status)}</div>
                         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">

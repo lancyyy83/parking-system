@@ -1,6 +1,7 @@
 import express from 'express';
 import pool from '../db.js';
 import { authenticateToken } from "./authmiddleware.js"; 
+import { withAuditTransaction } from "./dbHelper.js"
 
 const router = express.Router();
 
@@ -114,24 +115,23 @@ router.get('/active-sessions', authenticateToken, async (req, res) => {
 
 // SAVE SLOT POSITIONS
 router.post('/spaces/layout', authenticateToken, async (req, res) => {
-  const { layouts } = req.body; // Array of { space_id, pos_x, pos_y }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+  await withAuditTransaction(req, res, async (client) => {
+    
+    const { layouts } = req.body; // Array of { space_id, pos_x, pos_y }
+    
+    // 👉 NO BEGIN, NO TRY/CATCH, NO COMMIT! The wrapper does it all.
+    // Just run your loop and update the database:
     for (const item of layouts) {
       await client.query(
         'UPDATE test.parkingspace SET pos_x = $1, pos_y = $2 WHERE space_id = $3',
         [item.pos_x, item.pos_y, item.space_id]
       );
     }
-    await client.query('COMMIT');
+    
+    // 👉 Just send success. The wrapper will automatically COMMIT right after this.
     res.json({ success: true });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    res.status(500).json({ error: err.message });
-  } finally {
-    client.release();
-  }
+    
+  });
 });
 
 export default router;

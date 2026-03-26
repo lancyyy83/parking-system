@@ -153,20 +153,27 @@ const FacilitySettings = () => {
         <div className="min-h-screen bg-gray-50 p-6 md:p-8">
           
           <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">Facility Management</h1>
-              <p className="text-gray-500 mt-1">Configure your physical parking infrastructure.</p>
+
+            <div className="flex items-center gap-3"> {/* Added this flex container */}
+
+              {/* 1. The Icon/Logo */}
+              <div className="bg-black p-2.5 rounded-xl shadow-lg shadow-gray-200">
+                <Building2 className="w-8 h-8 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900">Facility Management</h1>
+                <p className="text-gray-500 mt-1">Configure your physical parking infrastructure.</p>
+              </div>
             </div>
-            
-            {activeTab === 'lots' || activeTab === 'zones' || activeTab === 'spaces' ? (
-              <button onClick={() => setActiveTab('builder')} className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl font-bold flex items-center shadow-lg shadow-emerald-200 transition-all active:scale-95">
-                <Hammer className="w-5 h-5 mr-2" /> Launch Bulk Builder
-              </button>
-            ) : (
-              <button onClick={() => { setActiveTab('lots'); setSearchTerm(''); setEditingLotId(null); }} className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 px-6 py-3 rounded-xl font-bold flex items-center shadow-sm transition-all active:scale-95">
-                <ArrowLeft className="w-5 h-5 mr-2" /> Back to Dashboard
-              </button>
-            )}
+              {activeTab === 'lots' || activeTab === 'zones' || activeTab === 'spaces' ? (
+                <button onClick={() => setActiveTab('builder')} className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl font-bold flex items-center shadow-lg shadow-emerald-200 transition-all active:scale-95">
+                  <Hammer className="w-5 h-5 mr-2" /> Launch Bulk Builder
+                </button>
+              ) : (
+                <button onClick={() => { setActiveTab('lots'); setSearchTerm(''); setEditingLotId(null); }} className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 px-6 py-3 rounded-xl font-bold flex items-center shadow-sm transition-all active:scale-95">
+                  <ArrowLeft className="w-5 h-5 mr-2" /> Back to Dashboard
+                </button>
+              )}
           </div>
 
           {activeTab === 'builder' ? (
