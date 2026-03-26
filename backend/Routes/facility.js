@@ -1,6 +1,7 @@
 import express from 'express';
 import pool from '../db.js';
 import { authenticateToken } from './authmiddleware.js';
+import { withAuditTransaction } from './dbHelper.js'; // Ensure path is correct
 
 const router = express.Router();
 
@@ -17,23 +18,20 @@ router.get('/lots', authenticateToken, async (req, res) => {
 });
 
 router.post('/lots', authenticateToken, async (req, res) => {
-    const { name, capacity } = req.body;
-    try {
-        await pool.query(`INSERT INTO test.parkinglot (name, capacity) VALUES ($1, $2)`, [name, capacity]);
+    await withAuditTransaction(req, res, async (client) => {
+        const { name, capacity } = req.body;
+        // 👉 Using client.query and NO try/catch!
+        await client.query(`INSERT INTO test.parkinglot (name, capacity) VALUES ($1, $2)`, [name, capacity]);
         res.status(201).json({ success: true });
-    } catch (err) {
-        res.status(500).json({ success: false, message: err.message });
-    }
+    });
 });
 
 router.put('/lots/:id', authenticateToken, async (req, res) => {
-    const { name, capacity } = req.body;
-    try {
-        await pool.query(`UPDATE test.parkinglot SET name = $1, capacity = $2 WHERE lot_id = $3`, [name, capacity, req.params.id]);
+    await withAuditTransaction(req, res, async (client) => {
+        const { name, capacity } = req.body;
+        await client.query(`UPDATE test.parkinglot SET name = $1, capacity = $2 WHERE lot_id = $3`, [name, capacity, req.params.id]);
         res.json({ success: true });
-    } catch (err) {
-        res.status(500).json({ success: false, message: err.message });
-    }
+    });
 });
 
 // =======================
@@ -54,22 +52,19 @@ router.get('/zones', authenticateToken, async (req, res) => {
 });
 
 router.post('/zones', authenticateToken, async (req, res) => {
-    const { lot_id, name, color_code } = req.body;
-    try {
-        await pool.query(`INSERT INTO test.parking_zone (lot_id, name, color_code) VALUES ($1, $2, $3)`, [lot_id, name, color_code]);
+    await withAuditTransaction(req, res, async (client) => {
+        const { lot_id, name, color_code } = req.body;
+        await client.query(`INSERT INTO test.parking_zone (lot_id, name, color_code) VALUES ($1, $2, $3)`, [lot_id, name, color_code]);
         res.status(201).json({ success: true });
-    } catch (err) {
-        res.status(500).json({ success: false, message: err.message });
-    }
+    });
 });
+
 router.put('/zones/:id', authenticateToken, async (req, res) => {
-    const { lot_id, name, color_code } = req.body;
-    try {
-        await pool.query(`UPDATE test.parking_zone SET lot_id = $1, name = $2, color_code = $3 WHERE zone_id = $4`, [lot_id, name, color_code, req.params.id]);
+    await withAuditTransaction(req, res, async (client) => {
+        const { lot_id, name, color_code } = req.body;
+        await client.query(`UPDATE test.parking_zone SET lot_id = $1, name = $2, color_code = $3 WHERE zone_id = $4`, [lot_id, name, color_code, req.params.id]);
         res.json({ success: true });
-    } catch (err) {
-        res.status(500).json({ success: false, message: err.message });
-    }
+    });
 });
 
 // =======================
@@ -90,46 +85,46 @@ router.get('/spaces', authenticateToken, async (req, res) => {
 });
 
 router.post('/spaces', authenticateToken, async (req, res) => {
-    const { lot_id, zone_id, space_code, space_type } = req.body;
-    try {
-        await pool.query(`
-            INSERT INTO test.parkingspace (lot_id, zone_id, space_code, space_type, status) 
-            VALUES ($1, $2, $3, $4, 'Available')
-        `, [lot_id, zone_id, space_code, space_type]);
-        res.status(201).json({ success: true });
-    } catch (err) {
-        // Handle constraint collision (e.g. duplicate space code)
-        if (err.code === '23505') {
-            return res.status(400).json({ success: false, message: "A space with this code already exists in this lot." });
+    await withAuditTransaction(req, res, async (client) => {
+        const { lot_id, zone_id, space_code, space_type } = req.body;
+        try {
+            await client.query(`
+                INSERT INTO test.parkingspace (lot_id, zone_id, space_code, space_type, status) 
+                VALUES ($1, $2, $3, $4, 'Available')
+            `, [lot_id, zone_id, space_code, space_type]);
+            res.status(201).json({ success: true });
+        } catch (err) {
+            // 👉 If it's a specific constraint error, throw a friendly message for the wrapper to catch
+            if (err.code === '23505') throw new Error("A space with this code already exists in this lot.");
+            throw err; 
         }
-        res.status(500).json({ success: false, message: err.message });
-    }
+    });
 });
-router.put('/spaces/:id', authenticateToken, async (req, res) => {
-    const { lot_id, zone_id, space_code, space_type, dedicated_vehicle_type_id } = req.body;
-    try {
-        await pool.query(`
-            UPDATE test.parkingspace 
-            SET lot_id = $1, zone_id = $2, space_code = $3, space_type = $4, dedicated_vehicle_type_id = $5 
-            WHERE space_id = $6
-        `, [lot_id, zone_id, space_code, space_type, dedicated_vehicle_type_id || null, req.params.id]);
-        res.json({ success: true });
-    } catch (err) {
-        if (err.code === '23505') return res.status(400).json({ success: false, message: "A space with this code already exists in this lot." });
-        res.status(500).json({ success: false, message: err.message });
-    }
-});
-/**
- * POST /api/facility/bulk-generate
- * Takes a Lot Name, Zones, and Space Rules to generate the whole hierarchy at once.
- */
-router.post('/bulk-generate', authenticateToken, async (req, res) => {
-    const { lot_name, capacity, zones } = req.body;
-    
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
 
+router.put('/spaces/:id', authenticateToken, async (req, res) => {
+    await withAuditTransaction(req, res, async (client) => {
+        const { lot_id, zone_id, space_code, space_type, dedicated_vehicle_type_id } = req.body;
+        try {
+            await client.query(`
+                UPDATE test.parkingspace 
+                SET lot_id = $1, zone_id = $2, space_code = $3, space_type = $4, dedicated_vehicle_type_id = $5 
+                WHERE space_id = $6
+            `, [lot_id, zone_id, space_code, space_type, dedicated_vehicle_type_id || null, req.params.id]);
+            res.json({ success: true });
+        } catch (err) {
+            if (err.code === '23505') throw new Error("A space with this code already exists in this lot.");
+            throw err;
+        }
+    });
+});
+
+// =======================
+// BULK GENERATE
+// =======================
+router.post('/bulk-generate', authenticateToken, async (req, res) => {
+    await withAuditTransaction(req, res, async (client) => {
+        const { lot_name, capacity, zones } = req.body;
+        
         // 1. Create the Lot
         const lotRes = await client.query(
             `INSERT INTO test.parkinglot (name, capacity) VALUES ($1, $2) RETURNING lot_id`,
@@ -153,38 +148,29 @@ router.post('/bulk-generate', authenticateToken, async (req, res) => {
                     
                     await client.query(`
                         INSERT INTO test.parkingspace (lot_id, zone_id, space_code, space_type, dedicated_vehicle_type_id, status) 
-                            VALUES ($1, $2, $3, $4, $5, 'Available')
-                        `, [newLotId, newZoneId, spaceCode, rule.type, rule.dedicated_vehicle_type_id || null]);
+                        VALUES ($1, $2, $3, $4, $5, 'Available')
+                    `, [newLotId, newZoneId, spaceCode, rule.type, rule.dedicated_vehicle_type_id || null]);
                     
                     spaceCounter++;
                 }
             }
         }
 
-        await client.query('COMMIT');
         res.status(201).json({ success: true, message: 'Facility completely generated.' });
-
-    } catch (err) {
-        await client.query('ROLLBACK');
-        console.error("Bulk Generate Error:", err);
-        res.status(500).json({ success: false, message: `Database error: ${err.message}` });
-    } finally {
-        client.release();
-    }
+    });    
 });
+
 // =======================
 // AUTO-APPEND SPACES
 // =======================
 router.post('/spaces/bulk-append', authenticateToken, async (req, res) => {
-    const { lot_id, zone_id, prefix, start_number, count, space_type, dedicated_vehicle_type_id } = req.body;
+    await withAuditTransaction(req, res, async (client) => {
+        const { lot_id, zone_id, prefix, start_number, count, space_type, dedicated_vehicle_type_id } = req.body;
 
-    if (!lot_id || !zone_id || !prefix || !count) {
-        return res.status(400).json({ success: false, message: "Missing required fields." });
-    }
+        if (!lot_id || !zone_id || !prefix || !count) {
+            throw new Error("Missing required fields."); // 👉 Let the wrapper catch this
+        }
 
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
         const lotRes = await client.query('SELECT capacity FROM test.parkinglot WHERE lot_id = $1', [lot_id]);
         const spaceRes = await client.query(`
             SELECT COUNT(*) FROM test.parkingspace s 
@@ -196,16 +182,15 @@ router.post('/spaces/bulk-append', authenticateToken, async (req, res) => {
         const currentCount = parseInt(spaceRes.rows[0].count);
 
         if (currentCount + Number(count) > capacity) {
-            await client.query('ROLLBACK');
-            return res.status(400).json({ success: false, message: `Action denied: You cannot exceed the lot capacity of ${capacity}.` });
+            // 👉 Throw an error to abort! The wrapper will automatically ROLLBACK and send a 500 error
+            throw new Error(`Action denied: You cannot exceed the lot capacity of ${capacity}.`);
         }
+        
         let addedCount = 0;
 
         for (let i = 0; i < count; i++) {
-            // Generates "N-51", "N-52", etc.
             const spaceCode = `${prefix}${String(Number(start_number) + i).padStart(2, '0')}`;
             
-            // ON CONFLICT DO NOTHING ensures that if N-51 already exists, it skips it safely instead of crashing
             const insertRes = await client.query(`
                 INSERT INTO test.parkingspace (lot_id, zone_id, space_code, space_type, dedicated_vehicle_type_id, status) 
                 VALUES ($1, $2, $3, $4, $5, 'Available')
@@ -215,22 +200,16 @@ router.post('/spaces/bulk-append', authenticateToken, async (req, res) => {
             if (insertRes.rowCount > 0) addedCount++;
         }
 
-        await client.query('COMMIT');
         res.status(201).json({ 
             success: true, 
             message: `Successfully generated ${addedCount} new spaces.` 
         });
-
-    } catch (err) {
-        await client.query('ROLLBACK');
-        console.error("Bulk Append Error:", err);
-        res.status(500).json({ success: false, message: err.message });
-    } finally {
-        client.release();
-    }
+    });
 });
 
-// GET all vehicle types
+// =======================
+// GET VEHICLE TYPES
+// =======================
 router.get('/vehicle-types', authenticateToken, async (req, res) => {
     try {
         const result = await pool.query('SELECT * FROM test.vehicle_types ORDER BY type_name ASC');
@@ -239,4 +218,5 @@ router.get('/vehicle-types', authenticateToken, async (req, res) => {
         res.status(500).json({ success: false, message: err.message });
     }
 });
+
 export default router;
