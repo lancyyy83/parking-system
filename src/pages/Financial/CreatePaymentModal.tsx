@@ -12,6 +12,7 @@ interface UnpaidInvoice {
   invoice_id: number;
   tenant_name: string;
   amount_due: number;
+  amount_paid?: number; // ← Added for partial payment support
   billing_period: string;
 }
 
@@ -26,7 +27,7 @@ export default function CreatePaymentModal({
     amount_paid: 0,
     payment_method: "Cash",
     transaction_reference: "",
-    paid_at: new Date().toISOString().slice(0, 16), // Format for datetime-local
+    paid_at: new Date().toISOString().slice(0, 16),
   });
 
   const [invoices, setInvoices] = useState<UnpaidInvoice[]>([]);
@@ -39,21 +40,60 @@ export default function CreatePaymentModal({
 
     const fetchUnpaidInvoices = async () => {
       setLoadingInvoices(true);
+      setError(null);
+      setInvoices([]);
+
       try {
         const token = sessionStorage.getItem("token");
-        // This endpoint should return invoices where status = 'Unpaid'
-        const res = await fetch("/api/financial/tenants", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        const data = await res.json();
 
-        // Filter for Unpaid only (or handle via backend query)
-        const unpaid = data.filter(
-          (inv: any) => inv.invoice_status === "Unpaid",
+        const res = await fetch("/api/financial/tenants", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: Failed to fetch invoices`);
+        }
+
+        const result = await res.json();
+
+        let allInvoices: any[] = [];
+
+        if (result?.success && Array.isArray(result.data)) {
+          allInvoices = result.data;
+        } else if (Array.isArray(result)) {
+          allInvoices = result;
+        } else {
+          console.warn(
+            "Unexpected response format from /api/financial/tenants:",
+            result,
+          );
+          allInvoices = [];
+        }
+
+        // Filter for Unpaid or Partially Paid status
+        const unpaid = allInvoices.filter(
+          (inv: any) =>
+            inv.invoice_status === "Unpaid" ||
+            inv.status === "Unpaid" ||
+            inv.invoice_status === "Partially Paid" ||
+            inv.status === "Partially Paid",
         );
-        setInvoices(unpaid);
-      } catch (err) {
+
+        // Remove duplicates by invoice_id to prevent redundant dropdown options
+        const uniqueInvoices = unpaid.filter(
+          (value, index, self) =>
+            index === self.findIndex((t) => t.invoice_id === value.invoice_id),
+        );
+
+        setInvoices(uniqueInvoices);
+      } catch (err: any) {
         console.error("Failed to load invoices:", err);
+        setError(
+          err.message || "Failed to load unpaid invoices. Please try again.",
+        );
+        setInvoices([]);
       } finally {
         setLoadingInvoices(false);
       }
@@ -71,12 +111,25 @@ export default function CreatePaymentModal({
       const selectedInvoice = invoices.find(
         (inv) => inv.invoice_id === Number(value),
       );
-      setFormData((prev) => ({
-        ...prev,
-        invoice_id: value,
-        tenant_name: selectedInvoice ? selectedInvoice.tenant_name : "",
-        amount_paid: selectedInvoice ? Number(selectedInvoice.amount_due) : 0,
-      }));
+
+      if (selectedInvoice) {
+        const alreadyPaid = Number(selectedInvoice.amount_paid || 0);
+        const remaining = Number(selectedInvoice.amount_due) - alreadyPaid;
+
+        setFormData((prev) => ({
+          ...prev,
+          invoice_id: value,
+          tenant_name: selectedInvoice.tenant_name || "",
+          amount_paid: remaining > 0 ? remaining : 0, // ← Key change for partial payments
+        }));
+      } else {
+        setFormData((prev) => ({
+          ...prev,
+          invoice_id: value,
+          tenant_name: "",
+          amount_paid: 0,
+        }));
+      }
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }

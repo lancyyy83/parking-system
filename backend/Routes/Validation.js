@@ -1,6 +1,7 @@
 import express from "express";
 import pool from "../db.js";
 import { withAuditTransaction } from "./dbHelper.js";
+import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
@@ -38,38 +39,55 @@ router.get("/parked-vehicles", async (req, res) => {
 });
 
 // POST: Record a new validation entry
-router.post("/", authenticateToken, async (req, res) => {
-  // Use the 'client' provided by the wrapper for ALL queries inside
+router.post("/payments", authenticateToken, async (req, res) => {
   await withAuditTransaction(req, res, async (client) => {
     const {
-      session_id,
-      discount_type,
-      discount_value,
-      reason,
-      validator_user_id,
+      invoice_id,
+      amount_paid,
+      payment_method,
+      transaction_reference,
+      paid_at,
     } = req.body;
 
-    // Use client.query instead of pool.query
-    const result = await client.query(
-      `
-      INSERT INTO test.parking_validation 
-        (session_id, validator_user_id, discount_type, discount_value, reason, applied_at)
-      VALUES ($1, $2, $3, $4, $5, NOW())
-      RETURNING validation_id
-      `,
-      [
-        session_id,
-        validator_user_id,
-        discount_type,
-        discount_value || 0,
-        reason,
-      ],
+    const invoiceCheck = await client.query(
+      "SELECT amount_due FROM test.invoice WHERE invoice_id = $1",
+      [invoice_id],
     );
 
-    // Return the response data so the wrapper can handle the final res.status
+    if (invoiceCheck.rows.length === 0) {
+      throw new Error("Invoice not found");
+    }
+
+    const amountDue = parseFloat(invoiceCheck.rows[0].amount_due);
+    const amountPaid = parseFloat(amount_paid);
+
+    const newStatus = amountPaid >= amountDue ? "Paid" : "Partially Paid";
+
+    const paymentResult = await client.query(
+      `
+      INSERT INTO test.payments 
+      (invoice_id, amount_paid, payment_method, transaction_reference, paid_at)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING *;
+      `,
+      [invoice_id, amountPaid, payment_method, transaction_reference, paid_at],
+    );
+
+    await client.query(
+      "UPDATE test.invoice SET status = $1 WHERE invoice_id = $2",
+      [newStatus, invoice_id],
+    );
+
+    // ✅ RETURN metadata for audit
     return {
       success: true,
-      validation_id: result.rows[0].validation_id,
+      message: `Payment recorded. Status updated to ${newStatus}`,
+      payment_id: paymentResult.rows[0].payment_id,
+
+      // 🔥 audit fields
+      action: "CREATE_PAYMENT",
+      table: "payments",
+      record_id: paymentResult.rows[0].payment_id,
     };
   });
 });
