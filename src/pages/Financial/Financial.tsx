@@ -26,6 +26,7 @@ interface FinancialRecord {
   tenant_name?: string;
   billing_period?: string;
   amount_due?: number | string;
+  remaining_balance?: number | string; // Added for the new route
   invoice_status?: string;
 }
 
@@ -51,8 +52,11 @@ const Financials = () => {
   const fetchData = useCallback(async () => {
     setLoading(true);
     const token = sessionStorage.getItem("token");
+    // Updated baseEndpoint to use the new standalone route for the invoices tab
     const baseEndpoint =
-      view === "overview" ? "/api/financial/" : "/api/financial/tenants";
+      view === "overview"
+        ? "/api/financial/"
+        : "/api/financial/invoices-standalone";
     const endpoint = `${baseEndpoint}?page=${currentPage}&limit=10`;
 
     try {
@@ -142,7 +146,6 @@ const Financials = () => {
         <div className="w-full pb-12">
           {/* Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-10 gap-4">
-            {/* Empty div acting as a spacer to keep buttons on the right */}
             <div className="hidden md:block" aria-hidden="true" />
 
             <div className="flex gap-3 flex-wrap ml-auto">
@@ -325,7 +328,9 @@ const Financials = () => {
                                 {Number(
                                   view === "overview"
                                     ? item.amount_paid
-                                    : item.amount_due || 0,
+                                    : (item.remaining_balance ??
+                                        item.amount_due ??
+                                        0),
                                 ).toLocaleString("en-PH", {
                                   minimumFractionDigits: 2,
                                 })}

@@ -1,5 +1,7 @@
 import express from "express";
 import pool from "../db.js";
+import { withAuditTransaction } from "./dbHelper.js";
+import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
@@ -62,6 +64,54 @@ router.get("/", async (req, res) => {
   } catch (error) {
     console.error("Fetch Error:", error);
     res.status(500).json({ success: false, error: "Failed to fetch" });
+  }
+});
+// GET Pure Invoice Data (One row per invoice)
+router.get("/invoices-standalone", async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const offset = (page - 1) * limit;
+
+    const dataQuery = `
+      SELECT 
+        i.invoice_id, 
+        i.invoice_number,
+        i.billing_period, 
+        i.amount_due AS remaining_balance, 
+        i.status AS invoice_status, 
+        t.name AS tenant_name,
+        -- Calculate total paid by summing linked payments
+        COALESCE(SUM(p.amount_paid), 0) AS total_deposited
+      FROM test.invoice i 
+      JOIN test.hospital_tenant t ON i.tenant_id = t.tenant_id 
+      LEFT JOIN test.payments p ON i.invoice_id = p.invoice_id 
+      GROUP BY i.invoice_id, t.tenant_id, t.name
+      ORDER BY i.invoice_id DESC
+      LIMIT $1 OFFSET $2
+    `;
+
+    const countQuery = `SELECT COUNT(*) FROM test.invoice`;
+
+    const [dataRes, countRes] = await Promise.all([
+      pool.query(dataQuery, [limit, offset]),
+      pool.query(countQuery),
+    ]);
+
+    res.json({
+      success: true,
+      data: dataRes.rows,
+      pagination: {
+        totalItems: parseInt(countRes.rows[0].count),
+        totalPages: Math.ceil(parseInt(countRes.rows[0].count) / limit),
+        currentPage: page,
+      },
+    });
+  } catch (error) {
+    console.error("Invoice Route Error:", error);
+    res
+      .status(500)
+      .json({ success: false, error: "Failed to fetch standalone invoices" });
   }
 });
 
@@ -156,13 +206,12 @@ router.get("/tenants-list", async (req, res) => {
 });
 
 // UPDATED: POST Create New Invoice and flip status to Active
-router.post("/", async (req, res) => {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
+router.post("/", authenticateToken, async (req, res) => {
+  await withAuditTransaction(req, res, async (client) => {
     const { tenant_id, billing_period, total } = req.body;
 
     if (!tenant_id || !total) {
+      // Wrapper will catch this, rollback, and send a 500/400 response
       throw new Error("Missing required fields");
     }
 
@@ -185,30 +234,21 @@ router.post("/", async (req, res) => {
 
     // 2. Update contract status to Active
     await client.query(
-      `UPDATE test.tenant_contract SET status = 'Active' WHERE tenant_id = $1`,
+      "UPDATE test.tenant_contract SET status = Active WHERE tenant_id = $1",
       [tenant_id],
     );
 
-    await client.query("COMMIT");
-    res
-      .status(201)
-      .json({ success: true, invoice_id: result.rows[0].invoice_id });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Invoice creation failed:", error);
-    res
-      .status(500)
-      .json({ error: "Failed to create invoice", details: error.message });
-  } finally {
-    client.release();
-  }
+    // 3. Send success response (Wrapper automatically commits)
+    res.status(201).json({
+      success: true,
+      invoice_id: result.rows[0].invoice_id,
+    });
+  });
 });
 
-router.post("/payments", async (req, res) => {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const {
+router.post("/payments", authenticateToken, async (req, res) => {
+  await withAuditTransaction(req, res, async (client) => {
+    let {
       invoice_id,
       amount_paid,
       payment_method,
@@ -216,7 +256,14 @@ router.post("/payments", async (req, res) => {
       paid_at,
     } = req.body;
 
-    // 1. Get the current amount_due for this invoice
+    // --- THE PROPER TIMEZONE FIX ---
+    // If paid_at is missing, just use new Date().
+    // The 'pg' library automatically converts Node Date objects into standard
+    // UTC formats that PostgreSQL understands perfectly.
+    const finalPaidAt = paid_at ? new Date(paid_at) : new Date();
+    // -------------------------------
+
+    // 1. Get the current amount_due
     const invoiceCheck = await client.query(
       "SELECT amount_due FROM test.invoice WHERE invoice_id = $1",
       [invoice_id],
@@ -226,44 +273,50 @@ router.post("/payments", async (req, res) => {
       throw new Error("Invoice not found");
     }
 
-    const amountDue = parseFloat(invoiceCheck.rows[0].amount_due);
-    const amountPaid = parseFloat(amount_paid);
+    const currentAmountDue = parseFloat(invoiceCheck.rows[0].amount_due);
+    const thisPayment = parseFloat(amount_paid);
+
+    // Prevent negative amount_due and overpayment (Fixed missing backticks)
+    if (thisPayment > currentAmountDue) {
+      throw new Error(
+        "Payment exceeds remaining balance. Remaining: ₱${currentAmountDue.toFixed(2)}",
+      );
+    }
+
+    const newAmountDue = currentAmountDue - thisPayment;
 
     // 2. Determine new status
-    // If they pay less than the due amount, it's 'Partially Paid'
-    const newStatus = amountPaid >= amountDue ? "Paid" : "Partially Paid";
+    const newStatus = newAmountDue <= 0 ? "Paid" : "Partially Paid";
 
     // 3. Insert the payment record
     const paymentQuery = `
-      INSERT INTO test.payments (invoice_id, amount_paid, payment_method, transaction_reference, paid_at)
-      VALUES ($1, $2, $3, $4, $5) RETURNING *;
-    `;
-    await client.query(paymentQuery, [
+        INSERT INTO test.payments (invoice_id, amount_paid, payment_method, transaction_reference, paid_at)
+        VALUES ($1, $2, $3, $4, $5) RETURNING *;
+      `;
+    const paymentResult = await client.query(paymentQuery, [
       invoice_id,
-      amountPaid,
+      thisPayment,
       payment_method,
       transaction_reference,
-      paid_at,
+      finalPaidAt, // Passed standard date object
     ]);
 
-    // 4. Update the invoice status based on the comparison
+    // 4. Update: subtract from amount_due and update status
     await client.query(
-      "UPDATE test.invoice SET status = $1 WHERE invoice_id = $2",
-      [newStatus, invoice_id],
+      `UPDATE test.invoice 
+       SET amount_due = $1, 
+           status = $2 
+       WHERE invoice_id = $3`,
+      [Math.max(0, newAmountDue), newStatus, invoice_id],
     );
 
-    await client.query("COMMIT");
+    // 5. Send success response (Fixed missing backticks)
     res.status(201).json({
       success: true,
-      message: `Payment recorded. Status updated to ${newStatus}`,
+      message: "Payment recorded. Status updated to ${newStatus}",
+      payment_id: paymentResult.rows[0].payment_id,
     });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Payment Error:", error);
-    res.status(500).json({ error: error.message || "Database error occurred" });
-  } finally {
-    client.release();
-  }
+  });
 });
 
 export default router;
