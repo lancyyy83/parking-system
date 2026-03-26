@@ -3,6 +3,12 @@ import { authenticateToken } from './authmiddleware.js';
 import pool from '../db.js';
 
 const router = express.Router();
+const SEVERITY_ICONS = {
+  urgent: 'bell',
+  warning: 'exclamation-triangle',
+  info: 'info-circle',
+};
+// Cleared notifications are persisted per-user in DB table `test.notifications_cleared_user`.
 
 /**
  * GET /api/notifications
@@ -67,7 +73,7 @@ router.get('/', authenticateToken, async (req, res) => {
     const overnightRes = await pool.query(overnightQuery);
 
     // Build unified notifications list
-    const notifications = [];
+    let notifications = [];
 
     // Reservations: formal title/description
     reservationsRes.rows.forEach(r => {
@@ -81,6 +87,8 @@ router.get('/', authenticateToken, async (req, res) => {
         title,
         description,
         message: description,
+        icon: SEVERITY_ICONS['urgent'] || 'bell',
+        action: `/reservations/${r.id}`,
         created_at: r.start_at,
         severity: 'urgent',
         meta: { reservationId: r.id, spaceCode: r.space_code },
@@ -102,6 +110,8 @@ router.get('/', authenticateToken, async (req, res) => {
         title,
         description,
         message: description,
+        icon: SEVERITY_ICONS['warning'] || 'exclamation-triangle',
+        action: `/sessions/${s.id}`,
         created_at: s.entry_time,
         severity: 'warning',
         meta: { sessionId: s.id, entryTime: s.entry_time },
@@ -120,6 +130,8 @@ router.get('/', authenticateToken, async (req, res) => {
         title,
         description,
         message: description,
+        icon: SEVERITY_ICONS['warning'] || 'exclamation-triangle',
+        action: `/invoices/${i.id}`,
         created_at: i.billing_period || new Date().toISOString(),
         severity: 'warning',
         meta: { invoiceId: i.id, amountDue: i.amount_due },
@@ -138,20 +150,252 @@ router.get('/', authenticateToken, async (req, res) => {
         title,
         description,
         message: description,
+        icon: SEVERITY_ICONS['warning'] || 'exclamation-triangle',
+        action: `/sessions/${o.id}`,
         created_at: o.entry_time,
         severity: 'warning',
         meta: { sessionId: o.id },
         read: false,
       });
     });
+    // Filter out cleared notifications unless client explicitly requests them
+    const includeCleared = req.query.include_cleared === 'true';
+    const ids = notifications.map(n => n.id);
+    let clearedSet = new Set();
+    if (!includeCleared && ids.length > 0) {
+      const clearedRes = await pool.query(
+        `SELECT id FROM test.notifications_cleared_user WHERE id = ANY($1::text[]) AND user_id = $2`,
+        [ids, req.user?.id]
+      );
+      clearedSet = new Set(clearedRes.rows.map(r => r.id));
+      notifications = notifications.filter(n => !clearedSet.has(n.id));
+    }
 
-    // Optionally sort by created_at descending
-    notifications.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    // Allow client-side filtering: severity, types, limit
+    const severityParam = req.query.severity; // comma-separated
+    const typesParam = req.query.types; // comma-separated
+    const limitParam = parseInt(req.query.limit, 10) || null;
 
-    res.json({ notifications });
+    let filtered = notifications;
+    if (severityParam) {
+      const severities = severityParam.split(',').map(s => s.trim().toLowerCase());
+      filtered = filtered.filter(n => severities.includes((n.severity || '').toLowerCase()));
+    }
+    if (typesParam) {
+      const types = typesParam.split(',').map(t => t.trim().toUpperCase());
+      filtered = filtered.filter(n => types.includes((n.type || '').toUpperCase()));
+    }
+    if (limitParam && Number.isFinite(limitParam)) filtered = filtered.slice(0, limitParam);
+
+    // Sort by created_at descending
+    filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    // Build summary counts
+    const summary = { total: filtered.length, bySeverity: {}, byType: {} };
+    filtered.forEach(n => {
+      const sev = (n.severity || 'info').toLowerCase();
+      summary.bySeverity[sev] = (summary.bySeverity[sev] || 0) + 1;
+      const t = (n.type || 'OTHER').toUpperCase();
+      summary.byType[t] = (summary.byType[t] || 0) + 1;
+    });
+
+    // Unread count equals visible notifications (cleared ones removed)
+    const unreadCount = filtered.length;
+
+    res.json({ notifications: filtered, unreadCount, summary });
   } catch (err) {
     console.error('GET Notifications Error:', err.message);
     res.status(500).json({ error: 'Failed to fetch notifications' });
+  }
+});
+
+/**
+ * GET /api/notifications/summary
+ * Returns counts for all active notifications (by severity and type) without returning full list
+ */
+router.get('/summary', authenticateToken, async (req, res) => {
+  try {
+    // Reuse existing GET logic by requesting a limited list but compute counts directly
+    // For simplicity, run the same queries used in the main GET to compute notifications and then summarize
+    // (Could be refactored to a helper to avoid duplication if needed)
+    const notifications = [];
+    // Reservations
+    const reservationsRes = await pool.query(`
+      SELECT r.reservation_id AS id, v.plate_number, ps.space_code, r.start_at
+      FROM test.reservation r
+      LEFT JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
+      LEFT JOIN test.parkingspace ps ON r.space_id = ps.space_id
+      WHERE r.status = 'Active' AND r.start_at BETWEEN NOW() AND NOW() + INTERVAL '5 minutes'
+      LIMIT 1000
+    `);
+    reservationsRes.rows.forEach(r => notifications.push({ id: `reservation-${r.id}`, type: 'RESERVATION', severity: 'urgent' }));
+
+    // 4-hour
+    const fourHoursRes = await pool.query(`
+      SELECT s.session_id AS id, EXTRACT(EPOCH FROM (NOW() - s.entry_time))/3600 AS hours_parked
+      FROM test.parking_session s
+      WHERE s.exit_time IS NULL
+        AND (EXTRACT(EPOCH FROM (NOW() - s.entry_time))/3600) >= 4
+      LIMIT 1000
+    `);
+    fourHoursRes.rows.forEach(s => notifications.push({ id: `4h-${s.id}`, type: 'PARKING_4_HOURS', severity: 'warning' }));
+
+    // Unpaid
+    const unpaidRes = await pool.query(`SELECT i.invoice_id AS id FROM test.invoice i WHERE i.status = 'Unpaid' LIMIT 1000`);
+    unpaidRes.rows.forEach(i => notifications.push({ id: `invoice-${i.id}`, type: 'PAYMENT_MONTHLY', severity: 'warning' }));
+
+    // Overnight
+    const overnightRes = await pool.query(`
+      SELECT s.session_id AS id
+      FROM test.parking_session s
+      WHERE s.exit_time IS NULL
+        AND (s.entry_time::date < NOW()::date OR EXTRACT(HOUR FROM s.entry_time) < 2)
+      LIMIT 1000
+    `);
+    overnightRes.rows.forEach(o => notifications.push({ id: `overnight-${o.id}`, type: 'OVERNIGHT', severity: 'warning' }));
+
+    // Remove cleared for this user
+    const ids = notifications.map(n => n.id);
+    let visible = notifications;
+    if (ids.length > 0) {
+      const clearedRes = await pool.query(`SELECT id FROM test.notifications_cleared_user WHERE id = ANY($1::text[]) AND user_id = $2`, [ids, req.user?.id]);
+      const clearedSet = new Set(clearedRes.rows.map(r => r.id));
+      visible = notifications.filter(n => !clearedSet.has(n.id));
+    }
+
+    const summary = { total: visible.length, bySeverity: {}, byType: {} };
+    visible.forEach(n => {
+      const sev = (n.severity || 'info').toLowerCase();
+      summary.bySeverity[sev] = (summary.bySeverity[sev] || 0) + 1;
+      const t = (n.type || 'OTHER').toUpperCase();
+      summary.byType[t] = (summary.byType[t] || 0) + 1;
+    });
+
+    return res.json({ summary, unreadCount: visible.length });
+  } catch (err) {
+    console.error('GET /notifications/summary error', err.message);
+    return res.status(500).json({ error: 'Failed to compute notification summary' });
+  }
+});
+
+/**
+ * POST /api/notifications/mark-read
+ * Body: { ids: string[] }
+ * Bulk mark notifications as read/cleared for the current user
+ */
+router.post('/mark-read', authenticateToken, async (req, res) => {
+  try {
+    const ids = (req.body && Array.isArray(req.body.ids) && req.body.ids) || [];
+    if (ids.length === 0) return res.status(400).json({ error: 'Missing ids array' });
+    await pool.query(
+      `INSERT INTO test.notifications_cleared_user(id, user_id) SELECT unnest($1::text[]), $2 ON CONFLICT DO NOTHING`,
+      [ids, req.user?.id]
+    );
+    return res.json({ ok: true, marked: ids.length });
+  } catch (err) {
+    console.error('POST /notifications/mark-read error', err.message);
+    return res.status(500).json({ error: 'Failed to mark notifications as read' });
+  }
+});
+
+/**
+ * POST /api/notifications/clear
+ * Body: { id: string }
+ * Marks a notification as cleared (in-memory) so it won't be returned
+ * by the standard GET /api/notifications unless include_cleared=true.
+ */
+router.post('/clear', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.body || {};
+    if (!id) return res.status(400).json({ error: 'Missing notification id' });
+    await pool.query(
+      `INSERT INTO test.notifications_cleared_user(id, user_id) VALUES($1, $2) ON CONFLICT DO NOTHING`,
+      [id, req.user?.id]
+    );
+    return res.json({ ok: true, id });
+  } catch (err) {
+    console.error('POST /notifications/clear error', err.message);
+    return res.status(500).json({ error: 'Failed to clear notification' });
+  }
+});
+
+/**
+ * POST /api/notifications/restore
+ * Body: { id: string }
+ * Restores a previously cleared notification.
+ */
+router.post('/restore', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.body || {};
+    if (!id) return res.status(400).json({ error: 'Missing notification id' });
+    await pool.query(`DELETE FROM test.notifications_cleared_user WHERE id = $1 AND user_id = $2`, [id, req.user?.id]);
+    return res.json({ ok: true, id });
+  } catch (err) {
+    console.error('POST /notifications/restore error', err.message);
+    return res.status(500).json({ error: 'Failed to restore notification' });
+  }
+});
+
+/**
+ * POST /api/notifications/clear-all
+ * Clears all notifications (in-memory).
+ */
+router.post('/clear-all', authenticateToken, async (req, res) => {
+  try {
+    // Accept optional body.ids array; otherwise compute current notifications and clear them
+    const ids = (req.body && Array.isArray(req.body.ids) && req.body.ids) || [];
+    let toClear = ids;
+    if (toClear.length === 0) {
+      // Compute current notification ids (run the same queries used in GET)
+      const reservationsRes = await pool.query(`
+        SELECT r.reservation_id AS id
+        FROM test.reservation r
+        WHERE r.status = 'Active' AND r.start_at BETWEEN NOW() AND NOW() + INTERVAL '5 minutes'
+        LIMIT 1000
+      `);
+      const fourHoursRes = await pool.query(`
+        SELECT s.session_id AS id
+        FROM test.parking_session s
+        WHERE s.exit_time IS NULL
+          AND (EXTRACT(EPOCH FROM (NOW() - s.entry_time))/3600) >= 4
+        LIMIT 1000
+      `);
+      const unpaidRes = await pool.query(`
+        SELECT i.invoice_id AS id
+        FROM test.invoice i
+        WHERE i.status = 'Unpaid'
+        LIMIT 1000
+      `);
+      const overnightRes = await pool.query(`
+        SELECT s.session_id AS id
+        FROM test.parking_session s
+        WHERE s.exit_time IS NULL
+          AND (s.entry_time::date < NOW()::date OR EXTRACT(HOUR FROM s.entry_time) < 2)
+        LIMIT 1000
+      `);
+
+      const computed = [];
+      reservationsRes.rows.forEach(r => computed.push(`reservation-${r.id}`));
+      fourHoursRes.rows.forEach(s => computed.push(`4h-${s.id}`));
+      unpaidRes.rows.forEach(i => computed.push(`invoice-${i.id}`));
+      overnightRes.rows.forEach(o => computed.push(`overnight-${o.id}`));
+      toClear = computed;
+    }
+
+    if (toClear.length === 0) return res.json({ ok: true, cleared: 0 });
+
+    // Bulk insert using UNNEST and attach current user_id to each entry
+    // The SELECT produces rows of (id, user_id) for insertion
+    await pool.query(
+      `INSERT INTO test.notifications_cleared_user(id, user_id)
+         SELECT unnest($1::text[]), $2
+         ON CONFLICT DO NOTHING`,
+      [toClear, req.user?.id]
+    );
+    return res.json({ ok: true, cleared: toClear.length });
+  } catch (err) {
+    console.error('POST /notifications/clear-all error', err.message);
+    return res.status(500).json({ error: 'Failed to clear all notifications' });
   }
 });
 

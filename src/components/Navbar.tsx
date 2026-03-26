@@ -3,13 +3,14 @@ import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 type NotificationItem = {
-  id: number;
+  id: string;
   type: string;
   message: string;
   created_at: string;
   read: boolean;
   title?: string;
   description?: string;
+  severity?: string;
 };
 
 const Navbar = () => {
@@ -58,10 +59,10 @@ const Navbar = () => {
   };
 
   const iconFor = (type: string) => {
-    if (type === 'RESERVATION') return <Clock size={16} />;
-    if (type === 'PARKING_4_HOURS' || type === 'OVERNIGHT') return <AlertTriangle size={16} />;
-    if (type === 'PAYMENT_MONTHLY') return <CreditCard size={16} />;
-    return <Bell size={16} />;
+    if (type === 'RESERVATION') return <Clock size={20} />;
+    if (type === 'PARKING_4_HOURS' || type === 'OVERNIGHT') return <AlertTriangle size={20} />;
+    if (type === 'PAYMENT_MONTHLY') return <CreditCard size={20} />;
+    return <Bell size={20} />;
   };
 
   const typeLabel = (n: NotificationItem) => {
@@ -95,10 +96,36 @@ const Navbar = () => {
           </button>
 
           {open && (
-            <div className="absolute right-0 mt-3 w-96 bg-white border border-gray-200 shadow-2xl rounded-xl overflow-hidden z-50">
-              <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+            <div className="absolute right-0 mt-3 w-200 bg-white border border-gray-200 shadow-2xl rounded-xl overflow-hidden z-50">
+                <div className="p-4 border-b border-gray-100 flex items-center justify-between">
                 <h4 className="font-semibold text-gray-800">Notifications</h4>
-                <button className="text-xs text-gray-500 hover:text-gray-700" onClick={() => { setNotifications([]); }}>Clear</button>
+                <button
+                  className="text-xs text-gray-500 hover:text-gray-700"
+                  onClick={async () => {
+                    const prev = notifications;
+                    if (prev.length === 0) return;
+                    // optimistic local clear
+                    setNotifications([]);
+                    try {
+                      const token = sessionStorage.getItem('token');
+                      const ids = prev.map(n => n.id);
+                      await fetch('/api/notifications/clear-all', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: token ? `Bearer ${token}` : '',
+                        },
+                        body: JSON.stringify({ ids }),
+                      });
+                    } catch (err) {
+                      console.error('Failed to persist cleared notifications', err);
+                      // revert UI on failure
+                      setNotifications(prev);
+                    }
+                  }}
+                >
+                  Clear All
+                </button>
               </div>
               <div className="max-h-80 overflow-y-auto bg-white">
                 {notifications.length === 0 ? (
@@ -111,18 +138,45 @@ const Navbar = () => {
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2">
-                            <div className="text-sm font-medium text-gray-800">{typeLabel(n)}</div>
-                            <div className="text-[11px] text-gray-400">{formatTimeAgo(n.created_at)}</div>
+                            <div className="text-base font-medium text-gray-800">{typeLabel(n)}</div>
+                            <div className="flex items-center gap-2">
+                              <div className="text-sm text-gray-400">{formatTimeAgo(n.created_at)}</div>
+                              <button
+                                aria-label="Dismiss notification"
+                                className="text-sm text-gray-400 hover:text-gray-600"
+                                onClick={async (e) => {
+                                  e.stopPropagation();
+                                  const prev = notifications;
+                                  // optimistic remove
+                                  setNotifications(prev.filter(item => item.id !== n.id));
+                                  try {
+                                    const token = sessionStorage.getItem('token');
+                                    await fetch('/api/notifications/clear', {
+                                      method: 'POST',
+                                      headers: {
+                                        'Content-Type': 'application/json',
+                                        Authorization: token ? `Bearer ${token}` : '',
+                                      },
+                                      body: JSON.stringify({ id: n.id }),
+                                    });
+                                  } catch (err) {
+                                    console.error('Failed to clear notification', err);
+                                    // revert UI on failure
+                                    setNotifications(prev);
+                                  }
+                                }}
+                              >
+                                Dismiss
+                              </button>
+                            </div>
                           </div>
-                            <div className="text-xs text-gray-600 mt-1">{n.description || n.message}</div>
+                            <div className="text-sm text-gray-600 mt-1">{n.description || n.message}</div>
                       </div>
                     </div>
                   ))
                 )}
               </div>
-              <div className="p-3 border-t border-gray-100 text-center bg-white">
-                <Link to="/notifications" onClick={() => setOpen(false)} className="text-sm font-semibold text-gray-700">View all</Link>
-              </div>
+              {/* "View all" link removed per request */}
             </div>
           )}
         </div>
