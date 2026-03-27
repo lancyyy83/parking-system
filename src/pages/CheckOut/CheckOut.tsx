@@ -16,6 +16,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import Modal from "../../components/Modal";
 import { motion, type Variants } from "framer-motion";
+import ValidationModal from "./ValidationModal"; // ← Added this import
 
 // --- Types & Constants ---
 interface ParkedVehicleData {
@@ -75,6 +76,7 @@ const CheckOut = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showValidationModal, setShowValidationModal] = useState(false); // ← Added
 
   const [parkedVehicles, setParkedVehicles] = useState<ParkedVehicleData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -218,13 +220,9 @@ const CheckOut = () => {
       });
 
       if (response.ok) {
-        // 1. Close the receipt modal
         setShowReceiptModal(false);
-
-        // 2. Wait 300ms for the animation to clear
         setTimeout(() => {
           setShowSuccessModal(true);
-          // Refresh the background list while the success modal is visible
           fetchParkedVehicles();
         }, 300);
       } else {
@@ -233,6 +231,17 @@ const CheckOut = () => {
       }
     } catch (error) {
       console.error("Checkout Error:", error);
+    }
+  };
+
+  // Added for refreshing after validation
+  const refreshAfterValidation = () => {
+    fetchParkedVehicles();
+    if (selectedVehicle) {
+      const updated = parkedVehicles.find(
+        (v) => v.sessionId === selectedVehicle.sessionId,
+      );
+      if (updated) setSelectedVehicle(updated);
     }
   };
 
@@ -468,6 +477,15 @@ const CheckOut = () => {
                       </div>
                     </div>
 
+                    {/* NEW: Validation Button Added Here */}
+                    <button
+                      onClick={() => setShowValidationModal(true)}
+                      className="w-full py-3.5 border-2 border-violet-200 hover:border-violet-400 hover:bg-violet-50 text-violet-700 rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+                    >
+                      <Tag size={18} />
+                      Apply Validation / Waiver
+                    </button>
+
                     <button
                       onClick={() => setShowReceiptModal(true)}
                       className="w-full py-4 bg-primary text-white rounded-xl font-black text-lg hover:bg-primary/90 transition-all flex items-center justify-center gap-2 shadow-lg shadow-primary/30"
@@ -598,7 +616,17 @@ const CheckOut = () => {
             </button>
           </div>
         </Modal>
+
+        {/* NEW: Validation Modal */}
+        <ValidationModal
+          isOpen={showValidationModal}
+          onClose={() => setShowValidationModal(false)}
+          plateNumber={selectedVehicle?.plateNumber || ""}
+          sessionId={selectedVehicle?.sessionId || ""}
+          onSuccess={refreshAfterValidation}
+        />
       </PageWrapper>
+
       <style>{`
         .custom-scroll::-webkit-scrollbar { width: 6px; }
         .custom-scroll::-webkit-scrollbar-track { background: transparent; }

@@ -170,10 +170,12 @@ export default function CreatePaymentModal({
         }),
       });
 
-      if (!res.ok) throw new Error("Failed to record payment");
+      if (res.ok) {
+        setShowSuccess(true);
+        onSuccess?.();
+      }
 
-      onSuccess?.();
-      onClose();
+      if (!res.ok) throw new Error("Failed to record payment");
     } catch (err: any) {
       setError(err.message);
     } finally {
