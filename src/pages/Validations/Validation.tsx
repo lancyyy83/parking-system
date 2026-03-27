@@ -90,7 +90,7 @@ const Validations = () => {
         return;
       }
 
-      const res = await fetch("/api/validation", {
+      const res = await fetch("/api/validation/", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -271,7 +271,7 @@ const Validations = () => {
         </div>
 
         {/* Success Modal */}
-        <Modal isOpen={showSuccess} onClose={() => setShowSuccess(false)}>
+        <Modal isOpen={showSuccess} onClose={() => window.location.reload()}>
           <div className="text-center py-10 px-8">
             <CheckCircle2 className="mx-auto text-emerald-500" size={64} />
             <h2 className="text-2xl font-black mt-6">Validation Applied</h2>
@@ -283,7 +283,7 @@ const Validations = () => {
             </p>
 
             <button
-              onClick={() => setShowSuccess(false)}
+              onClick={() => window.location.reload()} // <-- Change this line
               className="mt-10 w-full py-4 bg-slate-900 text-white rounded-2xl font-bold"
             >
               Done

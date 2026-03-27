@@ -1,3 +1,4 @@
+// backend/Routes/validation.js
 import express from "express";
 import pool from "../db.js";
 import { withAuditTransaction } from "./dbHelper.js";
@@ -5,9 +6,20 @@ import { authenticateToken } from "./authmiddleware.js";
 
 const router = express.Router();
 
+/**
+ * GET: Lookup an active parking session by plate number
+ * Checks if the vehicle is currently parked and if it has already been validated.
+ */
 router.get("/parked-vehicles", async (req, res) => {
   const { plate } = req.query;
+
   try {
+    const searchPlate = plate ? plate.toString().toUpperCase() : null;
+
+    if (!searchPlate) {
+      return res.status(400).json({ error: "Plate number is required" });
+    }
+
     const result = await pool.query(
       `
       SELECT 
@@ -15,9 +27,8 @@ router.get("/parked-vehicles", async (req, res) => {
         v.plate_number,
         ps.space_id,
         ps.entry_time,
-        ps.total_fee,
         ps.status,
-        -- This subquery checks if the session_id already exists in the validation table
+        -- Check if the session_id already exists in the validation table
         EXISTS (
           SELECT 1 FROM test.parking_validation pv 
           WHERE pv.session_id = ps.session_id
@@ -28,7 +39,7 @@ router.get("/parked-vehicles", async (req, res) => {
         AND ps.exit_time IS NULL
       LIMIT 1
     `,
-      [plate?.toString().toUpperCase()],
+      [searchPlate],
     );
 
     res.json(result.rows[0] || null);
@@ -38,57 +49,48 @@ router.get("/parked-vehicles", async (req, res) => {
   }
 });
 
-// POST: Record a new validation entry
-router.post("/payments", authenticateToken, async (req, res) => {
+/**
+ * POST: Apply a parking validation (discount/waiver)
+ * Wrapped in withAuditTransaction to handle database pooling and logging.
+ */
+router.post("/", authenticateToken, async (req, res) => {
+  // Use the audit wrapper to handle the transaction and User ID injection
   await withAuditTransaction(req, res, async (client) => {
     const {
-      invoice_id,
-      amount_paid,
-      payment_method,
-      transaction_reference,
-      paid_at,
+      session_id,
+      discount_type,
+      discount_value,
+      reason,
+      validator_user_id,
     } = req.body;
 
-    const invoiceCheck = await client.query(
-      "SELECT amount_due FROM test.invoice WHERE invoice_id = $1",
-      [invoice_id],
-    );
+    // Fallback: If validator_user_id isn't in the body, use the ID from the JWT token
+    const finalValidatorId =
+      validator_user_id || req.user.id || req.user.user_id;
 
-    if (invoiceCheck.rows.length === 0) {
-      throw new Error("Invoice not found");
-    }
-
-    const amountDue = parseFloat(invoiceCheck.rows[0].amount_due);
-    const amountPaid = parseFloat(amount_paid);
-
-    const newStatus = amountPaid >= amountDue ? "Paid" : "Partially Paid";
-
-    const paymentResult = await client.query(
+    // Use 'client' provided by the wrapper instead of 'pool'
+    const result = await client.query(
       `
-      INSERT INTO test.payments 
-      (invoice_id, amount_paid, payment_method, transaction_reference, paid_at)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING *;
+      INSERT INTO test.parking_validation 
+        (session_id, validator_user_id, discount_type, discount_value, reason, applied_at)
+      VALUES ($1, $2, $3, $4, $5, NOW())
+      RETURNING validation_id
       `,
-      [invoice_id, amountPaid, payment_method, transaction_reference, paid_at],
+      [
+        session_id,
+        finalValidatorId,
+        discount_type,
+        discount_value || 0,
+        reason,
+      ],
     );
 
-    await client.query(
-      "UPDATE test.invoice SET status = $1 WHERE invoice_id = $2",
-      [newStatus, invoice_id],
-    );
-
-    // ✅ RETURN metadata for audit
-    return {
+    // Return success response
+    res.status(200).json({
       success: true,
-      message: `Payment recorded. Status updated to ${newStatus}`,
-      payment_id: paymentResult.rows[0].payment_id,
-
-      // 🔥 audit fields
-      action: "CREATE_PAYMENT",
-      table: "payments",
-      record_id: paymentResult.rows[0].payment_id,
-    };
+      validation_id: result.rows[0].validation_id,
+    });
   });
 });
+
 export default router;
