@@ -45,12 +45,12 @@ export default function Booking() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'Active' | 'Completed' | 'Cancelled'>('all');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
-  
+
   // --- DATE FILTER STATE ---
   const [dateFilterType, setDateFilterType] = useState<DateFilterType>('all');
   const [customStartDate, setCustomStartDate] = useState<string>('');
   const [customEndDate, setCustomEndDate] = useState<string>('');
-  
+
   // --- PAGINATION STATE ---
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -147,38 +147,38 @@ export default function Booking() {
   const getDateRange = (type: DateFilterType): { start: Date | null; end: Date | null } => {
     const now = new Date();
     const today = startOfDay(now);
-    
+
     switch (type) {
       case 'last7days':
         return { start: subDays(now, 7), end: now };
       case 'thisMonth':
-        return { 
-          start: startOfDay(new Date(now.getFullYear(), now.getMonth(), 1)), 
-          end: now 
+        return {
+          start: startOfDay(new Date(now.getFullYear(), now.getMonth(), 1)),
+          end: now
         };
       case 'lastMonth': {
         const lastMonth = subMonths(now, 1);
-        return { 
+        return {
           start: startOfDay(new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)),
           end: endOfDay(new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0))
         };
       }
       case 'thisYear':
-        return { 
-          start: startOfDay(new Date(now.getFullYear(), 0, 1)), 
-          end: now 
+        return {
+          start: startOfDay(new Date(now.getFullYear(), 0, 1)),
+          end: now
         };
       case 'lastYear': {
         const lastYear = subYears(now, 1);
-        return { 
+        return {
           start: startOfDay(new Date(lastYear.getFullYear(), 0, 1)),
           end: endOfDay(new Date(lastYear.getFullYear(), 11, 31))
         };
       }
       case 'custom':
         if (customStartDate && customEndDate) {
-          return { 
-            start: startOfDay(parseISO(customStartDate)), 
+          return {
+            start: startOfDay(parseISO(customStartDate)),
             end: endOfDay(parseISO(customEndDate))
           };
         }
@@ -272,7 +272,7 @@ export default function Booking() {
 
     setTimeout(() => setToast(null), 4000);
   };
-  
+
   const showUndoToast = (id: number) => {
     let undoTimeout = setTimeout(() => {
       // final commit after 10 sec
@@ -318,7 +318,7 @@ export default function Booking() {
       }
     });
   };
-  
+
   useEffect(() => {
     fetchReservations();
     fetchMapData();
@@ -445,12 +445,12 @@ export default function Booking() {
   // --- FILTERED RESERVATIONS WITH DATE FILTER ---
   const filteredReservations = useMemo(() => {
     let filtered = [...reservations];
-    
+
     // Apply status filter
     if (activeFilter !== 'all') {
       filtered = filtered.filter(r => r.status === activeFilter);
     }
-    
+
     // Apply search filter
     if (searchTerm) {
       filtered = filtered.filter(r => {
@@ -459,7 +459,7 @@ export default function Booking() {
         return plate.includes(searchTerm.toLowerCase()) || name.includes(searchTerm.toLowerCase());
       });
     }
-    
+
     // Apply date filter
     const dateRange = getDateRange(dateFilterType);
     if (dateRange.start && dateRange.end) {
@@ -468,7 +468,7 @@ export default function Booking() {
         return isWithinInterval(bookingDate, { start: dateRange.start!, end: dateRange.end! });
       });
     }
-    
+
     return filtered;
   }, [reservations, searchTerm, activeFilter, dateFilterType, customStartDate, customEndDate]);
 
@@ -582,7 +582,7 @@ export default function Booking() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Filter size={16} className="text-zinc-400" />
                   <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest">Date:</span>
-                  
+
                   {(['all', 'last7days', 'thisMonth', 'lastMonth', 'thisYear', 'lastYear'] as DateFilterType[]).map((filter) => (
                     <button
                       key={filter}
@@ -594,11 +594,11 @@ export default function Booking() {
                           : "text-zinc-500 hover:bg-zinc-100"
                       )}
                     >
-                      {filter === 'all' ? 'All Time' : 
-                       filter === 'last7days' ? 'Last 7 Days' :
-                       filter === 'thisMonth' ? 'This Month' :
-                       filter === 'lastMonth' ? 'Last Month' :
-                       filter === 'thisYear' ? 'This Year' : 'Last Year'}
+                      {filter === 'all' ? 'All Time' :
+                        filter === 'last7days' ? 'Last 7 Days' :
+                          filter === 'thisMonth' ? 'This Month' :
+                            filter === 'lastMonth' ? 'Last Month' :
+                              filter === 'thisYear' ? 'This Year' : 'Last Year'}
                     </button>
                   ))}
                 </div>
@@ -661,9 +661,9 @@ export default function Booking() {
                   {dateFilterType !== 'all' && dateFilterType !== 'custom' && (
                     <span className="px-2 py-1 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-full">
                       Date: {dateFilterType === 'last7days' ? 'Last 7 Days' :
-                              dateFilterType === 'thisMonth' ? 'This Month' :
-                              dateFilterType === 'lastMonth' ? 'Last Month' :
-                              dateFilterType === 'thisYear' ? 'This Year' : 'Last Year'}
+                        dateFilterType === 'thisMonth' ? 'This Month' :
+                          dateFilterType === 'lastMonth' ? 'Last Month' :
+                            dateFilterType === 'thisYear' ? 'This Year' : 'Last Year'}
                     </span>
                   )}
                   {dateFilterType === 'custom' && customStartDate && customEndDate && (
@@ -780,7 +780,7 @@ export default function Booking() {
                             } else {
                               pageNum = currentPage - 3 + i;
                             }
-                            
+
                             // Show ellipsis for large page numbers
                             if (i === 5 && totalPages > 7 && currentPage <= 4) {
                               return (
@@ -796,7 +796,7 @@ export default function Booking() {
                                 </PaginationItem>
                               );
                             }
-                            
+
                             return (
                               <PaginationItem key={i}>
                                 <PaginationLink
@@ -834,7 +834,7 @@ export default function Booking() {
                       // Show empty div to maintain height when only one page
                       <div className="h-10" />
                     )}
-                    
+
                     {/* Results count indicator */}
                     <div className="text-center text-xs text-zinc-400 mt-3">
                       Showing {paginatedReservations.length} of {filteredReservations.length} results
@@ -893,8 +893,8 @@ export default function Booking() {
                         key={lot.lot_id}
                         onClick={() => setActiveLotTab(lot.lot_id)}
                         className={`px-8 py-5 font-black text-xs uppercase tracking-widest transition-all border-b-4 flex-shrink-0
-                          ${activeLotTab === lot.lot_id 
-                            ? 'border-indigo-600 text-indigo-600 bg-indigo-50/50' 
+                          ${activeLotTab === lot.lot_id
+                            ? 'border-indigo-600 text-indigo-600 bg-indigo-50/50'
                             : 'border-transparent text-slate-400 hover:text-slate-700'
                           }`}
                       >
