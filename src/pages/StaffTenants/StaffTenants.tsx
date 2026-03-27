@@ -103,6 +103,7 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
 
 
 // 2. Vehicle Manager Modal (Redesigned)
+// 2. Vehicle Manager Modal (Redesigned with Success Notification)
 interface VehicleManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -117,12 +118,19 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
   const [isSaving, setIsSaving] = useState(false);
   const [plateForm, setPlateForm] = useState({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  
+  // Add success notification state
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
 
   useEffect(() => {
     if (isOpen && tenant) {
       loadVehicles();
       loadTypes();
+      // Clear messages when modal opens
+      setSuccessMessage(null);
+      setErrorMessage(null);
     }
   }, [isOpen, tenant]);
 
@@ -130,11 +138,17 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
   const loadTypes = async () => {
     try {
       const token = sessionStorage.getItem('token');
-      const res = await fetch('/api/facility/vehicle-types', { headers: { 'Authorization': `Bearer ${token}` } });
+      const res = await fetch('/api/staff-tenants/vehicle-types', { 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
       const data = await res.json();
-      if (data.success || Array.isArray(data)) setVehicleTypes(data.data || data);
+      if (data.success) {
+        setVehicleTypes(data.data);
+      } else {
+        console.error('Failed to load vehicle types:', data.message);
+      }
     } catch (err) {
-      console.error(err);
+      console.error('Error loading vehicle types:', err);
     }
   };
 
@@ -143,11 +157,17 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
     setIsLoading(true);
     try {
       const token = sessionStorage.getItem('token');
-      const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles`, { headers: { 'Authorization': `Bearer ${token}` } });
+      const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles`, { 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
       const data = await res.json();
-      if (data.success) setVehicles(data.data);
+      if (data.success) {
+        setVehicles(data.data);
+      } else {
+        console.error('Failed to load vehicles:', data.message);
+      }
     } catch (err) {
-      console.error(err);
+      console.error('Error loading vehicles:', err);
     } finally {
       setIsLoading(false);
     }
@@ -168,6 +188,9 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
     if (!validateForm()) return;
     
     setIsSaving(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    
     try {
       const token = sessionStorage.getItem('token');
       const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles`, {
@@ -177,14 +200,24 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
       });
       const data = await res.json();
       if (data.success) {
+        // Show success message
+        setSuccessMessage(`Vehicle ${plateForm.plate_number} added successfully!`);
+        // Reset form
         setPlateForm({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
         setErrors({});
+        // Reload vehicles list
         loadVehicles();
+        // Auto-hide success message after 3 seconds
+        setTimeout(() => setSuccessMessage(null), 3000);
       } else {
-        alert(data.message || 'Failed to add vehicle');
+        setErrorMessage(data.message || 'Failed to add vehicle');
+        // Auto-hide error message after 3 seconds
+        setTimeout(() => setErrorMessage(null), 3000);
       }
     } catch (err) {
       console.error(err);
+      setErrorMessage('An error occurred while adding the vehicle');
+      setTimeout(() => setErrorMessage(null), 3000);
     } finally {
       setIsSaving(false);
     }
@@ -193,15 +226,29 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
 
   const handleRemoveVehicle = async (plate: string) => {
     if (!confirm('Are you sure you want to remove this vehicle?')) return;
+    
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    
     try {
       const token = sessionStorage.getItem('token');
-      await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles/${plate}`, {
+      const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles/${plate}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      loadVehicles();
+      const data = await res.json();
+      if (data.success) {
+        setSuccessMessage(`Vehicle ${plate} removed successfully!`);
+        loadVehicles();
+        setTimeout(() => setSuccessMessage(null), 3000);
+      } else {
+        setErrorMessage(data.message || 'Failed to remove vehicle');
+        setTimeout(() => setErrorMessage(null), 3000);
+      }
     } catch (err) {
       console.error(err);
+      setErrorMessage('Failed to remove vehicle');
+      setTimeout(() => setErrorMessage(null), 3000);
     }
   };
 
@@ -227,6 +274,21 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
             <X className="w-6 h-6 text-gray-500" />
           </button>
         </div>
+
+        {/* Success/Error Message Banner */}
+        {successMessage && (
+          <div className="mx-6 mt-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2 animate-in slide-in-from-top-2">
+            <CheckCircle className="w-5 h-5 text-green-600" />
+            <p className="text-sm text-green-700">{successMessage}</p>
+          </div>
+        )}
+        
+        {errorMessage && (
+          <div className="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 animate-in slide-in-from-top-2">
+            <AlertCircle className="w-5 h-5 text-red-600" />
+            <p className="text-sm text-red-700">{errorMessage}</p>
+          </div>
+        )}
 
         {/* Info Card */}
         <div className="mx-6 mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
@@ -271,8 +333,8 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
                 >
                   <option value="">Select Type</option>
                   {vehicleTypes.map(vt => (
-                    <option key={vt.type_id || vt.id} value={vt.type_id || vt.id}>
-                      {vt.type_name || vt.name}
+                    <option key={vt.type_id} value={vt.type_id}>
+                      {vt.type_name}
                     </option>
                   ))}
                 </select>

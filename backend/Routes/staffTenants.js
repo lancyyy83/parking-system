@@ -448,6 +448,29 @@ router.get("/:id/vehicles", authenticateToken, async (req, res) => {
   }
 });
 
+// GET: Fetch vehicle types (for dropdown)
+router.get("/vehicle-types", authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT type_id, type_name
+      FROM test.vehicle_types
+      ORDER BY type_name ASC
+    `);
+
+    res.json({
+      success: true,
+      data: result.rows
+    });
+  } catch (error) {
+    console.error("Error fetching vehicle types:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch vehicle types",
+      error: error.message
+    });
+  }
+});
+
 
 // POST: Register a vehicle to this staff/tenant
 router.post("/:id/vehicles", authenticateToken, async (req, res) => {
