@@ -9,25 +9,17 @@ import {
   Plus,
   Search,
   FileText,
-  ShieldCheck,
-  MoreVertical,
-  Calendar,
-  Clock,
-  DollarSign,
   Loader2,
   AlertCircle,
   Edit2,
   Trash2,
   X,
   CheckCircle,
-  Eye,
-  Mail,
-  Phone,
   Car,
-  Tag,
-  Filter,
   Save,
   MapPin,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 // --- TYPES ---
@@ -91,7 +83,6 @@ const NotificationModal: React.FC<NotificationModalProps> = ({
   type,
 }) => {
   if (!isOpen) return null;
-
   return (
     <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-[100]">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-lg p-8">
@@ -123,8 +114,7 @@ const NotificationModal: React.FC<NotificationModalProps> = ({
   );
 };
 
-// 2. Vehicle Manager Modal (Redesigned)
-// 2. Vehicle Manager Modal (Redesigned with Success/Error Notifications)
+// 2. Vehicle Manager Modal
 interface VehicleManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -149,8 +139,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
     color: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // Success/Error notification states
   const [notification, setNotification] = useState<{
     show: boolean;
     message: string;
@@ -160,8 +148,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
     message: "",
     type: "success",
   });
-
-  // Confirmation modal state
   const [confirmRemove, setConfirmRemove] = useState<{
     show: boolean;
     plate: string;
@@ -209,7 +195,7 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
         `/api/staff-tenants/${tenant?.tenant_id}/vehicles`,
         {
           headers: { Authorization: `Bearer ${token}` },
-        },
+        }
       );
       const data = await res.json();
       if (data.success) {
@@ -234,9 +220,7 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
   const handleAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
-
     setIsSaving(true);
-
     try {
       const token = sessionStorage.getItem("token");
       const res = await fetch(
@@ -248,18 +232,14 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify(plateForm),
-        },
+        }
       );
       const data = await res.json();
-
       if (data.success) {
-        // Show success notification
         showNotification(
           `✅ Vehicle ${plateForm.plate_number} added successfully!`,
-          "success",
+          "success"
         );
-
-        // Reset form
         setPlateForm({
           plate_number: "",
           type_id: "",
@@ -268,20 +248,18 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
           color: "",
         });
         setErrors({});
-
-        // Reload vehicles list
         loadVehicles();
       } else {
         showNotification(
           `❌ ${data.message || "Failed to add vehicle"}`,
-          "error",
+          "error"
         );
       }
     } catch (err) {
       console.error(err);
       showNotification(
         "❌ An error occurred while adding the vehicle",
-        "error",
+        "error"
       );
     } finally {
       setIsSaving(false);
@@ -300,7 +278,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
     const { plate } = confirmRemove;
     setIsRemoving(true);
     setConfirmRemove({ show: false, plate: "", vehicleName: "" });
-
     try {
       const token = sessionStorage.getItem("token");
       const res = await fetch(
@@ -308,20 +285,16 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` },
-        },
+        }
       );
       const data = await res.json();
-
       if (data.success) {
-        showNotification(
-          `✅ Vehicle ${plate} removed successfully!`,
-          "success",
-        );
+        showNotification(`✅ Vehicle ${plate} removed successfully!`, "success");
         loadVehicles();
       } else {
         showNotification(
           `❌ ${data.message || "Failed to remove vehicle"}`,
-          "error",
+          "error"
         );
       }
     } catch (err) {
@@ -338,7 +311,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
     <>
       <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
         <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-          {/* Header */}
           <div className="flex justify-between items-center p-6 border-b border-gray-200 shrink-0">
             <div className="flex items-center gap-4">
               <div className="p-3 bg-purple-100 text-purple-600 rounded-lg">
@@ -361,10 +333,9 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
             </button>
           </div>
 
-          {/* Success/Error Notification Banner */}
           {notification.show && (
             <div
-              className={`mx-6 mt-4 p-3 rounded-lg flex items-center gap-2 animate-in slide-in-from-top-2 ${
+              className={`mx-6 mt-4 p-3 rounded-lg flex items-center gap-2 ${
                 notification.type === "success"
                   ? "bg-green-50 border border-green-200"
                   : "bg-red-50 border border-red-200"
@@ -376,14 +347,15 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
                 <AlertCircle className="w-5 h-5 text-red-600" />
               )}
               <p
-                className={`text-sm ${notification.type === "success" ? "text-green-700" : "text-red-700"}`}
+                className={`text-sm ${
+                  notification.type === "success" ? "text-green-700" : "text-red-700"
+                }`}
               >
                 {notification.message}
               </p>
             </div>
           )}
 
-          {/* Info Card */}
           <div className="mx-6 mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
             <div className="flex items-start gap-3">
               <div className="p-2 bg-blue-100 rounded-lg">
@@ -402,7 +374,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
             </div>
           </div>
 
-          {/* Add Vehicle Form */}
           <div className="p-6 border-b border-gray-200">
             <h3 className="text-sm font-semibold text-gray-700 mb-4">
               Add New Vehicle
@@ -414,7 +385,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
                     Plate Number *
                   </label>
                   <input
-                    required
                     type="text"
                     placeholder="ABC-1234"
                     value={plateForm.plate_number}
@@ -424,12 +394,12 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
                         plate_number: e.target.value.toUpperCase(),
                       })
                     }
-                    className={`w-full px-4 py-2.5 border rounded-lg text-sm font-mono uppercase focus:ring-2 focus:ring-blue-600 ${errors.plate_number ? "border-red-500" : "border-gray-300"}`}
+                    className={`w-full px-4 py-2.5 border rounded-lg text-sm font-mono uppercase focus:ring-2 focus:ring-blue-600 ${
+                      errors.plate_number ? "border-red-500" : "border-gray-300"
+                    }`}
                   />
                   {errors.plate_number && (
-                    <p className="text-red-500 text-xs mt-1">
-                      {errors.plate_number}
-                    </p>
+                    <p className="text-red-500 text-xs mt-1">{errors.plate_number}</p>
                   )}
                 </div>
                 <div>
@@ -437,12 +407,13 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
                     Vehicle Type *
                   </label>
                   <select
-                    required
                     value={plateForm.type_id}
                     onChange={(e) =>
                       setPlateForm({ ...plateForm, type_id: e.target.value })
                     }
-                    className={`w-full px-4 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.type_id ? "border-red-500" : "border-gray-300"}`}
+                    className={`w-full px-4 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                      errors.type_id ? "border-red-500" : "border-gray-300"
+                    }`}
                   >
                     <option value="">Select Type</option>
                     {vehicleTypes.map((vt) => (
@@ -452,9 +423,7 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
                     ))}
                   </select>
                   {errors.type_id && (
-                    <p className="text-red-500 text-xs mt-1">
-                      {errors.type_id}
-                    </p>
+                    <p className="text-red-500 text-xs mt-1">{errors.type_id}</p>
                   )}
                 </div>
                 <div>
@@ -520,7 +489,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
             </form>
           </div>
 
-          {/* Vehicle List */}
           <div className="flex-1 overflow-y-auto p-6">
             <h3 className="text-sm font-semibold text-gray-700 mb-4">
               Registered Vehicles ({vehicles.length})
@@ -560,14 +528,10 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
                     </div>
                     <button
                       onClick={() =>
-                        handleRemoveClick(
-                          v.plate_number,
-                          `${v.brand} ${v.model}`,
-                        )
+                        handleRemoveClick(v.plate_number, `${v.brand} ${v.model}`)
                       }
                       disabled={isRemoving}
                       className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                      title="Remove vehicle"
                     >
                       {isRemoving ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -581,7 +545,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
             )}
           </div>
 
-          {/* Footer */}
           <div className="flex justify-end p-6 border-t border-gray-200 bg-white shrink-0">
             <button
               onClick={onClose}
@@ -593,7 +556,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
         </div>
       </div>
 
-      {/* Confirmation Modal for Remove */}
       {confirmRemove.show && (
         <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-[60]">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
@@ -618,11 +580,7 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
               <div className="flex gap-3">
                 <button
                   onClick={() =>
-                    setConfirmRemove({
-                      show: false,
-                      plate: "",
-                      vehicleName: "",
-                    })
+                    setConfirmRemove({ show: false, plate: "", vehicleName: "" })
                   }
                   className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                 >
@@ -643,7 +601,7 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({
   );
 };
 
-// 3. Staff Modal (Redesigned)
+// 3. Staff Modal
 interface StaffModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -718,20 +676,14 @@ const StaffModal: React.FC<StaffModalProps> = ({
                 {staff ? "Edit Staff Member" : "Add New Staff Member"}
               </h2>
               <p className="text-sm text-gray-500 mt-1">
-                {staff
-                  ? "Update staff information"
-                  : "Create a new staff member"}
+                {staff ? "Update staff information" : "Create a new staff member"}
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full"
-          >
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
             <X className="w-6 h-6 text-gray-500" />
           </button>
         </div>
-
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -740,17 +692,14 @@ const StaffModal: React.FC<StaffModalProps> = ({
             <input
               type="text"
               value={formData.name}
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.name ? "border-red-500" : "border-gray-300"}`}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                errors.name ? "border-red-500" : "border-gray-300"
+              }`}
               placeholder="Enter full name"
             />
-            {errors.name && (
-              <p className="text-red-500 text-xs mt-1">{errors.name}</p>
-            )}
+            {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
           </div>
-
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Email *
@@ -761,14 +710,13 @@ const StaffModal: React.FC<StaffModalProps> = ({
               onChange={(e) =>
                 setFormData({ ...formData, billing_email: e.target.value })
               }
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.email ? "border-red-500" : "border-gray-300"}`}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                errors.email ? "border-red-500" : "border-gray-300"
+              }`}
               placeholder="email@example.com"
             />
-            {errors.email && (
-              <p className="text-red-500 text-xs mt-1">{errors.email}</p>
-            )}
+            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
           </div>
-
           {staff && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -776,9 +724,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
               </label>
               <select
                 value={formData.status}
-                onChange={(e) =>
-                  setFormData({ ...formData, status: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
               >
                 <option value="Active">Active</option>
@@ -787,7 +733,6 @@ const StaffModal: React.FC<StaffModalProps> = ({
               </select>
             </div>
           )}
-
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
             <button
               type="button"
@@ -818,7 +763,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
   );
 };
 
-// 4. Tenant Modal (Redesigned)
+// 4. Tenant Modal
 interface TenantModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -897,14 +842,10 @@ const TenantModal: React.FC<TenantModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full"
-          >
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
             <X className="w-6 h-6 text-gray-500" />
           </button>
         </div>
-
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -913,17 +854,14 @@ const TenantModal: React.FC<TenantModalProps> = ({
             <input
               type="text"
               value={formData.name}
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.name ? "border-red-500" : "border-gray-300"}`}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                errors.name ? "border-red-500" : "border-gray-300"
+              }`}
               placeholder="e.g., NKTI Dialysis Center"
             />
-            {errors.name && (
-              <p className="text-red-500 text-xs mt-1">{errors.name}</p>
-            )}
+            {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
           </div>
-
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Billing Email *
@@ -934,14 +872,13 @@ const TenantModal: React.FC<TenantModalProps> = ({
               onChange={(e) =>
                 setFormData({ ...formData, billing_email: e.target.value })
               }
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.email ? "border-red-500" : "border-gray-300"}`}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                errors.email ? "border-red-500" : "border-gray-300"
+              }`}
               placeholder="billing@example.com"
             />
-            {errors.email && (
-              <p className="text-red-500 text-xs mt-1">{errors.email}</p>
-            )}
+            {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
           </div>
-
           {tenant && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -949,9 +886,7 @@ const TenantModal: React.FC<TenantModalProps> = ({
               </label>
               <select
                 value={formData.status}
-                onChange={(e) =>
-                  setFormData({ ...formData, status: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
               >
                 <option value="Active">Active</option>
@@ -960,7 +895,6 @@ const TenantModal: React.FC<TenantModalProps> = ({
               </select>
             </div>
           )}
-
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
             <button
               type="button"
@@ -991,7 +925,7 @@ const TenantModal: React.FC<TenantModalProps> = ({
   );
 };
 
-// 5. Contract Modal (Redesigned)
+// 5. Contract Modal
 interface ContractModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -1033,7 +967,6 @@ const ContractModal: React.FC<ContractModalProps> = ({
       const today = new Date().toISOString().split("T")[0];
       const nextYear = new Date();
       nextYear.setFullYear(nextYear.getFullYear() + 1);
-
       setFormData({
         tenant_id: "",
         start_date: today,
@@ -1051,25 +984,20 @@ const ContractModal: React.FC<ContractModalProps> = ({
     if (!formData.tenant_id) newErrors.tenant_id = "Tenant is required";
     if (!formData.start_date) newErrors.start_date = "Start date is required";
     if (!formData.end_date) newErrors.end_date = "End date is required";
-    if (!formData.monthly_rate)
-      newErrors.monthly_rate = "Monthly rate is required";
+    if (!formData.monthly_rate) newErrors.monthly_rate = "Monthly rate is required";
     if (!formData.max_slots) newErrors.max_slots = "Max slots is required";
-
     if (formData.start_date && formData.end_date) {
       if (new Date(formData.end_date) <= new Date(formData.start_date)) {
         newErrors.end_date = "End date must be after start date";
       }
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (validateForm()) {
-      onSave(formData);
-    }
+    if (validateForm()) onSave(formData);
   };
 
   if (!isOpen) return null;
@@ -1087,20 +1015,14 @@ const ContractModal: React.FC<ContractModalProps> = ({
                 {contract ? "Edit Contract" : "Add New Contract"}
               </h2>
               <p className="text-sm text-gray-500 mt-1">
-                {contract
-                  ? "Update contract details"
-                  : "Create a new contract for a tenant"}
+                {contract ? "Update contract details" : "Create a new contract for a tenant"}
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full"
-          >
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full">
             <X className="w-6 h-6 text-gray-500" />
           </button>
         </div>
-
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1108,15 +1030,15 @@ const ContractModal: React.FC<ContractModalProps> = ({
             </label>
             <select
               value={formData.tenant_id}
-              onChange={(e) =>
-                setFormData({ ...formData, tenant_id: e.target.value })
-              }
-              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.tenant_id ? "border-red-500" : "border-gray-300"}`}
+              onChange={(e) => setFormData({ ...formData, tenant_id: e.target.value })}
+              className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                errors.tenant_id ? "border-red-500" : "border-gray-300"
+              }`}
             >
               <option value="">Select Tenant</option>
-              {tenants.map((tenant) => (
-                <option key={tenant.tenant_id} value={tenant.tenant_id}>
-                  {tenant.name}
+              {tenants.map((t) => (
+                <option key={t.tenant_id} value={t.tenant_id}>
+                  {t.name}
                 </option>
               ))}
             </select>
@@ -1124,7 +1046,6 @@ const ContractModal: React.FC<ContractModalProps> = ({
               <p className="text-red-500 text-xs mt-1">{errors.tenant_id}</p>
             )}
           </div>
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1133,16 +1054,15 @@ const ContractModal: React.FC<ContractModalProps> = ({
               <input
                 type="date"
                 value={formData.start_date}
-                onChange={(e) =>
-                  setFormData({ ...formData, start_date: e.target.value })
-                }
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.start_date ? "border-red-500" : "border-gray-300"}`}
+                onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                  errors.start_date ? "border-red-500" : "border-gray-300"
+                }`}
               />
               {errors.start_date && (
                 <p className="text-red-500 text-xs mt-1">{errors.start_date}</p>
               )}
             </div>
-
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 End Date *
@@ -1150,17 +1070,16 @@ const ContractModal: React.FC<ContractModalProps> = ({
               <input
                 type="date"
                 value={formData.end_date}
-                onChange={(e) =>
-                  setFormData({ ...formData, end_date: e.target.value })
-                }
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.end_date ? "border-red-500" : "border-gray-300"}`}
+                onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                  errors.end_date ? "border-red-500" : "border-gray-300"
+                }`}
               />
               {errors.end_date && (
                 <p className="text-red-500 text-xs mt-1">{errors.end_date}</p>
               )}
             </div>
           </div>
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1171,19 +1090,16 @@ const ContractModal: React.FC<ContractModalProps> = ({
                 step="0.01"
                 min="0"
                 value={formData.monthly_rate}
-                onChange={(e) =>
-                  setFormData({ ...formData, monthly_rate: e.target.value })
-                }
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.monthly_rate ? "border-red-500" : "border-gray-300"}`}
+                onChange={(e) => setFormData({ ...formData, monthly_rate: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                  errors.monthly_rate ? "border-red-500" : "border-gray-300"
+                }`}
                 placeholder="15000.00"
               />
               {errors.monthly_rate && (
-                <p className="text-red-500 text-xs mt-1">
-                  {errors.monthly_rate}
-                </p>
+                <p className="text-red-500 text-xs mt-1">{errors.monthly_rate}</p>
               )}
             </div>
-
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Max Slots *
@@ -1192,10 +1108,10 @@ const ContractModal: React.FC<ContractModalProps> = ({
                 type="number"
                 min="1"
                 value={formData.max_slots}
-                onChange={(e) =>
-                  setFormData({ ...formData, max_slots: e.target.value })
-                }
-                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.max_slots ? "border-red-500" : "border-gray-300"}`}
+                onChange={(e) => setFormData({ ...formData, max_slots: e.target.value })}
+                className={`w-full px-4 py-3 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${
+                  errors.max_slots ? "border-red-500" : "border-gray-300"
+                }`}
                 placeholder="10"
               />
               {errors.max_slots && (
@@ -1203,7 +1119,6 @@ const ContractModal: React.FC<ContractModalProps> = ({
               )}
             </div>
           </div>
-
           {contract && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1211,9 +1126,7 @@ const ContractModal: React.FC<ContractModalProps> = ({
               </label>
               <select
                 value={formData.status}
-                onChange={(e) =>
-                  setFormData({ ...formData, status: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
               >
                 <option value="Active">Active</option>
@@ -1221,13 +1134,8 @@ const ContractModal: React.FC<ContractModalProps> = ({
                 <option value="Pending">Pending</option>
                 <option value="Expired">Expired</option>
               </select>
-              <p className="text-xs text-gray-500 mt-1">
-                Note: Contract status will be automatically updated based on
-                dates when set to Active
-              </p>
             </div>
           )}
-
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
             <button
               type="button"
@@ -1261,9 +1169,7 @@ const ContractModal: React.FC<ContractModalProps> = ({
 // --- MAIN COMPONENT ---
 const StaffTenants = () => {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<"staff" | "tenants" | "contracts">(
-    "staff",
-  );
+  const [activeTab, setActiveTab] = useState<"staff" | "tenants" | "contracts">("staff");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
@@ -1281,6 +1187,10 @@ const StaffTenants = () => {
     expiring_soon: 0,
   });
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
   // Modal states
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [isTenantModalOpen, setIsTenantModalOpen] = useState(false);
@@ -1290,9 +1200,7 @@ const StaffTenants = () => {
 
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
-  const [selectedContract, setSelectedContract] = useState<Contract | null>(
-    null,
-  );
+  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
 
   // Notification state
   const [notification, setNotification] = useState<{
@@ -1307,19 +1215,18 @@ const StaffTenants = () => {
     type: "success",
   });
 
-  // Fetch data based on active tab
+  const API_BASE = "/api/staff-tenants";
+
   useEffect(() => {
-    if (activeTab === "staff") {
-      fetchStaff();
-    } else if (activeTab === "tenants") {
-      fetchTenants();
-    } else if (activeTab === "contracts") {
-      fetchContracts();
-    }
-    fetchStats();
+    setCurrentPage(1);
   }, [activeTab, searchQuery]);
 
-  const API_BASE = "/api/staff-tenants";
+  useEffect(() => {
+    if (activeTab === "staff") fetchStaff();
+    else if (activeTab === "tenants") fetchTenants();
+    else if (activeTab === "contracts") fetchContracts();
+    fetchStats();
+  }, [activeTab, searchQuery]);
 
   const fetchStaff = async () => {
     try {
@@ -1327,10 +1234,10 @@ const StaffTenants = () => {
       const token = sessionStorage.getItem("token");
       const response = await fetch(
         `${API_BASE}/staff?search=${encodeURIComponent(searchQuery)}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
       const data = await response.json();
-      if (data.success) setStaff(data.data);
+      if (data.success) setStaff(data.data || []);
     } catch (error) {
       console.error("Error fetching staff:", error);
     } finally {
@@ -1344,10 +1251,10 @@ const StaffTenants = () => {
       const token = sessionStorage.getItem("token");
       const response = await fetch(
         `${API_BASE}/tenants?search=${encodeURIComponent(searchQuery)}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
       const data = await response.json();
-      if (data.success) setTenants(data.data);
+      if (data.success) setTenants(data.data || []);
     } catch (error) {
       console.error("Error fetching tenants:", error);
     } finally {
@@ -1361,10 +1268,10 @@ const StaffTenants = () => {
       const token = sessionStorage.getItem("token");
       const response = await fetch(
         `${API_BASE}/contracts?search=${encodeURIComponent(searchQuery)}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
       const data = await response.json();
-      if (data.success) setContracts(data.data);
+      if (data.success) setContracts(data.data || []);
     } catch (error) {
       console.error("Error fetching contracts:", error);
     } finally {
@@ -1385,15 +1292,35 @@ const StaffTenants = () => {
     }
   };
 
-  const showNotification = (
-    title: string,
-    message: string,
-    type: "success" | "error",
-  ) => {
+  const showNotification = (title: string, message: string, type: "success" | "error") => {
     setNotification({ isOpen: true, title, message, type });
   };
 
-  // --- UNIVERSAL HANDLERS ---
+  // Pagination Logic
+  const getCurrentData = () => {
+    let data: any[] = [];
+    if (activeTab === "staff") data = staff;
+    else if (activeTab === "tenants") data = tenants;
+    else data = contracts;
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return data.slice(startIndex, startIndex + itemsPerPage);
+  };
+
+  const totalItems =
+    activeTab === "staff"
+      ? staff.length
+      : activeTab === "tenants"
+      ? tenants.length
+      : contracts.length;
+
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+
+  const handlePageChange = (page: number) => {
+    if (page < 1 || page > totalPages) return;
+    setCurrentPage(page);
+  };
+
   const handleManageAllocations = (item: any) => {
     setSelectedTenant({
       tenant_id: item.tenant_id || item.staff_id,
@@ -1416,13 +1343,13 @@ const StaffTenants = () => {
     setIsVehicleModalOpen(true);
   };
 
-  // Handlers for Staff
   const handleAddStaff = () => {
     setSelectedStaff(null);
     setIsStaffModalOpen(true);
   };
-  const handleEditStaff = (staff: Staff) => {
-    setSelectedStaff(staff);
+
+  const handleEditStaff = (staffItem: Staff) => {
+    setSelectedStaff(staffItem);
     setIsStaffModalOpen(true);
   };
 
@@ -1433,7 +1360,6 @@ const StaffTenants = () => {
       const url = selectedStaff
         ? `${API_BASE}/${selectedStaff.staff_id}`
         : `${API_BASE}/`;
-
       const response = await fetch(url, {
         method: selectedStaff ? "PUT" : "POST",
         headers: {
@@ -1443,21 +1369,16 @@ const StaffTenants = () => {
         body: JSON.stringify(staffData),
       });
       const data = await response.json();
-
       if (data.success) {
         await fetchStaff();
         setIsStaffModalOpen(false);
         showNotification(
           selectedStaff ? "Staff Updated" : "Staff Created",
           data.message || "Saved successfully",
-          "success",
+          "success"
         );
       } else {
-        showNotification(
-          "Error",
-          data.message || "Failed to save staff",
-          "error",
-        );
+        showNotification("Error", data.message || "Failed to save staff", "error");
       }
     } catch (error) {
       showNotification("Error", "An error occurred while saving", "error");
@@ -1466,13 +1387,13 @@ const StaffTenants = () => {
     }
   };
 
-  // Handlers for Tenants
   const handleAddTenant = () => {
     setSelectedTenant(null);
     setIsTenantModalOpen(true);
   };
-  const handleEditTenant = (tenant: Tenant) => {
-    setSelectedTenant(tenant);
+
+  const handleEditTenant = (tenantItem: Tenant) => {
+    setSelectedTenant(tenantItem);
     setIsTenantModalOpen(true);
   };
 
@@ -1483,7 +1404,6 @@ const StaffTenants = () => {
       const url = selectedTenant
         ? `${API_BASE}/${selectedTenant.tenant_id}`
         : `${API_BASE}/`;
-
       const response = await fetch(url, {
         method: selectedTenant ? "PUT" : "POST",
         headers: {
@@ -1493,21 +1413,16 @@ const StaffTenants = () => {
         body: JSON.stringify(tenantData),
       });
       const data = await response.json();
-
       if (data.success) {
         await fetchTenants();
         setIsTenantModalOpen(false);
         showNotification(
           selectedTenant ? "Tenant Updated" : "Tenant Created",
           data.message || "Saved successfully",
-          "success",
+          "success"
         );
       } else {
-        showNotification(
-          "Error",
-          data.message || "Failed to save tenant",
-          "error",
-        );
+        showNotification("Error", data.message || "Failed to save tenant", "error");
       }
     } catch (error) {
       showNotification("Error", "An error occurred while saving", "error");
@@ -1516,13 +1431,13 @@ const StaffTenants = () => {
     }
   };
 
-  // Handlers for Contracts
   const handleAddContract = () => {
     setSelectedContract(null);
     setIsContractModalOpen(true);
   };
-  const handleEditContract = (contract: Contract) => {
-    setSelectedContract(contract);
+
+  const handleEditContract = (contractItem: Contract) => {
+    setSelectedContract(contractItem);
     setIsContractModalOpen(true);
   };
 
@@ -1533,7 +1448,6 @@ const StaffTenants = () => {
       const url = selectedContract
         ? `${API_BASE}/contracts/${selectedContract.contract_id}`
         : `${API_BASE}/contracts`;
-
       const response = await fetch(url, {
         method: selectedContract ? "PUT" : "POST",
         headers: {
@@ -1543,21 +1457,16 @@ const StaffTenants = () => {
         body: JSON.stringify(contractData),
       });
       const data = await response.json();
-
       if (data.success) {
         await fetchContracts();
         setIsContractModalOpen(false);
         showNotification(
           selectedContract ? "Contract Updated" : "Contract Created",
           data.message || "Saved successfully",
-          "success",
+          "success"
         );
       } else {
-        showNotification(
-          "Error",
-          data.message || "Failed to save contract",
-          "error",
-        );
+        showNotification("Error", data.message || "Failed to save contract", "error");
       }
     } catch (error) {
       showNotification("Error", "An error occurred while saving", "error");
@@ -1565,6 +1474,8 @@ const StaffTenants = () => {
       setModalLoading(false);
     }
   };
+
+  const currentData = getCurrentData();
 
   return (
     <Layout>
@@ -1574,21 +1485,15 @@ const StaffTenants = () => {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-xs text-gray-500">Active Staff</p>
-              <p className="text-2xl font-bold text-gray-800">
-                {stats.active_staff}
-              </p>
+              <p className="text-2xl font-bold text-gray-800">{stats.active_staff}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-xs text-gray-500">Active Tenants</p>
-              <p className="text-2xl font-bold text-gray-800">
-                {stats.active_tenants}
-              </p>
+              <p className="text-2xl font-bold text-gray-800">{stats.active_tenants}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-xs text-gray-500">Active Contracts</p>
-              <p className="text-2xl font-bold text-gray-800">
-                {stats.active_contracts}
-              </p>
+              <p className="text-2xl font-bold text-gray-800">{stats.active_contracts}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-xs text-gray-500">Monthly Revenue</p>
@@ -1598,15 +1503,11 @@ const StaffTenants = () => {
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-xs text-gray-500">Expiring Soon</p>
-              <p className="text-2xl font-bold text-amber-600">
-                {stats.expiring_soon}
-              </p>
+              <p className="text-2xl font-bold text-amber-600">{stats.expiring_soon}</p>
             </div>
             <div className="bg-white rounded-xl border border-gray-200 p-4">
               <p className="text-xs text-gray-500">Verified Staff</p>
-              <p className="text-2xl font-bold text-green-600">
-                {stats.verified_staff}
-              </p>
+              <p className="text-2xl font-bold text-green-600">{stats.verified_staff}</p>
             </div>
           </div>
 
@@ -1615,19 +1516,31 @@ const StaffTenants = () => {
             <div className="flex gap-1 bg-slate-100 p-1.5 rounded-2xl w-fit border border-slate-200">
               <button
                 onClick={() => setActiveTab("staff")}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === "staff" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+                  activeTab === "staff"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
               >
                 <Users size={18} /> Staff
               </button>
               <button
                 onClick={() => setActiveTab("tenants")}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === "tenants" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+                  activeTab === "tenants"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
               >
                 <Building2 size={18} /> Tenants
               </button>
               <button
                 onClick={() => setActiveTab("contracts")}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === "contracts" ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+                  activeTab === "contracts"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
               >
                 <FileText size={18} /> Contracts
               </button>
@@ -1646,18 +1559,15 @@ const StaffTenants = () => {
               {activeTab === "staff"
                 ? "Staff Member"
                 : activeTab === "tenants"
-                  ? "Tenant"
-                  : "Contract"}
+                ? "Tenant"
+                : "Contract"}
             </button>
           </div>
 
           {/* Search Bar */}
           <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-6">
             <div className="relative">
-              <Search
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                size={20}
-              />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
               <input
                 type="text"
                 value={searchQuery}
@@ -1676,262 +1586,312 @@ const StaffTenants = () => {
                 <p className="text-gray-500">Loading data...</p>
               </div>
             ) : (
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr>
-                    {activeTab === "contracts" ? (
-                      <>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Tenant / Dept
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Start Date
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          End Date
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Monthly Rate
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Slots
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Status
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Actions
-                        </th>
-                      </>
-                    ) : activeTab === "staff" ? (
-                      <>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Name
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Email
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Status
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">
-                          Actions
-                        </th>
-                      </>
-                    ) : (
-                      <>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Tenant Name
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Type
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Billing Email
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Status
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                          Contracts
-                        </th>
-                        <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">
-                          Actions
-                        </th>
-                      </>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {activeTab === "contracts" ? (
-                    contracts.length > 0 ? (
-                      contracts.map((contract) => (
-                        <tr
-                          key={`contract-${contract.contract_id}`}
-                          className="hover:bg-slate-50/50 transition-colors"
-                        >
-                          <td className="px-6 py-5">
-                            <div>
-                              <p className="font-bold text-slate-900">
-                                {contract.tenant_name}
-                              </p>
-                              <p className="text-xs text-slate-400">
-                                {contract.tenant_type}
-                              </p>
-                            </div>
-                          </td>
-                          <td className="px-6 py-5 text-sm text-slate-600">
-                            {new Date(contract.start_date).toLocaleDateString()}
-                          </td>
-                          <td className="px-6 py-5 text-sm text-slate-600">
-                            {new Date(contract.end_date).toLocaleDateString()}
-                          </td>
-                          <td className="px-6 py-5 font-bold text-slate-700">
-                            ₱
-                            {parseFloat(
-                              contract.monthly_rate.toString(),
-                            ).toLocaleString()}
-                            .00
-                          </td>
-                          <td className="px-6 py-5 text-sm text-slate-600">
-                            {contract.max_slots} slots
-                          </td>
-                          <td className="px-6 py-5">
-                            <span
-                              className={`px-3 py-1 text-[10px] font-black rounded-full uppercase ${contract.computed_status === "Active" ? "bg-emerald-50 text-emerald-600" : contract.computed_status === "Expiring" ? "bg-amber-50 text-amber-600" : "bg-slate-50 text-slate-600"}`}
-                            >
-                              {contract.computed_status || contract.status}
-                            </span>
-                          </td>
-                          <td className="px-6 py-5">
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => handleEditContract(contract)}
-                                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                                title="Edit contract"
-                              >
-                                <Edit2 className="w-4 h-4 text-slate-400" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={7}
-                          className="px-6 py-12 text-center text-slate-400"
-                        >
-                          No contracts found
-                        </td>
-                      </tr>
-                    )
-                  ) : activeTab === "staff" ? (
-                    staff.length > 0 ? (
-                      staff.map((member) => (
-                        <tr
-                          key={`staff-${member.staff_id}`}
-                          className="hover:bg-slate-50/50 transition-colors"
-                        >
-                          <td className="px-6 py-5 font-bold text-slate-900">
-                            {member.name}
-                          </td>
-                          <td className="px-6 py-5 text-sm text-slate-600">
-                            {member.email || "—"}
-                          </td>
-                          <td className="px-6 py-5">
-                            <span
-                              className={`px-2 py-1 rounded-full text-xs font-bold ${member.status === "Active" ? "bg-green-50 text-green-600" : member.status === "Suspended" ? "bg-amber-50 text-amber-600" : "bg-slate-50 text-slate-600"}`}
-                            >
-                              {member.status}
-                            </span>
-                          </td>
-                          <td className="px-6 py-5">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => handleManageVehicles(member)}
-                                className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-purple-600"
-                                title="Manage Vehicles"
-                              >
-                                <Car className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleManageAllocations(member)}
-                                className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-amber-600"
-                                title="Assign Parking Bays"
-                              >
-                                <MapPin className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleEditStaff(member)}
-                                className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-blue-600"
-                                title="Edit Staff"
-                              >
-                                <Edit2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={4}
-                          className="px-6 py-12 text-center text-slate-400"
-                        >
-                          No staff members found
-                        </td>
-                      </tr>
-                    )
-                  ) : tenants.length > 0 ? (
-                    tenants.map((tenant) => (
-                      <tr
-                        key={`tenant-${tenant.tenant_id}`}
-                        className="hover:bg-slate-50/50 transition-colors"
-                      >
-                        <td className="px-6 py-5 font-bold text-slate-900">
-                          {tenant.name}
-                        </td>
-                        <td className="px-6 py-5 text-sm text-slate-600">
-                          {tenant.tenant_type}
-                        </td>
-                        <td className="px-6 py-5 text-sm text-slate-600">
-                          {tenant.billing_email || "—"}
-                        </td>
-                        <td className="px-6 py-5">
-                          <span
-                            className={`px-2 py-1 rounded-full text-xs font-bold ${tenant.status === "Active" ? "bg-green-50 text-green-600" : tenant.status === "Suspended" ? "bg-amber-50 text-amber-600" : "bg-slate-50 text-slate-600"}`}
-                          >
-                            {tenant.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-5 text-sm text-slate-600">
-                          {tenant.contract_count || 0} active
-                        </td>
-                        <td className="px-6 py-5">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => handleManageVehicles(tenant)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-purple-600"
-                              title="Manage Vehicles"
-                            >
-                              <Car className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleManageAllocations(tenant)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-amber-600"
-                              title="Assign Parking Bays"
-                            >
-                              <MapPin className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleEditTenant(tenant)}
-                              className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-blue-600"
-                              title="Edit Tenant"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
+              <>
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      <td
-                        colSpan={6}
-                        className="px-6 py-12 text-center text-slate-400"
-                      >
-                        No tenants found
-                      </td>
+                      {activeTab === "contracts" ? (
+                        <>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Tenant / Dept
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Start Date
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            End Date
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Monthly Rate
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Slots
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Status
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Actions
+                          </th>
+                        </>
+                      ) : activeTab === "staff" ? (
+                        <>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Name
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Email
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Status
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">
+                            Actions
+                          </th>
+                        </>
+                      ) : (
+                        <>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Tenant Name
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Type
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Billing Email
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Status
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Contracts
+                          </th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">
+                            Actions
+                          </th>
+                        </>
+                      )}
                     </tr>
-                  )}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {currentData.length > 0 ? (
+                      currentData.map((item) => {
+                        if (activeTab === "contracts") {
+                          const c = item as Contract;
+                          return (
+                            <tr key={`contract-${c.contract_id}`} className="hover:bg-slate-50/50 transition-colors">
+                              <td className="px-6 py-5">
+                                <div>
+                                  <p className="font-bold text-slate-900">{c.tenant_name}</p>
+                                  <p className="text-xs text-slate-400">{c.tenant_type}</p>
+                                </div>
+                              </td>
+                              <td className="px-6 py-5 text-sm text-slate-600">
+                                {new Date(c.start_date).toLocaleDateString()}
+                              </td>
+                              <td className="px-6 py-5 text-sm text-slate-600">
+                                {new Date(c.end_date).toLocaleDateString()}
+                              </td>
+                              <td className="px-6 py-5 font-bold text-slate-700">
+                                ₱{parseFloat(c.monthly_rate.toString()).toLocaleString()}.00
+                              </td>
+                              <td className="px-6 py-5 text-sm text-slate-600">
+                                {c.max_slots} slots
+                              </td>
+                              <td className="px-6 py-5">
+                                <span
+                                  className={`px-3 py-1 text-[10px] font-black rounded-full uppercase ${
+                                    c.computed_status === "Active"
+                                      ? "bg-emerald-50 text-emerald-600"
+                                      : c.computed_status === "Expiring"
+                                      ? "bg-amber-50 text-amber-600"
+                                      : "bg-slate-50 text-slate-600"
+                                  }`}
+                                >
+                                  {c.computed_status || c.status}
+                                </span>
+                              </td>
+                              <td className="px-6 py-5">
+                                <button
+                                  onClick={() => handleEditContract(c)}
+                                  className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                                  title="Edit contract"
+                                >
+                                  <Edit2 className="w-4 h-4 text-slate-400" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        } else if (activeTab === "staff") {
+                          const s = item as Staff;
+                          return (
+                            <tr key={`staff-${s.staff_id}`} className="hover:bg-slate-50/50 transition-colors">
+                              <td className="px-6 py-5 font-bold text-slate-900">{s.name}</td>
+                              <td className="px-6 py-5 text-sm text-slate-600">
+                                {s.email || "—"}
+                              </td>
+                              <td className="px-6 py-5">
+                                <span
+                                  className={`px-2 py-1 rounded-full text-xs font-bold ${
+                                    s.status === "Active"
+                                      ? "bg-green-50 text-green-600"
+                                      : s.status === "Suspended"
+                                      ? "bg-amber-50 text-amber-600"
+                                      : "bg-slate-50 text-slate-600"
+                                  }`}
+                                >
+                                  {s.status}
+                                </span>
+                              </td>
+                              <td className="px-6 py-5">
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    onClick={() => handleManageVehicles(s)}
+                                    className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-purple-600"
+                                    title="Manage Vehicles"
+                                  >
+                                    <Car className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleManageAllocations(s)}
+                                    className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-amber-600"
+                                    title="Assign Parking Bays"
+                                  >
+                                    <MapPin className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleEditStaff(s)}
+                                    className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-blue-600"
+                                    title="Edit Staff"
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        } else {
+                          const t = item as Tenant;
+                          return (
+                            <tr key={`tenant-${t.tenant_id}`} className="hover:bg-slate-50/50 transition-colors">
+                              <td className="px-6 py-5 font-bold text-slate-900">{t.name}</td>
+                              <td className="px-6 py-5 text-sm text-slate-600">{t.tenant_type}</td>
+                              <td className="px-6 py-5 text-sm text-slate-600">
+                                {t.billing_email || "—"}
+                              </td>
+                              <td className="px-6 py-5">
+                                <span
+                                  className={`px-2 py-1 rounded-full text-xs font-bold ${
+                                    t.status === "Active"
+                                      ? "bg-green-50 text-green-600"
+                                      : t.status === "Suspended"
+                                      ? "bg-amber-50 text-amber-600"
+                                      : "bg-slate-50 text-slate-600"
+                                  }`}
+                                >
+                                  {t.status}
+                                </span>
+                              </td>
+                              <td className="px-6 py-5 text-sm text-slate-600">
+                                {t.contract_count || 0} active
+                              </td>
+                              <td className="px-6 py-5">
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    onClick={() => handleManageVehicles(t)}
+                                    className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-purple-600"
+                                    title="Manage Vehicles"
+                                  >
+                                    <Car className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleManageAllocations(t)}
+                                    className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-amber-600"
+                                    title="Assign Parking Bays"
+                                  >
+                                    <MapPin className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleEditTenant(t)}
+                                    className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-blue-600"
+                                    title="Edit Tenant"
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        }
+                      })
+                    ) : (
+                      <tr>
+                        <td
+                          colSpan={activeTab === "contracts" ? 7 : 6}
+                          className="px-6 py-12 text-center text-slate-400"
+                        >
+                          No {activeTab} found
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+
+                {/* Pagination */}
+                {totalItems > 0 && (
+                  <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 px-6 py-4 bg-slate-50">
+                    <div className="flex items-center gap-4 text-sm text-slate-600 mb-4 sm:mb-0">
+                      <span>Show</span>
+                      <select
+                        value={itemsPerPage}
+                        onChange={(e) => {
+                          setItemsPerPage(Number(e.target.value));
+                          setCurrentPage(1);
+                        }}
+                        className="border border-slate-300 rounded-lg px-3 py-1.5 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      >
+                        <option value={10}>10</option>
+                        <option value={25}>25</option>
+                        <option value={50}>50</option>
+                      </select>
+                      <span>entries</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handlePageChange(currentPage - 1)}
+                        disabled={currentPage === 1}
+                        className="flex items-center gap-1 px-4 py-2 text-sm font-medium rounded-xl border border-slate-300 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <ChevronLeft size={18} />
+                        Previous
+                      </button>
+
+                      <div className="flex items-center gap-1 px-2">
+                        {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                          let pageNum = i + 1;
+                          if (totalPages > 5 && currentPage > 3) {
+                            pageNum = currentPage - 2 + i;
+                            if (pageNum > totalPages) pageNum = totalPages - 4 + i;
+                          }
+                          return (
+                            <button
+                              key={pageNum}
+                              onClick={() => handlePageChange(pageNum)}
+                              className={`w-9 h-9 rounded-xl text-sm font-medium transition-all ${
+                                currentPage === pageNum
+                                  ? "bg-blue-600 text-white shadow-sm"
+                                  : "hover:bg-slate-100 text-slate-700"
+                              }`}
+                            >
+                              {pageNum}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        onClick={() => handlePageChange(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                        className="flex items-center gap-1 px-4 py-2 text-sm font-medium rounded-xl border border-slate-300 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        Next
+                        <ChevronRight size={18} />
+                      </button>
+                    </div>
+
+                    <div className="text-sm text-slate-500 mt-4 sm:mt-0">
+                      Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
+                      {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} entries
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
 
-        {/* --- MODALS --- */}
+        {/* Modals */}
         <StaffModal
           isOpen={isStaffModalOpen}
           onClose={() => setIsStaffModalOpen(false)}
@@ -1943,7 +1903,7 @@ const StaffTenants = () => {
           isOpen={isTenantModalOpen}
           onClose={() => setIsTenantModalOpen(false)}
           onSave={handleSaveTenant}
-          tenant={selectedTenant as Tenant}
+          tenant={selectedTenant}
           loading={modalLoading}
         />
         <ContractModal
@@ -1954,21 +1914,16 @@ const StaffTenants = () => {
           tenants={tenants}
           loading={modalLoading}
         />
-
-        {/* Visual Map Assigner */}
         <TenantMapAssigner
           isOpen={isAllocationModalOpen}
           onClose={() => setIsAllocationModalOpen(false)}
           tenant={selectedTenant as Tenant}
         />
-
-        {/* Vehicle Plate Assigner */}
         <VehicleManagerModal
           isOpen={isVehicleModalOpen}
           onClose={() => setIsVehicleModalOpen(false)}
           tenant={selectedTenant as Tenant}
         />
-
         <NotificationModal
           isOpen={notification.isOpen}
           onClose={() => setNotification({ ...notification, isOpen: false })}
