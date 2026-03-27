@@ -317,12 +317,13 @@ const RoleManagement = () => {
 
   const [roles, setRoles] = useState<Role[]>([]);
 
-  // FULL COMPREHENSIVE MODULE LIST MAPPED FROM authMiddleware.js
+  // FULL COMPREHENSIVE MODULE LIST MAPPED FROM authmiddleware.js
   const [modules] = useState<Module[]>([
       {
         id: 'dashboard', name: 'Dashboard & Analytics', icon: <Eye className="w-5 h-5 text-black" />,
         permissions: [
-          { id: 'view_dashboard', name: 'View Dashboard', module: 'dashboard', description: 'Access dashboard overview and live map data.' },
+          // UPDATED: Added "view live parked vehicles" visibility
+          { id: 'view_dashboard', name: 'View Dashboard', module: 'dashboard', description: 'Access dashboard overview, live map data, and view live parked vehicles.' },
           { id: 'view_stats', name: 'View System Stats', module: 'dashboard', description: 'Access system audit logs and detailed statistics.' }
         ]
       },
@@ -343,7 +344,8 @@ const RoleManagement = () => {
         id: 'gate_ops', name: 'Gate Operations', icon: <Key className="w-5 h-5 text-black" />,
         permissions: [
           { id: 'process_checkin', name: 'Process Check-In', module: 'gate_ops', description: 'Perform manual check-in and manage reservations.' },
-          { id: 'process_checkout', name: 'Process Check-Out', module: 'gate_ops', description: 'View parked vehicles and initiate check-out.' },
+          // UPDATED: Focused purely on the checkout initiation/action
+          { id: 'process_checkout', name: 'Process Check-Out', module: 'gate_ops', description: 'Initiate and process vehicle check-outs.' },
           { id: 'process_payment', name: 'Process Payments', module: 'gate_ops', description: 'Collect fees and finalize check-outs.' }
         ]
       },

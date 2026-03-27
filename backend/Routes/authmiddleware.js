@@ -32,11 +32,17 @@ const permissionMap = {
     // CHECK-IN & CHECK-OUT & AI
     // ====================================
     'POST /api/event': 'process_checkin',            // Manual check-in
+    'GET /api/active-status': 'process_checkin',     // Checking if car is parked
     'POST /api/ai/entry': 'process_checkin',         // AI auto check-in
     'GET /api/vehicles': 'process_checkin',          // Plate lookup
-    'GET /api/vehicle-types': 'process_checkin',     // Type lookup for dropdowns
     
-    'GET /api/checkout/parked-vehicles': 'process_checkout', 
+    // Vehicle types dropdowns (everyone needs to read them, but only map managers can edit them)
+    'GET /api/vehicle-types': 'view_dashboard',     
+    'POST /api/vehicle-types': 'manage_map',        
+    'PATCH /api/vehicle-types': 'manage_map',       
+    'DELETE /api/vehicle-types': 'manage_map',      
+    
+    'GET /api/checkout/parked-vehicles': 'view_dashboard', 
     'POST /api/checkout/process': 'process_payment', 
 
     // ====================================
@@ -48,7 +54,8 @@ const permissionMap = {
     // RESERVATIONS
     // ====================================
     'GET /api/reservations': 'process_checkin',
-    'POST /api/reservations/create': 'process_checkin',
+    'POST /api/reservations': 'process_checkin',
+    'PATCH /api/reservations': 'process_checkin',   // Covers Cancel, Update, and Restore
     'DELETE /api/reservations': 'process_checkin',
 
     // ====================================
@@ -59,35 +66,26 @@ const permissionMap = {
     'GET /api/parking-spaces': 'view_dashboard',
     
     // Modifying the map requires admin-level map management
-    'POST /api/parking-map/spaces/layout': 'manage_map',
+    'POST /api/parking-map': 'manage_map',
     'POST /api/parking-spaces': 'manage_map',
     'PUT /api/parking-spaces': 'manage_map',
     
-    // Facility Management Routes
-    'GET /api/facility/lots': 'manage_map',
-    'POST /api/facility/lots': 'manage_map',
-    'PUT /api/facility/lots': 'manage_map',
-
-    'GET /api/facility/zones': 'manage_map',
-    'POST /api/facility/zones': 'manage_map',
-    'PUT /api/facility/zones': 'manage_map',
-
-    'GET /api/facility/spaces': 'manage_map',
-    'POST /api/facility/spaces': 'manage_map', 
-    'PUT /api/facility/spaces': 'manage_map',
-    'POST /api/facility/spaces/bulk-append': 'manage_map',
+    // Facility Management Routes (Lots, Zones, Spaces bulk editing)
+    'GET /api/facility': 'manage_map',
+    'POST /api/facility': 'manage_map',
+    'PUT /api/facility': 'manage_map',
 
     // ====================================
     // FINANCIALS & REPORTS
     // ====================================
     'GET /api/reports': 'view_reports',
-    'GET /api/financial': 'view_reports',
-    'POST /api/financial': 'process_payment', // Generating/Saving Invoices
+    'GET /api/financial': 'view_reports',          // Covers daily-revenue, peak-hours, etc.
+    'POST /api/financial': 'process_payment',      // Covers Invoice Creation & Payments
 
     // ====================================
     // RATES MANAGEMENT
     // ====================================
-    'GET /api/rates': 'view_dashboard', // Everyone needs to be able to fetch rates
+    'GET /api/rates': 'view_dashboard',            // Everyone needs to be able to fetch rates to calculate fees
     'POST /api/rates': 'manage_rates',
     'PUT /api/rates': 'manage_rates',
 
@@ -95,7 +93,7 @@ const permissionMap = {
     // TENANTS & STAFF (Hospital Management)
     // ====================================
     'GET /api/staff-tenants': 'view_users',
-    'POST /api/staff-tenants': 'edit_user', // Adding staff/contracts
+    'POST /api/staff-tenants': 'edit_user',        // Adding staff/contracts
     'PUT /api/staff-tenants': 'edit_user',
     'DELETE /api/staff-tenants': 'delete_user',
 
@@ -105,7 +103,7 @@ const permissionMap = {
     'GET /api/user': 'view_users',
     'POST /api/user': 'create_user',
     'PUT /api/user': 'edit_user',
-    'PATCH /api/user': 'edit_user',       // Toggle status
+    'PATCH /api/user': 'edit_user',               // Covers toggling Active/Inactive status
     'DELETE /api/user': 'delete_user',
 
     // ====================================
