@@ -18,6 +18,8 @@ const iconFor = (type: string) => {
   if (type === 'RESERVATION') return <Clock size={18} />;
   if (type === 'PARKING_4_HOURS' || type === 'OVERNIGHT') return <AlertTriangle size={18} />;
   if (type === 'PAYMENT_MONTHLY') return <CreditCard size={18} />;
+  if (type === 'CONTRACT_START') return <Clock size={18} />;
+  if (type === 'CONTRACT_END') return <AlertTriangle size={18} />;
   return <Bell size={18} />;
 };
 
@@ -43,7 +45,9 @@ export default function NotificationsPage() {
       RESERVATION: 'Upcoming Reservation',
       PARKING_4_HOURS: 'Extended Parking Duration',
       PAYMENT_MONTHLY: 'Outstanding Invoice',
-      OVERNIGHT: 'Overnight Parking Alert'
+      OVERNIGHT: 'Overnight Parking Alert',
+      CONTRACT_START: 'Contract Starting Soon',
+      CONTRACT_END: 'Contract Status Alert'
     };
     return map[n.type] || n.type.replace(/_/g, ' ');
   };

@@ -6,9 +6,9 @@ import PageWrapper from '../../components/PageWrapper';
 import {
   Calendar as CalendarIcon, Clock, Car, Motorbike, Van, Truck,
   MapPin, User, Hash, ShieldCheck, AlertCircle, Loader2, Edit2, Trash2,
-  Search, PlusCircle, ArrowLeft
+  Search, PlusCircle, ArrowLeft, Filter, XCircle
 } from 'lucide-react';
-import { format } from "date-fns";
+import { format, subDays, subMonths, subYears, isWithinInterval, parseISO, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ParkingGridView } from "../ParkingMap/ParkingGridView";
@@ -16,6 +16,16 @@ import { v4 as uuidv4 } from 'uuid';
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import Swal from "sweetalert2";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+
+type DateFilterType = 'all' | 'last7days' | 'thisMonth' | 'lastMonth' | 'thisYear' | 'lastYear' | 'custom';
 
 export default function Booking() {
 
@@ -35,6 +45,15 @@ export default function Booking() {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | 'Active' | 'Completed' | 'Cancelled'>('all');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+
+  // --- DATE FILTER STATE ---
+  const [dateFilterType, setDateFilterType] = useState<DateFilterType>('all');
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
+
+  // --- PAGINATION STATE ---
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   // === MULTI-BOOKING STATES ===
   const [bookings, setBookings] = useState<any[]>([]);
@@ -111,6 +130,61 @@ export default function Booking() {
       }
     } catch (err) {
       console.error("Map Load Error:", err);
+    }
+  };
+
+  // --- RESET FILTERS FUNCTION ---
+  const resetFilters = () => {
+    setSearchTerm('');
+    setActiveFilter('all');
+    setDateFilterType('all');
+    setCustomStartDate('');
+    setCustomEndDate('');
+    setCurrentPage(1);
+  };
+
+  // --- DATE FILTER HELPER FUNCTIONS ---
+  const getDateRange = (type: DateFilterType): { start: Date | null; end: Date | null } => {
+    const now = new Date();
+    const today = startOfDay(now);
+
+    switch (type) {
+      case 'last7days':
+        return { start: subDays(now, 7), end: now };
+      case 'thisMonth':
+        return {
+          start: startOfDay(new Date(now.getFullYear(), now.getMonth(), 1)),
+          end: now
+        };
+      case 'lastMonth': {
+        const lastMonth = subMonths(now, 1);
+        return {
+          start: startOfDay(new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)),
+          end: endOfDay(new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0))
+        };
+      }
+      case 'thisYear':
+        return {
+          start: startOfDay(new Date(now.getFullYear(), 0, 1)),
+          end: now
+        };
+      case 'lastYear': {
+        const lastYear = subYears(now, 1);
+        return {
+          start: startOfDay(new Date(lastYear.getFullYear(), 0, 1)),
+          end: endOfDay(new Date(lastYear.getFullYear(), 11, 31))
+        };
+      }
+      case 'custom':
+        if (customStartDate && customEndDate) {
+          return {
+            start: startOfDay(parseISO(customStartDate)),
+            end: endOfDay(parseISO(customEndDate))
+          };
+        }
+        return { start: null, end: null };
+      default:
+        return { start: null, end: null };
     }
   };
 
@@ -198,7 +272,7 @@ export default function Booking() {
 
     setTimeout(() => setToast(null), 4000);
   };
-  
+
   const showUndoToast = (id: number) => {
     let undoTimeout = setTimeout(() => {
       // final commit after 10 sec
@@ -244,6 +318,7 @@ export default function Booking() {
       }
     });
   };
+
   useEffect(() => {
     fetchReservations();
     fetchMapData();
@@ -367,15 +442,48 @@ export default function Booking() {
     }
   };
 
+  // --- FILTERED RESERVATIONS WITH DATE FILTER ---
   const filteredReservations = useMemo(() => {
-    return reservations.filter(r => {
-      const plate = r.plateNumber?.toLowerCase() || "";
-      const name = r.name?.toLowerCase() || "";
-      const matchesSearch = plate.includes(searchTerm.toLowerCase()) || name.includes(searchTerm.toLowerCase());
-      const matchesFilter = activeFilter === 'all' || r.status === activeFilter;
-      return matchesSearch && matchesFilter;
-    });
-  }, [reservations, searchTerm, activeFilter]);
+    let filtered = [...reservations];
+
+    // Apply status filter
+    if (activeFilter !== 'all') {
+      filtered = filtered.filter(r => r.status === activeFilter);
+    }
+
+    // Apply search filter
+    if (searchTerm) {
+      filtered = filtered.filter(r => {
+        const plate = r.plateNumber?.toLowerCase() || "";
+        const name = r.name?.toLowerCase() || "";
+        return plate.includes(searchTerm.toLowerCase()) || name.includes(searchTerm.toLowerCase());
+      });
+    }
+
+    // Apply date filter
+    const dateRange = getDateRange(dateFilterType);
+    if (dateRange.start && dateRange.end) {
+      filtered = filtered.filter(r => {
+        const bookingDate = parseISO(r.startDate || r.start_at);
+        return isWithinInterval(bookingDate, { start: dateRange.start!, end: dateRange.end! });
+      });
+    }
+
+    return filtered;
+  }, [reservations, searchTerm, activeFilter, dateFilterType, customStartDate, customEndDate]);
+
+  // --- PAGINATION CALCULATIONS ---
+  const totalPages = Math.ceil(filteredReservations.length / itemsPerPage);
+  const paginatedReservations = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredReservations.slice(startIndex, endIndex);
+  }, [filteredReservations, currentPage]);
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, activeFilter, dateFilterType, customStartDate, customEndDate]);
 
   const getStatusBadge = (status: string) => {
     const map: any = {
@@ -427,11 +535,12 @@ export default function Booking() {
   return (
     <Layout>
       <PageWrapper>
-        {/* Toolbar + Reservation List - Unchanged */}
+        {/* Toolbar + Reservation List */}
         <div className="flex flex-col gap-6">
           <div className="bg-white rounded-3xl shadow-xl border border-zinc-200 overflow-hidden flex flex-col">
             <div className="px-6 py-5 border-b bg-white flex flex-col gap-5">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                {/* Status Filters */}
                 <div className="flex bg-zinc-100 rounded-2xl p-1.5 gap-1.5 w-fit shadow-inner">
                   {['all', 'Active', 'Completed', 'Cancelled'].map(f => (
                     <button key={f} onClick={() => setActiveFilter(f as any)}
@@ -443,12 +552,13 @@ export default function Booking() {
                   ))}
                 </div>
 
+                {/* Search and New Booking Button */}
                 <div className="flex items-center gap-4">
                   <div className="relative w-full lg:w-72">
                     <Search className="absolute left-3.5 top-3 text-zinc-400" size={18} />
                     <input value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
                       className="w-full h-11 pl-11 py-2 border border-zinc-200 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all bg-zinc-50/50"
-                      placeholder="Search plate..." />
+                      placeholder="Search plate or name..." />
                   </div>
                   <Button onClick={() => {
                     setIsSelectingSlot(false);
@@ -466,72 +576,277 @@ export default function Booking() {
                   </Button>
                 </div>
               </div>
+
+              {/* DATE FILTER SECTION */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2 border-t border-zinc-100">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Filter size={16} className="text-zinc-400" />
+                  <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest">Date:</span>
+
+                  {(['all', 'last7days', 'thisMonth', 'lastMonth', 'thisYear', 'lastYear'] as DateFilterType[]).map((filter) => (
+                    <button
+                      key={filter}
+                      onClick={() => setDateFilterType(filter)}
+                      className={cn(
+                        "px-3 py-1.5 text-xs font-bold rounded-xl transition-all uppercase tracking-wider",
+                        dateFilterType === filter
+                          ? "bg-indigo-100 text-indigo-700 shadow-sm"
+                          : "text-zinc-500 hover:bg-zinc-100"
+                      )}
+                    >
+                      {filter === 'all' ? 'All Time' :
+                        filter === 'last7days' ? 'Last 7 Days' :
+                          filter === 'thisMonth' ? 'This Month' :
+                            filter === 'lastMonth' ? 'Last Month' :
+                              filter === 'thisYear' ? 'This Year' : 'Last Year'}
+                    </button>
+                  ))}
+                </div>
+
+                {/* CUSTOM DATE RANGE */}
+                {dateFilterType === 'custom' && (
+                  <div className="flex items-center gap-3 animate-in slide-in-from-left-2">
+                    <input
+                      type="date"
+                      value={customStartDate}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                      className="px-3 py-1.5 text-sm border border-zinc-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                      placeholder="Start Date"
+                    />
+                    <span className="text-zinc-400 text-sm">—</span>
+                    <input
+                      type="date"
+                      value={customEndDate}
+                      onChange={(e) => setCustomEndDate(e.target.value)}
+                      className="px-3 py-1.5 text-sm border border-zinc-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                      placeholder="End Date"
+                    />
+                    <button
+                      onClick={() => {
+                        if (customStartDate && customEndDate) {
+                          setDateFilterType('custom');
+                        }
+                      }}
+                      className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 transition-colors"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                )}
+
+                {/* RESET BUTTON */}
+                <button
+                  onClick={resetFilters}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                >
+                  <XCircle size={14} />
+                  Reset All
+                </button>
+              </div>
+
+              {/* ACTIVE FILTERS DISPLAY */}
+              {(activeFilter !== 'all' || searchTerm || dateFilterType !== 'all') && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-100">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Active filters:</span>
+                  {activeFilter !== 'all' && (
+                    <span className="px-2 py-1 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-full">
+                      Status: {activeFilter}
+                    </span>
+                  )}
+                  {searchTerm && (
+                    <span className="px-2 py-1 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-full">
+                      Search: {searchTerm}
+                    </span>
+                  )}
+                  {dateFilterType !== 'all' && dateFilterType !== 'custom' && (
+                    <span className="px-2 py-1 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-full">
+                      Date: {dateFilterType === 'last7days' ? 'Last 7 Days' :
+                        dateFilterType === 'thisMonth' ? 'This Month' :
+                          dateFilterType === 'lastMonth' ? 'Last Month' :
+                            dateFilterType === 'thisYear' ? 'This Year' : 'Last Year'}
+                    </span>
+                  )}
+                  {dateFilterType === 'custom' && customStartDate && customEndDate && (
+                    <span className="px-2 py-1 bg-indigo-50 text-indigo-600 text-[10px] font-bold rounded-full">
+                      Date: {format(parseISO(customStartDate), 'MMM dd')} - {format(parseISO(customEndDate), 'MMM dd, yyyy')}
+                    </span>
+                  )}
+                  <button onClick={resetFilters} className="text-[10px] text-red-500 hover:text-red-700 font-bold">
+                    Clear all
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Reservations List */}
-            <div className="p-4 bg-zinc-50/50 min-h-[500px]">
+            {/* Reservations List with Fixed Height Container */}
+            <div className="bg-zinc-50/50">
               {loading ? (
-                <div className="flex flex-col items-center justify-center py-32 gap-3 text-zinc-400 font-medium">
+                <div className="flex flex-col items-center justify-center py-32 gap-3 text-zinc-400 font-medium min-h-[500px]">
                   <Loader2 className="animate-spin text-indigo-500" size={32} />
                   <p className="animate-pulse">Fetching records...</p>
                 </div>
-              ) : filteredReservations.length === 0 ? (
-                <div className="text-center py-32 text-zinc-400 font-medium italic border-2 border-dashed border-zinc-200 rounded-3xl mx-4">
-                  No records found in this category.
-                </div>
               ) : (
-                <div className="space-y-3">
-                  {filteredReservations.map(r => (
-                    <div key={r.id} className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center justify-between hover:shadow-md transition-all group">
-                      <div className="flex items-center gap-4">
-                        <div className="bg-indigo-50 text-indigo-700 font-mono font-black px-4 py-2.5 rounded-xl border border-indigo-100 text-lg tracking-wider">
-                          {r.plateNumber}
-                        </div>
-                        <div>
-                          <p className="font-bold text-slate-800">{r.name || "Customer"}</p>
-                          <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{r.brand} {r.model} • {r.vehicleType}</p>
+                <>
+                  {/* Fixed Height Scrollable Container */}
+                  <div className="min-h-[500px] max-h-[600px] overflow-y-auto">
+                    {paginatedReservations.length === 0 ? (
+                      <div className="flex items-center justify-center min-h-[500px]">
+                        <div className="text-center py-32 text-zinc-400 font-medium italic border-2 border-dashed border-zinc-200 rounded-3xl mx-4 w-full">
+                          No records found for the selected filters.
                         </div>
                       </div>
-                      <div className="flex items-center gap-12">
-                        <div className="text-right hidden md:block">
-                          <p className="text-sm font-bold text-slate-700">{format(new Date(r.startDate || r.start_at), "MMM dd, yyyy")}</p>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase">{format(new Date(r.startDate || r.start_at), "hh:mm a")} ● {format(new Date(r.endDate || r.end_at), "hh:mm a")}</p>
-                        </div>
-                        <div className="text-right min-w-[140px]">
-                          <div className="px-3 py-2 rounded-xl w-[150px] flex flex-col justify-center items-end">
-                            <p className="text-xl font-black text-indigo-700 leading-none">
-                              {r.spaceCode}
-                            </p>
-                            <p className="text-[11px] font-bold text-indigo-500 uppercase tracking-wide truncate w-full text-right">
-                              {r.lotName}
-                            </p>
+                    ) : (
+                      <div className="space-y-3 p-4">
+                        {paginatedReservations.map(r => (
+                          <div key={r.id} className="bg-white p-5 rounded-2xl border border-zinc-200 flex items-center justify-between hover:shadow-md transition-all group">
+                            <div className="flex items-center gap-4">
+                              <div className="bg-indigo-50 text-indigo-700 font-mono font-black px-4 py-2.5 rounded-xl border border-indigo-100 text-lg tracking-wider">
+                                {r.plateNumber}
+                              </div>
+                              <div>
+                                <p className="font-bold text-slate-800">{r.name || "Customer"}</p>
+                                <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{r.brand} {r.model} • {r.vehicleType}</p>
+                                <p className="text-[10px] text-slate-400 mt-0.5">
+                                  {format(parseISO(r.startDate || r.start_at), "MMM dd, yyyy • hh:mm a")}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-12">
+                              <div className="text-right hidden md:block">
+                                <p className="text-sm font-bold text-slate-700">{format(new Date(r.startDate || r.start_at), "MMM dd, yyyy")}</p>
+                                <p className="text-[10px] text-slate-400 font-bold uppercase">{format(new Date(r.startDate || r.start_at), "hh:mm a")} ● {format(new Date(r.endDate || r.end_at), "hh:mm a")}</p>
+                              </div>
+                              <div className="text-right min-w-[140px]">
+                                <div className="px-3 py-2 rounded-xl w-[150px] flex flex-col justify-center items-end">
+                                  <p className="text-xl font-black text-indigo-700 leading-none">
+                                    {r.spaceCode}
+                                  </p>
+                                  <p className="text-[11px] font-bold text-indigo-500 uppercase tracking-wide truncate w-full text-right">
+                                    {r.lotName}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="w-24 text-center">{getStatusBadge(r.status)}</div>
+                              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button
+                                  onClick={() => openEditModal(r)}
+                                  className="p-2 rounded-lg hover:bg-indigo-50 text-slate-400 hover:text-indigo-600"
+                                >
+                                  <Edit2 size={16} />
+                                </button>
+                                <button
+                                  onClick={() => handleCancelReservation(r.id)}
+                                  className="p-2 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                        <div className="w-24 text-center">{getStatusBadge(r.status)}</div>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => openEditModal(r)}
-                            className="p-2 rounded-lg hover:bg-indigo-50 text-slate-400 hover:text-indigo-600"
-                          >
-                            <Edit2 size={16} />
-                          </button>
-                          <button
-                            onClick={() => handleCancelReservation(r.id)}
-                            className="p-2 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
+                        ))}
                       </div>
+                    )}
+                  </div>
+
+                  {/* STATIONARY PAGINATION - Always visible */}
+                  <div className="p-6 border-t border-slate-100 bg-slate-50/30">
+                    {totalPages > 1 ? (
+                      <Pagination>
+                        <PaginationContent>
+                          <PaginationItem>
+                            <PaginationPrevious
+                              href="#"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                if (currentPage > 1) setCurrentPage((p) => p - 1);
+                              }}
+                              className={
+                                currentPage === 1
+                                  ? "pointer-events-none opacity-50"
+                                  : "cursor-pointer"
+                              }
+                            />
+                          </PaginationItem>
+
+                          {[...Array(Math.min(totalPages, 7))].map((_, i) => {
+                            let pageNum;
+                            if (totalPages <= 7) {
+                              pageNum = i + 1;
+                            } else if (currentPage <= 4) {
+                              pageNum = i + 1;
+                              if (i === 6) pageNum = totalPages;
+                            } else if (currentPage >= totalPages - 3) {
+                              pageNum = totalPages - 6 + i;
+                            } else {
+                              pageNum = currentPage - 3 + i;
+                            }
+
+                            // Show ellipsis for large page numbers
+                            if (i === 5 && totalPages > 7 && currentPage <= 4) {
+                              return (
+                                <PaginationItem key="ellipsis1">
+                                  <span className="px-3 py-2">...</span>
+                                </PaginationItem>
+                              );
+                            }
+                            if (i === 1 && totalPages > 7 && currentPage >= totalPages - 3) {
+                              return (
+                                <PaginationItem key="ellipsis2">
+                                  <span className="px-3 py-2">...</span>
+                                </PaginationItem>
+                              );
+                            }
+
+                            return (
+                              <PaginationItem key={i}>
+                                <PaginationLink
+                                  href="#"
+                                  isActive={currentPage === pageNum}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    setCurrentPage(pageNum);
+                                  }}
+                                  className="cursor-pointer"
+                                >
+                                  {pageNum}
+                                </PaginationLink>
+                              </PaginationItem>
+                            );
+                          })}
+
+                          <PaginationItem>
+                            <PaginationNext
+                              href="#"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                if (currentPage < totalPages) setCurrentPage((p) => p + 1);
+                              }}
+                              className={
+                                currentPage === totalPages
+                                  ? "pointer-events-none opacity-50"
+                                  : "cursor-pointer"
+                              }
+                            />
+                          </PaginationItem>
+                        </PaginationContent>
+                      </Pagination>
+                    ) : (
+                      // Show empty div to maintain height when only one page
+                      <div className="h-10" />
+                    )}
+
+                    {/* Results count indicator */}
+                    <div className="text-center text-xs text-zinc-400 mt-3">
+                      Showing {paginatedReservations.length} of {filteredReservations.length} results
                     </div>
-                  ))}
-                </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
         </div>
 
-        {/* ====================== FINAL MODAL (Working Map + Restored Model Info) ====================== */}
+        {/* ====================== MODAL (New Booking) ====================== */}
         {showBookingModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/70 backdrop-blur-sm p-4">
             <div className={cn(
@@ -569,7 +884,7 @@ export default function Booking() {
                 </div>
               )}
 
-              {/* MAP VIEW - Working Version Restored */}
+              {/* MAP VIEW */}
               {isSelectingSlot ? (
                 <div className="flex-1 flex flex-col min-h-0 bg-slate-50">
                   <div className="flex overflow-x-auto bg-white border-b border-slate-200 shrink-0 custom-scroll z-10">
@@ -578,8 +893,8 @@ export default function Booking() {
                         key={lot.lot_id}
                         onClick={() => setActiveLotTab(lot.lot_id)}
                         className={`px-8 py-5 font-black text-xs uppercase tracking-widest transition-all border-b-4 flex-shrink-0
-                          ${activeLotTab === lot.lot_id 
-                            ? 'border-indigo-600 text-indigo-600 bg-indigo-50/50' 
+                          ${activeLotTab === lot.lot_id
+                            ? 'border-indigo-600 text-indigo-600 bg-indigo-50/50'
                             : 'border-transparent text-slate-400 hover:text-slate-700'
                           }`}
                       >
@@ -608,13 +923,11 @@ export default function Booking() {
                   </div>
                 </div>
               ) : (
-                /* MAIN FORM - with restored Model Info */
+                /* MAIN FORM */
                 <div className="flex-1 overflow-y-auto px-8 py-6 space-y-8">
-
-                  {/* Vehicle Info Section with Model Details */}
+                  {/* Vehicle Info Section */}
                   <div>
                     <h3 className="font-bold mb-4">Vehicle Information</h3>
-
                     <div className="grid grid-cols-2 gap-4 mb-6">
                       <div className="space-y-1.5">
                         <label className="text-[10px] font-black text-zinc-400 uppercase tracking-widest ml-1">Plate Number</label>
@@ -675,7 +988,7 @@ export default function Booking() {
                       </div>
                     </div>
 
-                    {/* Brand, Model, Color - Restored from old version */}
+                    {/* Brand, Model, Color */}
                     <div className="grid grid-cols-3 gap-3">
                       <input
                         value={vehicleInfo.brand}
@@ -763,21 +1076,18 @@ export default function Booking() {
                       {bookings.map((b) => (
                         <div key={b.id} className="bg-white border rounded-xl p-4 flex items-center gap-4">
                           <span className="w-28 font-medium text-indigo-600">{b.startDate}</span>
-
                           <input
                             type="time"
                             value={b.startTime}
                             onChange={e => updateBooking(b.id, "startTime", e.target.value)}
                             className="h-10 border rounded-lg px-3"
                           />
-
                           <input
                             type="time"
                             value={b.endTime}
                             onChange={e => updateBooking(b.id, "endTime", e.target.value)}
                             className="h-10 border rounded-lg px-3"
                           />
-
                           <button onClick={() => removeBookingRow(b.id)} className="text-rose-500 hover:text-rose-700 ml-auto">
                             <Trash2 size={18} />
                           </button>
@@ -813,12 +1123,11 @@ export default function Booking() {
           </div>
         )}
 
+        {/* Edit Modal */}
         {isEditModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
             <div className="bg-white w-full max-w-2xl rounded-3xl p-6 space-y-4">
-
               <h2 className="text-xl font-black">Edit Reservation</h2>
-
               <div className="grid grid-cols-2 gap-3">
                 <input
                   value={editForm.plateNumber}
@@ -826,21 +1135,18 @@ export default function Booking() {
                   className="border p-2 rounded-xl"
                   placeholder="Plate Number"
                 />
-
                 <input
                   value={editForm.name}
                   onChange={e => setEditForm({ ...editForm, name: e.target.value })}
                   className="border p-2 rounded-xl"
                   placeholder="Name"
                 />
-
                 <input
                   value={editForm.brand}
                   onChange={e => setEditForm({ ...editForm, brand: e.target.value })}
                   className="border p-2 rounded-xl"
                   placeholder="Brand"
                 />
-
                 <input
                   value={editForm.model}
                   onChange={e => setEditForm({ ...editForm, model: e.target.value })}
@@ -848,33 +1154,28 @@ export default function Booking() {
                   placeholder="Model"
                 />
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <input type="date"
                   value={editForm.startDate}
                   onChange={e => setEditForm({ ...editForm, startDate: e.target.value })}
                   className="border p-2 rounded-xl"
                 />
-
                 <input type="time"
                   value={editForm.startTime}
                   onChange={e => setEditForm({ ...editForm, startTime: e.target.value })}
                   className="border p-2 rounded-xl"
                 />
-
                 <input type="date"
                   value={editForm.endDate}
                   onChange={e => setEditForm({ ...editForm, endDate: e.target.value })}
                   className="border p-2 rounded-xl"
                 />
-
                 <input type="time"
                   value={editForm.endTime}
                   onChange={e => setEditForm({ ...editForm, endTime: e.target.value })}
                   className="border p-2 rounded-xl"
                 />
               </div>
-
               <div className="flex justify-end gap-2 pt-4">
                 <button
                   onClick={() => setIsEditModalOpen(false)}
@@ -882,7 +1183,6 @@ export default function Booking() {
                 >
                   Cancel
                 </button>
-
                 <button
                   onClick={handleUpdateReservation}
                   className="px-4 py-2 rounded-xl bg-indigo-600 text-white"

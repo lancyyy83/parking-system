@@ -70,10 +70,84 @@ router.get('/', authenticateToken, async (req, res) => {
       LIMIT 50
     `;
 
+    const contractStartQuery = `
+  SELECT c.contract_id AS id, t.name AS tenant_name, c.start_date
+  FROM test.tenant_contract c
+  JOIN test.hospital_tenant t ON c.tenant_id = t.tenant_id
+  WHERE c.start_date BETWEEN NOW() AND NOW() + INTERVAL '3 days'
+  ORDER BY c.start_date ASC
+  LIMIT 20
+`;
+
+    const contractStartRes = await pool.query(contractStartQuery);
+
+    const contractEndQuery = `
+  SELECT c.contract_id AS id, t.name AS tenant_name, c.end_date
+  FROM test.tenant_contract c
+  JOIN test.hospital_tenant t ON c.tenant_id = t.tenant_id
+  WHERE c.end_date <= NOW() + INTERVAL '7 days'
+  ORDER BY c.end_date ASC
+  LIMIT 20
+`;
+
+    const contractEndRes = await pool.query(contractEndQuery);
+
     const overnightRes = await pool.query(overnightQuery);
 
     // Build unified notifications list
     let notifications = [];
+
+    contractStartRes.rows.forEach(c => {
+      const start = new Date(c.start_date);
+      const days = Math.ceil((start.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+
+      const title = 'Contract Starting Soon';
+      const description = `The contract for ${c.tenant_name} is scheduled to begin on ${start.toLocaleDateString()}. This will take effect in ${days} day${days !== 1 ? 's' : ''}. Please ensure preparations are complete.`;
+
+      notifications.push({
+        id: `contract-start-${c.id}`,
+        type: 'CONTRACT_START',
+        title,
+        description,
+        message: description,
+        icon: SEVERITY_ICONS['info'],
+        action: `/contracts/${c.id}`,
+        created_at: c.start_date,
+        severity: 'info',
+        read: false,
+      });
+    });
+
+    contractEndRes.rows.forEach(c => {
+      const end = new Date(c.end_date);
+      const diffDays = Math.ceil((end.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+
+      let title = '';
+      let description = '';
+      let severity = 'warning';
+
+      if (diffDays < 0) {
+        title = 'Contract Expired';
+        description = `The contract for ${c.tenant_name} expired on ${end.toLocaleDateString()}. Immediate action is required.`;
+        severity = 'urgent';
+      } else {
+        title = 'Contract Ending Soon';
+        description = `The contract for ${c.tenant_name} will end on ${end.toLocaleDateString()}, which is in ${diffDays} day${diffDays !== 1 ? 's' : ''}. Please prepare for renewal or termination.`;
+      }
+
+      notifications.push({
+        id: `contract-end-${c.id}`,
+        type: 'CONTRACT_END',
+        title,
+        description,
+        message: description,
+        icon: SEVERITY_ICONS[severity],
+        action: `/contracts/${c.id}`,
+        created_at: c.end_date,
+        severity,
+        read: false,
+      });
+    });
 
     // Reservations: formal title/description
     reservationsRes.rows.forEach(r => {
@@ -398,5 +472,7 @@ router.post('/clear-all', authenticateToken, async (req, res) => {
     return res.status(500).json({ error: 'Failed to clear all notifications' });
   }
 });
+
+
 
 export default router;
