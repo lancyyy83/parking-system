@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '@/components/PageWrapper';
 import { Button } from "@/components/ui/button";
-import { BookOpen, MapPin, ArrowRight, ArrowLeft, CalendarPlus, ShieldCheck, Users, Landmark, DollarSign, Clock, BarChart3, Info, SkipForward, SkipBack, ExternalLink, Car, Bike, Bus, ChevronRight, AlertTriangle, Camera, CheckCircle, XCircle, CreditCard, Printer, Ticket, Building2, Layers, X, Hash, Tag, Lightbulb, Search, PlusCircle, Edit2, Trash2, FileText, TrendingUp, Motorbike, Download, Truck, Sparkles } from 'lucide-react';
+import { BookOpen, MapPin, ArrowRight, ArrowLeft, CalendarPlus, ShieldCheck, Users, Landmark, DollarSign, Clock, BarChart3, Info, SkipForward, SkipBack, ExternalLink, Car, Bike, Bus, ChevronRight, AlertTriangle, Camera, CheckCircle, XCircle, CreditCard, Printer, Ticket, Building2, Layers, X, Hash, Tag, Lightbulb, Search, PlusCircle, Edit2, Trash2, FileText, TrendingUp, Motorbike, Download, Truck, Sparkles, Wrench } from 'lucide-react';
 
 // Demo Components
 const DashboardDemo = ({ step }: { step: number }) => {
@@ -1871,6 +1871,51 @@ const ReportsDemo = ({ step }: { step: number }) => {
   return null;
 };
 
+const TroubleshootingDemo = ({ step }: { step: number }) => {
+  if (step === 0) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-col items-center justify-center min-h-[300px]">
+       <div className="bg-slate-100 p-4 rounded-xl flex items-center gap-3 font-mono text-sm border border-slate-200 w-full">
+         <span className="text-slate-600 font-semibold select-all break-all text-center w-full">chrome://flags/#unsafely-treat-insecure-origin-as-secure</span>
+       </div>
+       <div className="text-center text-gray-500 text-sm mt-6">Highlight and copy this exact URL into a new Chrome tab.</div>
+    </div>
+  );
+  if (step === 1) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-col justify-center min-h-[300px]">
+       <div className="border border-yellow-400 bg-yellow-50 p-6 rounded-2xl mb-4 shadow-sm">
+         <h4 className="font-bold text-slate-800 mb-2 text-lg">Insecure origins treated as secure</h4>
+         <p className="text-sm text-slate-500 mb-4 leading-relaxed">Treat given (insecure) origins as secure origins. Multiple origins can be supplied as a comma-separated list...</p>
+         <input type="text" className="w-full p-3 border border-slate-300 rounded-lg bg-white text-base font-mono shadow-inner outline-none focus:ring-2 focus:ring-blue-500" defaultValue="http://100.111.208.31:5176" />
+       </div>
+       <div className="text-center text-gray-500 text-sm">Enter the local IP address and port of your application here.</div>
+    </div>
+  );
+  if (step === 2) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-col justify-center min-h-[300px]">
+       <div className="border border-yellow-400 bg-yellow-50 p-6 rounded-2xl mb-4 shadow-sm flex justify-between items-start gap-4">
+         <div className="flex-1">
+           <h4 className="font-bold text-slate-800 mb-1 text-lg">Insecure origins treated as secure</h4>
+           <input type="text" className="w-full p-3 border border-slate-300 rounded-lg bg-white text-base font-mono shadow-inner text-slate-400 mt-2" defaultValue="http://100.111.208.31:5176" disabled />
+         </div>
+         <select className="p-3 border-2 border-blue-600 bg-blue-600 text-white rounded-lg font-bold text-base shadow-md cursor-pointer outline-none w-32">
+           <option>Enabled</option>
+         </select>
+       </div>
+       <div className="text-center text-gray-500 text-sm">Change the dropdown menu from "Disabled" to "Enabled".</div>
+    </div>
+  );
+  if (step === 3) return (
+    <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-200 flex flex-col items-center justify-center min-h-[300px]">
+       <div className="w-full bg-blue-50/50 p-6 rounded-2xl flex flex-col sm:flex-row justify-between items-center border border-blue-100 gap-4">
+         <span className="text-base text-slate-700 font-medium">Your changes will take effect the next time you relaunch Chrome.</span>
+         <button className="bg-blue-600 text-white px-8 py-3 rounded-full font-bold hover:bg-blue-700 shadow-md transition-all active:scale-95 whitespace-nowrap">Relaunch</button>
+       </div>
+       <div className="text-center text-gray-500 text-sm mt-6">Click the Relaunch button to apply changes and allow camera access.</div>
+    </div>
+  );
+  return null;
+}
+
 const moduleDefinitions = [
   {
     key: 'dashboard',
@@ -1997,6 +2042,17 @@ const moduleDefinitions = [
       { title: 'Step 3', instruction: 'Select vehicle types tab to view circular distribution chart.' },
     ],
   },
+  {
+    key: 'troubleshooting',
+    title: 'Troubleshooting',
+    description: 'Fix common issues including camera access on local network or Virtual Machines.',
+    steps: [
+      { title: 'Step 1: Open Chrome Flags', instruction: 'If the camera is not working on a VM, copy and paste this exact URL into your Chrome browser: chrome://flags/#unsafely-treat-insecure-origin-as-secure' },
+      { title: 'Step 2: Add IP Address', instruction: 'In the text box under "Insecure origins treated as secure", enter your application\'s local IP address and port (e.g., http://100.111.208.31:5176).' },
+      { title: 'Step 3: Enable Flag', instruction: 'Change the dropdown menu next to the text box from "Disabled" to "Enabled".' },
+      { title: 'Step 4: Relaunch Chrome', instruction: 'Click the blue "Relaunch" button at the bottom of the screen to apply the changes and allow camera access.' },
+    ],
+  },
 ];
  
 const Help = () => {
@@ -2006,19 +2062,16 @@ const Help = () => {
     steps: { title: string; instruction: string }[];
   } | null>(null);
   const [currentStep, setCurrentStep] = useState<number>(0);
-  //const [autoPlay, setAutoPlay] = useState<boolean>(false);
 
   const openCardManual = (module: { title: string; steps: { title: string; instruction: string }[]; description: string }) => {
     setOpenManual({ title: `${module.title} Manual`, steps: module.steps, description: module.description });
     setCurrentStep(0);
-    //setAutoPlay(true);
   };
 
   const navigate = useNavigate();
 
   const closeModal = () => {
     setOpenManual(null);
-    //setAutoPlay(false);
   };
 
   const goToModule = (key: string) => {
@@ -2034,6 +2087,7 @@ const Help = () => {
       'rates': '/rates',
       'history': '/history',
       'reports': '/reports',
+      // Troubleshooting doesn't navigate to a specific functional route
     };
 
     if (openManual && mapping[key]) {
@@ -2041,33 +2095,6 @@ const Help = () => {
       closeModal();
     }
   };
-
-  const getIcon = (key: string) => {
-    switch (key) {
-      case 'dashboard': return BookOpen;
-      case 'parking-map': return MapPin;
-      case 'check-in': return ArrowRight;
-      case 'check-out': return ArrowLeft;
-      case 'booking': return CalendarPlus;
-      case 'validations': return ShieldCheck;
-      case 'staff-tenants': return Users;
-      case 'financials': return Landmark;
-      case 'rates': return DollarSign;
-      case 'history': return Clock;
-      case 'reports': return BarChart3;
-      default: return Info;
-    }
-  };
-
-//   useEffect(() => {
-//     if (!openManual || !autoPlay) return;
-
-//     const interval = window.setInterval(() => {
-//       setCurrentStep((prev) => (prev + 1) % openManual.steps.length);
-//     }, 2600);
-
-//     return () => window.clearInterval(interval);
-//   }, [openManual, autoPlay]);
 
   return (
     <Layout>
@@ -2429,6 +2456,37 @@ const Help = () => {
               </div>
             </div>
 
+            {/* 👉 NEW: Troubleshooting Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 hover:shadow-lg transition-shadow flex flex-col h-full">
+              <div className="flex-1">
+                <div className="flex items-start justify-between mb-6">
+                  <div className="flex items-center space-x-4">
+                    <div className="p-3 bg-red-50 rounded-xl">
+                      <Wrench className="w-8 h-8 text-red-600" />
+                    </div>
+                    <h2 className="text-2xl font-semibold text-gray-800">
+                      Troubleshooting
+                    </h2>
+                  </div>
+                  <Info className="w-5 h-5 text-gray-400" />
+                </div>
+                
+                <p className="text-gray-600 text-base mb-8 leading-relaxed">
+                  Fix common issues including enabling camera access on local networks or Virtual Machines (VMs).
+                </p>
+              </div>
+              
+              <div className="mt-auto">
+                <button
+                  onClick={() => openCardManual(moduleDefinitions.find(m => m.key === 'troubleshooting')!)}
+                  className="bg-black hover:bg-gray-800 text-white px-8 py-4 rounded-lg text-base font-medium transition-colors inline-flex items-center w-full justify-center"
+                >
+                  Manual
+                  <ArrowRight className="w-5 h-5 ml-3" />
+                </button>
+              </div>
+            </div>
+
           </div>
 
           {openManual && (
@@ -2470,6 +2528,9 @@ const Help = () => {
                         {openManual.title.includes('Rates') && <RatesDemo step={currentStep} />}
                         {openManual.title.includes('History') && <HistoryDemo step={currentStep} />}
                         {openManual.title.includes('Reports') && <ReportsDemo step={currentStep} />}
+                        
+                        {/* 👉 NEW: Troubleshooting Demo rendering */}
+                        {openManual.title.includes('Troubleshooting') && <TroubleshootingDemo step={currentStep} />}
                       </div>
                     </div>
                   </div>
@@ -2491,13 +2552,16 @@ const Help = () => {
                     Next
                     <SkipForward size={16} />
                   </button>
-                  <button
-                    onClick={() => goToModule(moduleDefinitions.find((m) => `${m.title} Manual` === openManual?.title)?.key || '')}
-                    className="px-4 py-2 rounded-xl border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors flex items-center gap-2"
-                  >
-                    <ExternalLink size={16} />
-                    Go to Module
-                  </button>
+                  {/* Hide Go to Module button for Troubleshooting since it's an external Chrome fix */}
+                  {!openManual.title.includes('Troubleshooting') && (
+                    <button
+                      onClick={() => goToModule(moduleDefinitions.find((m) => `${m.title} Manual` === openManual?.title)?.key || '')}
+                      className="px-4 py-2 rounded-xl border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors flex items-center gap-2"
+                    >
+                      <ExternalLink size={16} />
+                      Go to Module
+                    </button>
+                  )}
                   <button
                     onClick={closeModal}
                     className="ml-auto px-6 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-colors font-semibold"
