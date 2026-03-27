@@ -103,7 +103,7 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
 
 
 // 2. Vehicle Manager Modal (Redesigned)
-// 2. Vehicle Manager Modal (Redesigned with Success Notification)
+// 2. Vehicle Manager Modal (Redesigned with Success/Error Notifications)
 interface VehicleManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -116,23 +116,47 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
   const [vehicleTypes, setVehicleTypes] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
   const [plateForm, setPlateForm] = useState({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   
-  // Add success notification state
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Success/Error notification states
+  const [notification, setNotification] = useState<{
+    show: boolean;
+    message: string;
+    type: 'success' | 'error';
+  }>({
+    show: false,
+    message: '',
+    type: 'success'
+  });
+
+  // Confirmation modal state
+  const [confirmRemove, setConfirmRemove] = useState<{
+    show: boolean;
+    plate: string;
+    vehicleName: string;
+  }>({
+    show: false,
+    plate: '',
+    vehicleName: ''
+  });
 
 
   useEffect(() => {
     if (isOpen && tenant) {
       loadVehicles();
       loadTypes();
-      // Clear messages when modal opens
-      setSuccessMessage(null);
-      setErrorMessage(null);
     }
   }, [isOpen, tenant]);
+
+
+  const showNotification = (message: string, type: 'success' | 'error') => {
+    setNotification({ show: true, message, type });
+    setTimeout(() => {
+      setNotification({ show: false, message: '', type: 'success' });
+    }, 3000);
+  };
 
 
   const loadTypes = async () => {
@@ -144,8 +168,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
       const data = await res.json();
       if (data.success) {
         setVehicleTypes(data.data);
-      } else {
-        console.error('Failed to load vehicle types:', data.message);
       }
     } catch (err) {
       console.error('Error loading vehicle types:', err);
@@ -163,8 +185,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
       const data = await res.json();
       if (data.success) {
         setVehicles(data.data);
-      } else {
-        console.error('Failed to load vehicles:', data.message);
       }
     } catch (err) {
       console.error('Error loading vehicles:', err);
@@ -188,8 +208,6 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
     if (!validateForm()) return;
     
     setIsSaving(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
     
     try {
       const token = sessionStorage.getItem('token');
@@ -199,36 +217,42 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
         body: JSON.stringify(plateForm)
       });
       const data = await res.json();
+      
       if (data.success) {
-        // Show success message
-        setSuccessMessage(`Vehicle ${plateForm.plate_number} added successfully!`);
+        // Show success notification
+        showNotification(`✅ Vehicle ${plateForm.plate_number} added successfully!`, 'success');
+        
         // Reset form
         setPlateForm({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
         setErrors({});
+        
         // Reload vehicles list
         loadVehicles();
-        // Auto-hide success message after 3 seconds
-        setTimeout(() => setSuccessMessage(null), 3000);
       } else {
-        setErrorMessage(data.message || 'Failed to add vehicle');
-        // Auto-hide error message after 3 seconds
-        setTimeout(() => setErrorMessage(null), 3000);
+        showNotification(`❌ ${data.message || 'Failed to add vehicle'}`, 'error');
       }
     } catch (err) {
       console.error(err);
-      setErrorMessage('An error occurred while adding the vehicle');
-      setTimeout(() => setErrorMessage(null), 3000);
+      showNotification('❌ An error occurred while adding the vehicle', 'error');
     } finally {
       setIsSaving(false);
     }
   };
 
 
-  const handleRemoveVehicle = async (plate: string) => {
-    if (!confirm('Are you sure you want to remove this vehicle?')) return;
-    
-    setErrorMessage(null);
-    setSuccessMessage(null);
+  const handleRemoveClick = (plate: string, vehicleName: string) => {
+    setConfirmRemove({
+      show: true,
+      plate: plate,
+      vehicleName: vehicleName
+    });
+  };
+
+
+  const handleConfirmRemove = async () => {
+    const { plate } = confirmRemove;
+    setIsRemoving(true);
+    setConfirmRemove({ show: false, plate: '', vehicleName: '' });
     
     try {
       const token = sessionStorage.getItem('token');
@@ -237,18 +261,18 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
         headers: { 'Authorization': `Bearer ${token}` }
       });
       const data = await res.json();
+      
       if (data.success) {
-        setSuccessMessage(`Vehicle ${plate} removed successfully!`);
+        showNotification(`✅ Vehicle ${plate} removed successfully!`, 'success');
         loadVehicles();
-        setTimeout(() => setSuccessMessage(null), 3000);
       } else {
-        setErrorMessage(data.message || 'Failed to remove vehicle');
-        setTimeout(() => setErrorMessage(null), 3000);
+        showNotification(`❌ ${data.message || 'Failed to remove vehicle'}`, 'error');
       }
     } catch (err) {
       console.error(err);
-      setErrorMessage('Failed to remove vehicle');
-      setTimeout(() => setErrorMessage(null), 3000);
+      showNotification('❌ Failed to remove vehicle', 'error');
+    } finally {
+      setIsRemoving(false);
     }
   };
 
@@ -257,184 +281,223 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
 
 
   return (
-    <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="flex justify-between items-center p-6 border-b border-gray-200 shrink-0">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-purple-100 text-purple-600 rounded-lg">
-              <Car size={24} />
+    <>
+      <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="flex justify-between items-center p-6 border-b border-gray-200 shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-purple-100 text-purple-600 rounded-lg">
+                <Car size={24} />
+              </div>
+              <div>
+                <h2 className="text-2xl font-semibold text-gray-800">Registered Vehicles</h2>
+                <p className="text-sm text-gray-500 mt-1">Manage vehicles for {tenant.name}</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-2xl font-semibold text-gray-800">Registered Vehicles</h2>
-              <p className="text-sm text-gray-500 mt-1">Manage vehicles for {tenant.name}</p>
-            </div>
+            <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+              <X className="w-6 h-6 text-gray-500" />
+            </button>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
-            <X className="w-6 h-6 text-gray-500" />
-          </button>
-        </div>
 
-        {/* Success/Error Message Banner */}
-        {successMessage && (
-          <div className="mx-6 mt-4 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2 animate-in slide-in-from-top-2">
-            <CheckCircle className="w-5 h-5 text-green-600" />
-            <p className="text-sm text-green-700">{successMessage}</p>
-          </div>
-        )}
-        
-        {errorMessage && (
-          <div className="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 animate-in slide-in-from-top-2">
-            <AlertCircle className="w-5 h-5 text-red-600" />
-            <p className="text-sm text-red-700">{errorMessage}</p>
-          </div>
-        )}
-
-        {/* Info Card */}
-        <div className="mx-6 mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
-          <div className="flex items-start gap-3">
-            <div className="p-2 bg-blue-100 rounded-lg">
-              <Car className="w-5 h-5 text-blue-600" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-blue-800">Vehicle Registration</p>
-              <p className="text-sm text-blue-700">
-                Registered vehicles will be whitelisted for parking access. 
-                {vehicles.length > 0 && ` Currently ${vehicles.length} vehicle${vehicles.length !== 1 ? 's' : ''} registered.`}
+          {/* Success/Error Notification Banner */}
+          {notification.show && (
+            <div className={`mx-6 mt-4 p-3 rounded-lg flex items-center gap-2 animate-in slide-in-from-top-2 ${
+              notification.type === 'success' 
+                ? 'bg-green-50 border border-green-200' 
+                : 'bg-red-50 border border-red-200'
+            }`}>
+              {notification.type === 'success' ? (
+                <CheckCircle className="w-5 h-5 text-green-600" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-red-600" />
+              )}
+              <p className={`text-sm ${notification.type === 'success' ? 'text-green-700' : 'text-red-700'}`}>
+                {notification.message}
               </p>
             </div>
+          )}
+
+          {/* Info Card */}
+          <div className="mx-6 mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <div className="flex items-start gap-3">
+              <div className="p-2 bg-blue-100 rounded-lg">
+                <Car className="w-5 h-5 text-blue-600" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-blue-800">Vehicle Registration</p>
+                <p className="text-sm text-blue-700">
+                  Registered vehicles will be whitelisted for parking access. 
+                  {vehicles.length > 0 && ` Currently ${vehicles.length} vehicle${vehicles.length !== 1 ? 's' : ''} registered.`}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Add Vehicle Form */}
+          <div className="p-6 border-b border-gray-200">
+            <h3 className="text-sm font-semibold text-gray-700 mb-4">Add New Vehicle</h3>
+            <form onSubmit={handleAddVehicle} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Plate Number *</label>
+                  <input
+                    required
+                    type="text"
+                    placeholder="ABC-1234"
+                    value={plateForm.plate_number}
+                    onChange={e => setPlateForm({...plateForm, plate_number: e.target.value.toUpperCase()})}
+                    className={`w-full px-4 py-2.5 border rounded-lg text-sm font-mono uppercase focus:ring-2 focus:ring-blue-600 ${errors.plate_number ? 'border-red-500' : 'border-gray-300'}`}
+                  />
+                  {errors.plate_number && <p className="text-red-500 text-xs mt-1">{errors.plate_number}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Vehicle Type *</label>
+                  <select
+                    required
+                    value={plateForm.type_id}
+                    onChange={e => setPlateForm({...plateForm, type_id: e.target.value})}
+                    className={`w-full px-4 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.type_id ? 'border-red-500' : 'border-gray-300'}`}
+                  >
+                    <option value="">Select Type</option>
+                    {vehicleTypes.map(vt => (
+                      <option key={vt.type_id} value={vt.type_id}>
+                        {vt.type_name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.type_id && <p className="text-red-500 text-xs mt-1">{errors.type_id}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Brand</label>
+                  <input
+                    type="text"
+                    placeholder="Toyota, Honda, etc."
+                    value={plateForm.brand}
+                    onChange={e => setPlateForm({...plateForm, brand: e.target.value})}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
+                  <input
+                    type="text"
+                    placeholder="Camry, Civic, etc."
+                    value={plateForm.model}
+                    onChange={e => setPlateForm({...plateForm, model: e.target.value})}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Color</label>
+                  <input
+                    type="text"
+                    placeholder="White, Black, Silver, etc."
+                    value={plateForm.color}
+                    onChange={e => setPlateForm({...plateForm, color: e.target.value})}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+                  >
+                    {isSaving ? <><Loader2 className="w-4 h-4 animate-spin" /> Adding...</> : <><Plus className="w-4 h-4" /> Add Vehicle</>}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          {/* Vehicle List */}
+          <div className="flex-1 overflow-y-auto p-6">
+            <h3 className="text-sm font-semibold text-gray-700 mb-4">Registered Vehicles ({vehicles.length})</h3>
+            {isLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+              </div>
+            ) : vehicles.length === 0 ? (
+              <div className="text-center py-12 bg-gray-50 rounded-lg">
+                <Car className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                <p className="text-gray-500">No vehicles registered yet</p>
+                <p className="text-sm text-gray-400 mt-1">Add a vehicle using the form above</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {vehicles.map(v => (
+                  <div key={v.plate_number} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="p-2 bg-gray-100 rounded-lg">
+                        <Car size={20} className="text-gray-600" />
+                      </div>
+                      <div>
+                        <p className="font-mono font-bold text-gray-800">{v.plate_number}</p>
+                        <p className="text-sm text-gray-500">
+                          {v.type_name} • {v.brand} {v.model} {v.color ? `(${v.color})` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleRemoveClick(v.plate_number, `${v.brand} ${v.model}`)}
+                      disabled={isRemoving}
+                      className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                      title="Remove vehicle"
+                    >
+                      {isRemoving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 size={18} />}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="flex justify-end p-6 border-t border-gray-200 bg-white shrink-0">
+            <button
+              onClick={onClose}
+              className="px-6 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              Close
+            </button>
           </div>
         </div>
+      </div>
 
-        {/* Add Vehicle Form */}
-        <div className="p-6 border-b border-gray-200">
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Add New Vehicle</h3>
-          <form onSubmit={handleAddVehicle} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Plate Number *</label>
-                <input
-                  required
-                  type="text"
-                  placeholder="ABC-1234"
-                  value={plateForm.plate_number}
-                  onChange={e => setPlateForm({...plateForm, plate_number: e.target.value.toUpperCase()})}
-                  className={`w-full px-4 py-2.5 border rounded-lg text-sm font-mono uppercase focus:ring-2 focus:ring-blue-600 ${errors.plate_number ? 'border-red-500' : 'border-gray-300'}`}
-                />
-                {errors.plate_number && <p className="text-red-500 text-xs mt-1">{errors.plate_number}</p>}
+      {/* Confirmation Modal for Remove */}
+      {confirmRemove.show && (
+        <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-[60]">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <div className="text-center">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+                <AlertCircle className="h-6 w-6 text-red-600" />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Vehicle Type *</label>
-                <select
-                  required
-                  value={plateForm.type_id}
-                  onChange={e => setPlateForm({...plateForm, type_id: e.target.value})}
-                  className={`w-full px-4 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.type_id ? 'border-red-500' : 'border-gray-300'}`}
-                >
-                  <option value="">Select Type</option>
-                  {vehicleTypes.map(vt => (
-                    <option key={vt.type_id} value={vt.type_id}>
-                      {vt.type_name}
-                    </option>
-                  ))}
-                </select>
-                {errors.type_id && <p className="text-red-500 text-xs mt-1">{errors.type_id}</p>}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Brand</label>
-                <input
-                  type="text"
-                  placeholder="Toyota, Honda, etc."
-                  value={plateForm.brand}
-                  onChange={e => setPlateForm({...plateForm, brand: e.target.value})}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
-                <input
-                  type="text"
-                  placeholder="Camry, Civic, etc."
-                  value={plateForm.model}
-                  onChange={e => setPlateForm({...plateForm, model: e.target.value})}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Color</label>
-                <input
-                  type="text"
-                  placeholder="White, Black, Silver, etc."
-                  value={plateForm.color}
-                  onChange={e => setPlateForm({...plateForm, color: e.target.value})}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
-                />
-              </div>
-              <div className="flex items-end">
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Remove Vehicle</h3>
+              <p className="text-sm text-gray-500 mb-4">
+                Are you sure you want to remove vehicle <span className="font-mono font-bold">{confirmRemove.plate}</span>?
+                <br />
+                <span className="text-xs text-gray-400">This action cannot be undone.</span>
+              </p>
+              <div className="flex gap-3">
                 <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+                  onClick={() => setConfirmRemove({ show: false, plate: '', vehicleName: '' })}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                 >
-                  {isSaving ? <><Loader2 className="w-4 h-4 animate-spin" /> Adding...</> : <><Plus className="w-4 h-4" /> Add Vehicle</>}
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmRemove}
+                  className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  Remove
                 </button>
               </div>
             </div>
-          </form>
+          </div>
         </div>
-
-        {/* Vehicle List */}
-        <div className="flex-1 overflow-y-auto p-6">
-          <h3 className="text-sm font-semibold text-gray-700 mb-4">Registered Vehicles ({vehicles.length})</h3>
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-            </div>
-          ) : vehicles.length === 0 ? (
-            <div className="text-center py-12 bg-gray-50 rounded-lg">
-              <Car className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <p className="text-gray-500">No vehicles registered yet</p>
-              <p className="text-sm text-gray-400 mt-1">Add a vehicle using the form above</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {vehicles.map(v => (
-                <div key={v.plate_number} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center gap-4">
-                    <div className="p-2 bg-gray-100 rounded-lg">
-                      <Car size={20} className="text-gray-600" />
-                    </div>
-                    <div>
-                      <p className="font-mono font-bold text-gray-800">{v.plate_number}</p>
-                      <p className="text-sm text-gray-500">
-                        {v.type_name} • {v.brand} {v.model} {v.color ? `(${v.color})` : ''}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleRemoveVehicle(v.plate_number)}
-                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                    title="Remove vehicle"
-                  >
-                    <Trash2 size={18} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-end p-6 border-t border-gray-200 bg-white shrink-0">
-          <button
-            onClick={onClose}
-            className="px-6 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 };
 
