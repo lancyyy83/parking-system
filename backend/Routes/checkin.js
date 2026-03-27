@@ -141,21 +141,23 @@ router.post('/event', authenticateToken, async (req, res) => {
 
         // 👉 NEW GATEKEEPER 4: ANTI-THEFT GUARD (Is this space reserved by someone else?)
         const spaceTheftCheck = await client.query(`
-          SELECT v.plate_number, COALESCE(t.name, 'Another User') as owner_name
+          SELECT v.plate_number, COALESCE(t.name, 'Another User') as owner_name, r.start_at
           FROM test.reservation r
           JOIN test.vehicle v ON r.vehicle_id = v.vehicle_id
           LEFT JOIN test.hospital_tenant t ON v.tenant_id = t.tenant_id
           WHERE r.space_id = $1 
           AND r.status = 'Active'
+          -- Only block if the reservation is CURRENTLY happening or starting in 30 mins
+          AND NOW() >= (r.start_at - INTERVAL '30 minutes')
+          AND NOW() <= r.end_at
         `, [space_id]);
 
         if (spaceTheftCheck.rows.length > 0) {
           const reservedPlate = spaceTheftCheck.rows[0].plate_number;
-          // If the space is reserved, and the car arriving doesn't match the reservation plate: BLOCK IT.
           if (reservedPlate !== vehicle.plate_number.toUpperCase()) {
             await client.query('ROLLBACK');
             return res.status(403).json({ 
-              error: `ACCESS DENIED: Space theft prevented. This bay is actively reserved for ${spaceTheftCheck.rows[0].owner_name} (Plate: ${reservedPlate}).` 
+              error: `ACCESS DENIED: This bay is actively reserved for ${spaceTheftCheck.rows[0].owner_name} (Plate: ${reservedPlate}) until ${new Date(spaceTheftCheck.rows[0].end_at).toLocaleTimeString()}.` 
             });
           }
         }

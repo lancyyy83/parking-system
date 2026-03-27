@@ -136,27 +136,27 @@ const CheckIn = () => {
     const selectedTypeIdNum = selectedTypeId ? Number(selectedTypeId) : null;
 
     return parkingLots.map(lot => {
-      const validSpaces = (lot.spaces || []).filter((s: any) => {
+      // 1. VISUAL MAP DATA: Send ALL valid spaces to the map so it can color them Red/Yellow/Orange
+      const visualSpaces = (lot.spaces || []).filter((s: any) => {
+
         if (isReservedFlow) return s.space_id === reservedSpaceId;
-
-        const isAvailable = (s.status || '').toLowerCase() === 'available';
-        const isAllowedType = ['General', 'Reserved', 'EV', 'Physician', 'ADA', 'PWD'].includes(s.space_type);
-
-        // Vehicle Type Constraint Check
-        const dedicatedIdNum = s.dedicated_vehicle_type_id ? Number(s.dedicated_vehicle_type_id) : null;
-        const matchesVehicleConstraint = !dedicatedIdNum || dedicatedIdNum === selectedTypeIdNum;
-
-        // 👉 NEW: Tenant Constraint Check (Gate Checker)
-        const spaceTenantId = s.exclusive_tenant_id ? Number(s.exclusive_tenant_id) : null;
-        const isTenantAllowed = !spaceTenantId || spaceTenantId === vehicleInfo.tenantId;
-
-        return isAvailable && isAllowedType && matchesVehicleConstraint && isTenantAllowed;
+        return ['General', 'Reserved', 'EV', 'Physician', 'ADA', 'PWD'].includes(s.space_type);
       });
 
+      // 2. COUNTER LOGIC: Only count spots that this specific vehicle is actually allowed to park in
+
+      const trulyAvailableCount = visualSpaces.filter((s: any) => {
+        const isAvailable = (s.status || '').toLowerCase() === 'available';
+        const dedicatedIdNum = s.dedicated_vehicle_type_id ? Number(s.dedicated_vehicle_type_id) : null;
+        const matchesVehicleConstraint = !dedicatedIdNum || dedicatedIdNum === selectedTypeIdNum;
+        const spaceTenantId = s.exclusive_tenant_id ? Number(s.exclusive_tenant_id) : null;
+        const isTenantAllowed = !spaceTenantId || spaceTenantId === vehicleInfo.tenantId;
+        return isAvailable && matchesVehicleConstraint && isTenantAllowed;
+      }).length;
       return {
         ...lot,
-        availableSpaces: validSpaces,
-        availableCount: validSpaces.length
+        availableSpaces: visualSpaces, // 👉 Send everything to the map
+        availableCount: trulyAvailableCount // 👉 Keep the header tab number accurate
       };
     });
   }, [parkingLots, vehicleInfo.vehicleType, vehicleInfo.tenantId, isReservedFlow, reservedSpaceId, vehicleTypesList]);

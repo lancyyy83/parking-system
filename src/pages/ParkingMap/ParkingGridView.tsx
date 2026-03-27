@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { Car, Zap, Accessibility, ShieldAlert, Layers } from 'lucide-react';
+import { Car, Zap, Accessibility, ShieldAlert, Layers, Building } from 'lucide-react';
 import { VehicleDetailsModal } from './VehicleDetailsModal';
 
 interface GridProps {
@@ -14,11 +14,9 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
   const [highlightedZone, setHighlightedZone] = useState<string | null>(null);
   const [viewingVehicle, setViewingVehicle] = useState<any | null>(null);
 
-  // 👉 WE DELETED THE TIME MATH! Just trust the Backend 'slots' array directly!
-
   const uniqueZones = useMemo(() => {
     const zoneMap = new Map<string, string>();
-    slots.forEach(s => { // changed from processedSlots to slots
+    slots.forEach(s => {
       const zName = s.zone_name || 'General Zone';
       const zColor = s.color_code || '#cbd5e1'; 
       if (!zoneMap.has(zName)) zoneMap.set(zName, zColor);
@@ -28,7 +26,7 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
 
   const groupedSlots = useMemo(() => {
     const groups: Record<string, any[]> = {};
-    slots.forEach(s => { // changed from processedSlots to slots
+    slots.forEach(s => {
       const zName = s.zone_name || 'General Zone';
       if (!groups[zName]) groups[zName] = [];
       groups[zName].push(s);
@@ -36,17 +34,32 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
     return groups;
   }, [slots]);
 
-  const getStatusColor = (status: string) => {
-    switch(status?.toLowerCase()) {
-      case 'occupied': return 'bg-rose-500 text-white shadow-rose-100 border-rose-600';
+  // 👉 UPDATED: Logic to include Yellow for Staff/Tenants
+  const getStatusColor = (slot: any) => {
+    const status = slot.status?.toLowerCase();
+    const isDedicated = !!slot.exclusive_tenant_id; // Check if assigned to Staff/Tenant
+
+    // 1. If someone is parked there, it must stay RED regardless of type
+    if (status === 'occupied') return 'bg-rose-500 text-white shadow-rose-100 border-rose-600';
+    
+    // 2. If it's a Staff/Tenant spot and currently EMPTY, show YELLOW
+    if (isDedicated && status === 'available') {
+      return 'bg-yellow-400 text-yellow-950 shadow-yellow-100 border-yellow-500';
+    }
+
+    // 3. Normal Statuses
+    switch(status) {
       case 'reserved': return 'bg-orange-500 text-white shadow-orange-100 border-orange-600';
       case 'maintenance': return 'bg-slate-700 text-white border-slate-800';
       default: return 'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-500 hover:bg-emerald-50';
     }
   };
 
-  const getIcon = (type: string) => {
-    switch(type?.toUpperCase()) {
+  const getIcon = (slot: any) => {
+    // 👉 If it's a Staff/Tenant spot, show a Building icon
+    if (slot.exclusive_tenant_id) return <Building size={12} />;
+
+    switch(slot.space_type?.toUpperCase()) {
       case 'EV': return <Zap size={12} />;
       case 'ADA': return <Accessibility size={12} />;
       case 'PHYSICIAN': return <ShieldAlert size={12} />;
@@ -72,11 +85,18 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
            <div className="px-4 py-2 bg-slate-50 rounded-lg border border-slate-200 text-center flex items-center gap-3">
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Available</p>
               <p className="text-xl font-black text-emerald-500 leading-none">
-                {slots.filter(s => s.status?.toLowerCase() === 'available').length}
+                {slots.filter(s => s.status?.toLowerCase() === 'available' && !s.exclusive_tenant_id).length}
+              </p>
+           </div>
+
+           {/* 👉 NEW: DEDICATED COUNTER */}
+           <div className="px-4 py-2 bg-yellow-50 rounded-lg border border-yellow-200 text-center flex items-center gap-3">
+              <p className="text-[9px] font-black text-yellow-600 uppercase tracking-tighter">Staff/Tenant</p>
+              <p className="text-xl font-black text-yellow-600 leading-none">
+                {slots.filter(s => s.exclusive_tenant_id).length}
               </p>
            </div>
            
-           {/* RESERVED COUNTER */}
            <div className="px-4 py-2 bg-orange-50 rounded-lg border border-orange-200 text-center flex items-center gap-3">
               <p className="text-[9px] font-black text-orange-400 uppercase tracking-tighter">Reserved</p>
               <p className="text-xl font-black text-orange-500 leading-none">
@@ -122,6 +142,7 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
           ))}
         </div>
       )}
+
       {/* GRID AREA */}
       <div className="flex-1 overflow-y-auto p-4 md:p-6 custom-scroll relative">
         {slots.length === 0 ? (
@@ -155,13 +176,9 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
                         <button
                           key={slot.space_id}
                           onClick={() => {
-                            // 1. Pass the dynamically updated slot, NOT the old slot
                             handleSlotClick(slot);
-
-                            // 2. MODAL LOGIC: 
                             const isOccupied = slot.status?.toLowerCase() === 'occupied';
                             const isReservedBySomeoneElse = slot.status?.toLowerCase() === 'reserved' && !isSelected;
-
                             if (isOccupied || isReservedBySomeoneElse) {
                               setViewingVehicle(slot);
                             }
@@ -169,12 +186,20 @@ export const ParkingGridView = ({ lot, slots, handleSlotClick, selectedSpaceId }
                           className={`aspect-square rounded-lg border flex flex-col items-center justify-center p-1 transition-all duration-200 ${
                             isSelected 
                               ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-500/50 scale-110 z-20 ring-4 ring-indigo-200'
-                              : getStatusColor(slot.status)
+                              : getStatusColor(slot) // Pass full slot to function
                           } ${isDimmed ? 'cursor-default' : 'shadow-sm hover:-translate-y-0.5 hover:scale-105 active:scale-95'}`}
                         >
-                          <div className="opacity-40 mb-0.5">{getIcon(slot.space_type)}</div>
+                          <div className="opacity-40 mb-0.5">{getIcon(slot)}</div>
                           <span className="font-black text-[11px] leading-none tracking-tighter">{slot.space_code}</span>
-                          {slot.space_type && slot.space_type !== 'General' && (
+                          
+                          {/* Label for Staff/Tenant name if available */}
+                          {slot.exclusive_tenant_id && (
+                             <span className="text-[5px] font-black uppercase bg-yellow-600/20 px-1 rounded-sm mt-0.5 truncate w-full text-center">
+                               {slot.tenant_name || 'Staff/Tenant'}
+                             </span>
+                          )}
+                          
+                          {!slot.exclusive_tenant_id && slot.space_type && slot.space_type !== 'General' && (
                             <span className="text-[6px] font-bold uppercase opacity-60 mt-0.5">{slot.space_type}</span>
                           )}
                         </button>
