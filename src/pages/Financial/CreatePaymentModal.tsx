@@ -42,6 +42,7 @@ export default function CreatePaymentModal({
   const [loadingInvoices, setLoadingInvoices] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showSuccess, setShowSuccess] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
