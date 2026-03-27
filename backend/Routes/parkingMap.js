@@ -40,6 +40,11 @@ router.get('/spaces', authenticateToken, async (req, res) => {
         s.space_type, 
         s.lot_id, 
         s.dedicated_vehicle_type_id,
+        
+        -- 👉 NEW: Grab the Tenant ID and Tenant Name for the UI
+        s.exclusive_tenant_id,
+        t.name AS tenant_name,
+        
         z.name AS zone_name,
         z.color_code,
         
@@ -55,14 +60,19 @@ router.get('/spaces', authenticateToken, async (req, res) => {
         COALESCE(v_session.model, v_res.model) AS model,
         COALESCE(ps.entry_time, r.start_at) AS time_log,
         r.end_at AS end_time 
+        
       FROM test.parkingspace s
+      
+      -- 👉 NEW: Join the tenant table to get the name of the assigned clinic/staff
+      LEFT JOIN test.hospital_tenant t ON s.exclusive_tenant_id = t.tenant_id
+      
       LEFT JOIN test.parking_zone z ON s.zone_id = z.zone_id
       
       -- Join the active session (For Occupied spaces)
       LEFT JOIN test.parking_session ps ON s.current_session_id = ps.session_id
       LEFT JOIN test.vehicle v_session ON ps.vehicle_id = v_session.vehicle_id
       
-      -- 👉 THE FIX: Join directly on space_id! No more middleman.
+      -- Join directly on space_id! No more middleman.
       LEFT JOIN test.reservation r ON s.space_id = r.space_id
         AND r.status = 'Active' 
         AND r.start_at <= NOW() + INTERVAL '4 hours'
