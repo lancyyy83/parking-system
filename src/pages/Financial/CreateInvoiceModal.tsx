@@ -1,6 +1,9 @@
 // src/features/financial/components/CreateInvoiceModal.tsx
 import { useState, useEffect } from "react";
 import { X, Send, Loader2 } from "lucide-react";
+import { useTime } from "framer-motion";
+import Modal from "../../components/Modal";
+import { CheckCircle2 } from "lucide-react";
 
 interface CreateInvoiceModalProps {
   isOpen: boolean;
@@ -35,6 +38,7 @@ export default function CreateInvoiceModal({
   const [tenantsError, setTenantsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showSuccess, setShowSucess] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -115,8 +119,8 @@ export default function CreateInvoiceModal({
         }),
       });
       if (!res.ok) throw new Error("Failed to create invoice");
+      setShowSucess(true);
       onSuccess?.();
-      onClose();
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -346,6 +350,24 @@ export default function CreateInvoiceModal({
             )}
             {loading ? "Sending..." : "Generate Invoice"}
           </button>
+
+          {/* Success Modal */}
+          <Modal isOpen={showSuccess} onClose={() => window.location.reload()}>
+            <div className="text-center py-10 px-8">
+              <CheckCircle2 className="mx-auto text-emerald-500" size={64} />
+              <h2 className="text-2xl font-black mt-6">Invoice Created</h2>
+              <p className="text-slate-500 mt-2">
+                The Invoice has been Created.
+              </p>
+
+              <button
+                onClick={() => window.location.reload()} // <-- Change this line
+                className="mt-10 w-full py-4 bg-slate-900 text-white rounded-2xl font-bold"
+              >
+                Done
+              </button>
+            </div>
+          </Modal>
         </div>
       </div>
     </div>
