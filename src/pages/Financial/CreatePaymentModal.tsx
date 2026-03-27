@@ -1,6 +1,8 @@
 // src/features/financial/components/CreatePaymentModal.tsx
 import { useState, useEffect } from "react";
 import { X, CheckCircle, Loader2 } from "lucide-react";
+import Modal from "../../components/Modal";
+import { CheckCircle2 } from "lucide-react";
 
 interface CreatePaymentModalProps {
   isOpen: boolean;
@@ -326,6 +328,21 @@ export default function CreatePaymentModal({
               {isSubmitting ? "Recording..." : "Confirm Payment"}
             </button>
           </div>
+          {/* Success Modal */}
+          <Modal isOpen={showSuccess} onClose={() => window.location.reload()}>
+            <div className="text-center py-10 px-8">
+              <CheckCircle2 className="mx-auto text-emerald-500" size={64} />
+              <h2 className="text-2xl font-black mt-6">Payment Created</h2>
+              <p className="text-slate-500 mt-2">The payment has been saved.</p>
+
+              <button
+                onClick={() => window.location.reload()} // <-- Change this line
+                className="mt-10 w-full py-4 bg-slate-900 text-white rounded-2xl font-bold"
+              >
+                Done
+              </button>
+            </div>
+          </Modal>
         </form>
       </div>
     </div>
