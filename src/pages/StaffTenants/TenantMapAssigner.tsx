@@ -1,18 +1,33 @@
+<<<<<<< HEAD
 import { useState, useEffect } from 'react';
 import { X, MapPin, Loader2, CheckCircle, ShieldAlert, AlertTriangle } from 'lucide-react';
 
+=======
+import React, { useState, useEffect } from 'react';
+import { X, MapPin, Loader2, CheckCircle, ShieldAlert, AlertTriangle } from 'lucide-react';
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 interface Tenant {
   tenant_id: number;
   name: string;
   tenant_type: string;
 }
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 interface TenantMapAssignerProps {
   isOpen: boolean;
   onClose: () => void;
   tenant: Tenant | null;
 }
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMapAssignerProps) {
   const [lots, setLots] = useState<any[]>([]);
   const [zones, setZones] = useState<any[]>([]);
@@ -21,6 +36,10 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
   const [isLoading, setIsLoading] = useState(false);
   const [maxSlots, setMaxSlots] = useState<number | null>(null); // 👉 NEW: Holds the limit
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   useEffect(() => {
     if (isOpen && tenant) {
       loadMapData();
@@ -33,8 +52,11 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
   }, [isOpen, tenant]);
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const loadContractLimit = async () => {
     const token = sessionStorage.getItem('token');
     const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/contract-limit`, {
@@ -45,8 +67,11 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const loadMapData = async () => {
     setIsLoading(true);
     try {
@@ -67,25 +92,51 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
       setIsLoading(false);
     }
   };
+<<<<<<< HEAD
   const assignedCount = spaces.filter(s => s.exclusive_tenant_id === tenant?.tenant_id).length;
   const toggleSpace = async (space: any) => {
     if (!tenant) return;
 
     const isCurrentlyAssignedToMe = space.exclusive_tenant_id === tenant.tenant_id;
+=======
+
+
+  const assignedCount = spaces.filter(s => s.exclusive_tenant_id === tenant?.tenant_id).length;
+
+
+  const toggleSpace = async (space: any) => {
+    if (!tenant) return;
+
+
+    const isCurrentlyAssignedToMe = space.exclusive_tenant_id === tenant.tenant_id;
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     // 1. Prevent stealing
     if (space.exclusive_tenant_id && !isCurrentlyAssignedToMe) {
       alert(`This bay is already assigned to ${space.tenant_name}.`);
       return;
     }
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     // 👉 THE UI GUARD: Enforce limit before sending to API
     if (!isCurrentlyAssignedToMe && maxSlots !== null && assignedCount >= maxSlots) {
         alert(`Limit Reached! ${tenant.name} is only allowed ${maxSlots} bays according to their active contract.`);
         return;
     }
 
+<<<<<<< HEAD
     const newTenantId = isCurrentlyAssignedToMe ? null : tenant.tenant_id;
 
+=======
+
+    const newTenantId = isCurrentlyAssignedToMe ? null : tenant.tenant_id;
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     // Optimistic UI Update
     setSpaces(spaces.map(s =>
       s.space_id === space.space_id
@@ -94,8 +145,11 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
     ));
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     // API Call
     try {
       const token = sessionStorage.getItem('token');
@@ -114,10 +168,22 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
       loadMapData(); // Revert on failure
     }
   };
+<<<<<<< HEAD
   if (!isOpen || !tenant) return null;
   const currentLotZones = zones.filter(z => z.lot_id === activeLotTab);
   const isAtLimit = maxSlots !== null && assignedCount >= maxSlots;
   
+=======
+
+
+  if (!isOpen || !tenant) return null;
+
+
+  const currentLotZones = zones.filter(z => z.lot_id === activeLotTab);
+  const isAtLimit = maxSlots !== null && assignedCount >= maxSlots;
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-slate-50 rounded-3xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden border border-slate-200">
@@ -153,8 +219,11 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
         </div>
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
         {/* LOT TABS */}
         <div className="bg-white border-b border-slate-200 px-6 py-2 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
           {lots.map(lot => (
@@ -165,8 +234,11 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
         </div>
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
         {/* MAP AREA */}
         <div className="flex-1 overflow-y-auto p-6">
           {isLoading ? (
@@ -181,8 +253,11 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
                 if (zoneSpaces.length === 0) return null;
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
                 return (
                   <div key={zone.zone_id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
                     <div className="flex items-center gap-2 mb-4">
@@ -196,8 +271,11 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
                         const isTaken = space.exclusive_tenant_id && !isMine;
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
                         return (
                           <div key={space.space_id} onClick={() => toggleSpace(space)} className={`w-16 h-16 rounded-lg border-2 flex flex-col items-center justify-center cursor-pointer transition-all relative overflow-hidden ${
                               isMine ? 'bg-amber-100 border-amber-400 shadow-inner scale-105 z-10' :
@@ -227,9 +305,16 @@ export default function TenantMapAssigner({ isOpen, onClose, tenant }: TenantMap
         </div>
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
       </div>
     </div>
   );
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191

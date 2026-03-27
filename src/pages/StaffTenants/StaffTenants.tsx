@@ -2,7 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../../components/Layout';
 import PageWrapper from '../../components/PageWrapper';
+<<<<<<< HEAD
 import TenantMapAssigner from './TenantMapAssigner';
+=======
+import TenantMapAssigner from './tenantmapassigner';
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 import {
   Users, Building2, Plus, Search, FileText,
   ShieldCheck, MoreVertical, Calendar, Clock, DollarSign,
@@ -11,8 +15,11 @@ import {
 } from 'lucide-react';
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 // --- TYPES ---
 interface Staff {
   staff_id: number;
@@ -23,8 +30,11 @@ interface Staff {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 interface Tenant {
   tenant_id: number;
   name: string;
@@ -36,8 +46,11 @@ interface Tenant {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 interface Contract {
   contract_id: number;
   tenant_id: number;
@@ -53,8 +66,11 @@ interface Contract {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 interface Stats {
   active_staff: number;
   active_tenants: number;
@@ -65,6 +81,7 @@ interface Stats {
 }
 
 
+<<<<<<< HEAD
 
 
 // --- MODALS ---
@@ -72,6 +89,11 @@ interface Stats {
 
 
 
+=======
+// --- MODALS ---
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 // 1. Notification Modal
 interface NotificationModalProps {
   isOpen: boolean;
@@ -82,8 +104,11 @@ interface NotificationModalProps {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, title, message, type }) => {
   if (!isOpen) return null;
 
@@ -117,9 +142,14 @@ const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, onClose, 
 };
 
 
+<<<<<<< HEAD
 
 
 // 2. Vehicle Manager Modal (Redesigned)
+=======
+// 2. Vehicle Manager Modal (Redesigned)
+// 2. Vehicle Manager Modal (Redesigned with Success/Error Notifications)
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 interface VehicleManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -127,17 +157,48 @@ interface VehicleManagerModalProps {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClose, tenant }) => {
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [vehicleTypes, setVehicleTypes] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+<<<<<<< HEAD
   const [plateForm, setPlateForm] = useState({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
 
+=======
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [plateForm, setPlateForm] = useState({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  
+  // Success/Error notification states
+  const [notification, setNotification] = useState<{
+    show: boolean;
+    message: string;
+    type: 'success' | 'error';
+  }>({
+    show: false,
+    message: '',
+    type: 'success'
+  });
+
+  // Confirmation modal state
+  const [confirmRemove, setConfirmRemove] = useState<{
+    show: boolean;
+    plate: string;
+    vehicleName: string;
+  }>({
+    show: false,
+    plate: '',
+    vehicleName: ''
+  });
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
 
   useEffect(() => {
@@ -148,39 +209,78 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
   }, [isOpen, tenant]);
 
 
+<<<<<<< HEAD
+=======
+  const showNotification = (message: string, type: 'success' | 'error') => {
+    setNotification({ show: true, message, type });
+    setTimeout(() => {
+      setNotification({ show: false, message: '', type: 'success' });
+    }, 3000);
+  };
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
 
   const loadTypes = async () => {
     try {
       const token = sessionStorage.getItem('token');
+<<<<<<< HEAD
       const res = await fetch('/api/facility/vehicle-types', { headers: { 'Authorization': `Bearer ${token}` } });
       const data = await res.json();
       if (data.success || Array.isArray(data)) setVehicleTypes(data.data || data);
     } catch (err) {
       console.error(err);
+=======
+      const res = await fetch('/api/staff-tenants/vehicle-types', { 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
+      const data = await res.json();
+      if (data.success) {
+        setVehicleTypes(data.data);
+      }
+    } catch (err) {
+      console.error('Error loading vehicle types:', err);
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     }
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const loadVehicles = async () => {
     setIsLoading(true);
     try {
       const token = sessionStorage.getItem('token');
+<<<<<<< HEAD
       const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles`, { headers: { 'Authorization': `Bearer ${token}` } });
       const data = await res.json();
       if (data.success) setVehicles(data.data);
     } catch (err) {
       console.error(err);
+=======
+      const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles`, { 
+        headers: { 'Authorization': `Bearer ${token}` } 
+      });
+      const data = await res.json();
+      if (data.success) {
+        setVehicles(data.data);
+      }
+    } catch (err) {
+      console.error('Error loading vehicles:', err);
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     } finally {
       setIsLoading(false);
     }
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     if (!plateForm.plate_number.trim()) newErrors.plate_number = 'Plate number is required';
@@ -190,6 +290,7 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
   };
 
 
+<<<<<<< HEAD
 
 
   const handleAddVehicle = async (e: React.FormEvent) => {
@@ -197,6 +298,14 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
     if (!validateForm()) return;
    
     setIsSaving(true);
+=======
+  const handleAddVehicle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+    
+    setIsSaving(true);
+    
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     try {
       const token = sessionStorage.getItem('token');
       const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles`, {
@@ -205,6 +314,7 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
         body: JSON.stringify(plateForm)
       });
       const data = await res.json();
+<<<<<<< HEAD
       if (data.success) {
         setPlateForm({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
         setErrors({});
@@ -214,12 +324,32 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
       }
     } catch (err) {
       console.error(err);
+=======
+      
+      if (data.success) {
+        // Show success notification
+        showNotification(`✅ Vehicle ${plateForm.plate_number} added successfully!`, 'success');
+        
+        // Reset form
+        setPlateForm({ plate_number: '', type_id: '', brand: '', model: '', color: '' });
+        setErrors({});
+        
+        // Reload vehicles list
+        loadVehicles();
+      } else {
+        showNotification(`❌ ${data.message || 'Failed to add vehicle'}`, 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showNotification('❌ An error occurred while adding the vehicle', 'error');
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
     } finally {
       setIsSaving(false);
     }
   };
 
 
+<<<<<<< HEAD
 
 
   const handleRemoveVehicle = async (plate: string) => {
@@ -237,11 +367,49 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
   };
 
 
+=======
+  const handleRemoveClick = (plate: string, vehicleName: string) => {
+    setConfirmRemove({
+      show: true,
+      plate: plate,
+      vehicleName: vehicleName
+    });
+  };
+
+
+  const handleConfirmRemove = async () => {
+    const { plate } = confirmRemove;
+    setIsRemoving(true);
+    setConfirmRemove({ show: false, plate: '', vehicleName: '' });
+    
+    try {
+      const token = sessionStorage.getItem('token');
+      const res = await fetch(`/api/staff-tenants/${tenant?.tenant_id}/vehicles/${plate}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        showNotification(`✅ Vehicle ${plate} removed successfully!`, 'success');
+        loadVehicles();
+      } else {
+        showNotification(`❌ ${data.message || 'Failed to remove vehicle'}`, 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showNotification('❌ Failed to remove vehicle', 'error');
+    } finally {
+      setIsRemoving(false);
+    }
+  };
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
 
   if (!isOpen || !tenant) return null;
 
 
+<<<<<<< HEAD
 
 
   return (
@@ -412,12 +580,235 @@ const VehicleManagerModal: React.FC<VehicleManagerModalProps> = ({ isOpen, onClo
         </div>
       </div>
     </div>
+=======
+  return (
+    <>
+      <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
+        <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="flex justify-between items-center p-6 border-b border-gray-200 shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-purple-100 text-purple-600 rounded-lg">
+                <Car size={24} />
+              </div>
+              <div>
+                <h2 className="text-2xl font-semibold text-gray-800">Registered Vehicles</h2>
+                <p className="text-sm text-gray-500 mt-1">Manage vehicles for {tenant.name}</p>
+              </div>
+            </div>
+            <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+              <X className="w-6 h-6 text-gray-500" />
+            </button>
+          </div>
+
+          {/* Success/Error Notification Banner */}
+          {notification.show && (
+            <div className={`mx-6 mt-4 p-3 rounded-lg flex items-center gap-2 animate-in slide-in-from-top-2 ${
+              notification.type === 'success' 
+                ? 'bg-green-50 border border-green-200' 
+                : 'bg-red-50 border border-red-200'
+            }`}>
+              {notification.type === 'success' ? (
+                <CheckCircle className="w-5 h-5 text-green-600" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-red-600" />
+              )}
+              <p className={`text-sm ${notification.type === 'success' ? 'text-green-700' : 'text-red-700'}`}>
+                {notification.message}
+              </p>
+            </div>
+          )}
+
+          {/* Info Card */}
+          <div className="mx-6 mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <div className="flex items-start gap-3">
+              <div className="p-2 bg-blue-100 rounded-lg">
+                <Car className="w-5 h-5 text-blue-600" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-blue-800">Vehicle Registration</p>
+                <p className="text-sm text-blue-700">
+                  Registered vehicles will be whitelisted for parking access. 
+                  {vehicles.length > 0 && ` Currently ${vehicles.length} vehicle${vehicles.length !== 1 ? 's' : ''} registered.`}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Add Vehicle Form */}
+          <div className="p-6 border-b border-gray-200">
+            <h3 className="text-sm font-semibold text-gray-700 mb-4">Add New Vehicle</h3>
+            <form onSubmit={handleAddVehicle} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Plate Number *</label>
+                  <input
+                    required
+                    type="text"
+                    placeholder="ABC-1234"
+                    value={plateForm.plate_number}
+                    onChange={e => setPlateForm({...plateForm, plate_number: e.target.value.toUpperCase()})}
+                    className={`w-full px-4 py-2.5 border rounded-lg text-sm font-mono uppercase focus:ring-2 focus:ring-blue-600 ${errors.plate_number ? 'border-red-500' : 'border-gray-300'}`}
+                  />
+                  {errors.plate_number && <p className="text-red-500 text-xs mt-1">{errors.plate_number}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Vehicle Type *</label>
+                  <select
+                    required
+                    value={plateForm.type_id}
+                    onChange={e => setPlateForm({...plateForm, type_id: e.target.value})}
+                    className={`w-full px-4 py-2.5 border rounded-lg text-sm focus:ring-2 focus:ring-blue-600 ${errors.type_id ? 'border-red-500' : 'border-gray-300'}`}
+                  >
+                    <option value="">Select Type</option>
+                    {vehicleTypes.map(vt => (
+                      <option key={vt.type_id} value={vt.type_id}>
+                        {vt.type_name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.type_id && <p className="text-red-500 text-xs mt-1">{errors.type_id}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Brand</label>
+                  <input
+                    type="text"
+                    placeholder="Toyota, Honda, etc."
+                    value={plateForm.brand}
+                    onChange={e => setPlateForm({...plateForm, brand: e.target.value})}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
+                  <input
+                    type="text"
+                    placeholder="Camry, Civic, etc."
+                    value={plateForm.model}
+                    onChange={e => setPlateForm({...plateForm, model: e.target.value})}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Color</label>
+                  <input
+                    type="text"
+                    placeholder="White, Black, Silver, etc."
+                    value={plateForm.color}
+                    onChange={e => setPlateForm({...plateForm, color: e.target.value})}
+                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={isSaving}
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+                  >
+                    {isSaving ? <><Loader2 className="w-4 h-4 animate-spin" /> Adding...</> : <><Plus className="w-4 h-4" /> Add Vehicle</>}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          {/* Vehicle List */}
+          <div className="flex-1 overflow-y-auto p-6">
+            <h3 className="text-sm font-semibold text-gray-700 mb-4">Registered Vehicles ({vehicles.length})</h3>
+            {isLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+              </div>
+            ) : vehicles.length === 0 ? (
+              <div className="text-center py-12 bg-gray-50 rounded-lg">
+                <Car className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                <p className="text-gray-500">No vehicles registered yet</p>
+                <p className="text-sm text-gray-400 mt-1">Add a vehicle using the form above</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {vehicles.map(v => (
+                  <div key={v.plate_number} className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="p-2 bg-gray-100 rounded-lg">
+                        <Car size={20} className="text-gray-600" />
+                      </div>
+                      <div>
+                        <p className="font-mono font-bold text-gray-800">{v.plate_number}</p>
+                        <p className="text-sm text-gray-500">
+                          {v.type_name} • {v.brand} {v.model} {v.color ? `(${v.color})` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleRemoveClick(v.plate_number, `${v.brand} ${v.model}`)}
+                      disabled={isRemoving}
+                      className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                      title="Remove vehicle"
+                    >
+                      {isRemoving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 size={18} />}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="flex justify-end p-6 border-t border-gray-200 bg-white shrink-0">
+            <button
+              onClick={onClose}
+              className="px-6 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Confirmation Modal for Remove */}
+      {confirmRemove.show && (
+        <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-[60]">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6">
+            <div className="text-center">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+                <AlertCircle className="h-6 w-6 text-red-600" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Remove Vehicle</h3>
+              <p className="text-sm text-gray-500 mb-4">
+                Are you sure you want to remove vehicle <span className="font-mono font-bold">{confirmRemove.plate}</span>?
+                <br />
+                <span className="text-xs text-gray-400">This action cannot be undone.</span>
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setConfirmRemove({ show: false, plate: '', vehicleName: '' })}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmRemove}
+                  className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   );
 };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 // 3. Staff Modal (Redesigned)
 interface StaffModalProps {
   isOpen: boolean;
@@ -428,8 +819,11 @@ interface StaffModalProps {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff, loading }) => {
   const [formData, setFormData] = useState({
     name: '',
@@ -440,8 +834,11 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
   const [errors, setErrors] = useState<Record<string, string>>({});
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   useEffect(() => {
     if (staff) {
       setFormData({
@@ -462,8 +859,11 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
   }, [staff, isOpen]);
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = 'Name is required';
@@ -477,14 +877,18 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validateForm()) onSave(formData);
   };
 
 
+<<<<<<< HEAD
 
 
   if (!isOpen) return null;
@@ -492,6 +896,11 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
 
 
 
+=======
+  if (!isOpen) return null;
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   return (
     <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -514,7 +923,10 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
           </button>
         </div>
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
@@ -557,7 +969,10 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
             </div>
           )}
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
             <button type="button" onClick={onClose} className="px-6 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
               Cancel
@@ -573,8 +988,11 @@ const StaffModal: React.FC<StaffModalProps> = ({ isOpen, onClose, onSave, staff,
 };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 // 4. Tenant Modal (Redesigned)
 interface TenantModalProps {
   isOpen: boolean;
@@ -585,8 +1003,11 @@ interface TenantModalProps {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tenant, loading }) => {
   const [formData, setFormData] = useState({
     name: '',
@@ -597,8 +1018,11 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
   const [errors, setErrors] = useState<Record<string, string>>({});
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   useEffect(() => {
     if (tenant) {
       setFormData({
@@ -619,8 +1043,11 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
   }, [tenant, isOpen]);
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = 'Tenant name is required';
@@ -634,14 +1061,18 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validateForm()) onSave(formData);
   };
 
 
+<<<<<<< HEAD
 
 
   if (!isOpen) return null;
@@ -649,6 +1080,11 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
 
 
 
+=======
+  if (!isOpen) return null;
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   return (
     <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -671,7 +1107,10 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
           </button>
         </div>
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Tenant Name *</label>
@@ -714,7 +1153,10 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
             </div>
           )}
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
             <button type="button" onClick={onClose} className="px-6 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
               Cancel
@@ -730,8 +1172,11 @@ const TenantModal: React.FC<TenantModalProps> = ({ isOpen, onClose, onSave, tena
 };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 // 5. Contract Modal (Redesigned)
 interface ContractModalProps {
   isOpen: boolean;
@@ -743,8 +1188,11 @@ interface ContractModalProps {
 }
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, contract, tenants, loading }) => {
   const [formData, setFormData] = useState({
     tenant_id: '',
@@ -757,8 +1205,11 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   useEffect(() => {
     if (contract) {
       setFormData({
@@ -788,8 +1239,11 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
   }, [contract, isOpen]);
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     if (!formData.tenant_id) newErrors.tenant_id = 'Tenant is required';
@@ -811,8 +1265,11 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validateForm()) {
@@ -821,6 +1278,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
   };
 
 
+<<<<<<< HEAD
 
 
   if (!isOpen) return null;
@@ -828,6 +1286,11 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
 
 
 
+=======
+  if (!isOpen) return null;
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   return (
     <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -850,7 +1313,10 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
           </button>
         </div>
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Tenant *</label>
@@ -926,6 +1392,7 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
             </div>
           </div>
 
+<<<<<<< HEAD
 
           {contract && (
             <div>
@@ -947,6 +1414,27 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
           )}
 
 
+=======
+          {contract && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({...formData, status: e.target.value})}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+                <option value="Pending">Pending</option>
+                <option value="Expired">Expired</option>
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                Note: Contract status will be automatically updated based on dates when set to Active
+              </p>
+            </div>
+          )}
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
             <button type="button" onClick={onClose} className="px-6 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
               Cancel
@@ -962,8 +1450,11 @@ const ContractModal: React.FC<ContractModalProps> = ({ isOpen, onClose, onSave, 
 };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 // --- MAIN COMPONENT ---
 const StaffTenants = () => {
   const navigate = useNavigate();
@@ -973,8 +1464,11 @@ const StaffTenants = () => {
   const [modalLoading, setModalLoading] = useState(false);
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // Data states
   const [staff, setStaff] = useState<Staff[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -989,8 +1483,11 @@ const StaffTenants = () => {
   });
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // Modal states
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [isTenantModalOpen, setIsTenantModalOpen] = useState(false);
@@ -1003,8 +1500,11 @@ const StaffTenants = () => {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // Notification state
   const [notification, setNotification] = useState<{
     isOpen: boolean;
@@ -1019,8 +1519,11 @@ const StaffTenants = () => {
   });
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // Fetch data based on active tab
   useEffect(() => {
     if (activeTab === 'staff') {
@@ -1034,6 +1537,7 @@ const StaffTenants = () => {
   }, [activeTab, searchQuery]);
 
 
+<<<<<<< HEAD
 
 
   const API_BASE = '/api/staff-tenants';
@@ -1041,6 +1545,11 @@ const StaffTenants = () => {
 
 
 
+=======
+  const API_BASE = '/api/staff-tenants';
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const fetchStaff = async () => {
     try {
       setLoading(true);
@@ -1059,8 +1568,11 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const fetchTenants = async () => {
     try {
       setLoading(true);
@@ -1079,8 +1591,11 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const fetchContracts = async () => {
     try {
       setLoading(true);
@@ -1099,8 +1614,11 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const fetchStats = async () => {
     try {
       const token = sessionStorage.getItem('token');
@@ -1113,15 +1631,21 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const showNotification = (title: string, message: string, type: 'success' | 'error') => {
     setNotification({ isOpen: true, title, message, type });
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // --- UNIVERSAL HANDLERS ---
   const handleManageAllocations = (item: any) => {
     setSelectedTenant({
@@ -1135,8 +1659,11 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const handleManageVehicles = (item: any) => {
     setSelectedTenant({
       tenant_id: item.tenant_id || item.staff_id,
@@ -1149,23 +1676,32 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // Handlers for Staff
   const handleAddStaff = () => { setSelectedStaff(null); setIsStaffModalOpen(true); };
   const handleEditStaff = (staff: Staff) => { setSelectedStaff(staff); setIsStaffModalOpen(true); };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   const handleSaveStaff = async (staffData: any) => {
     try {
       setModalLoading(true);
       const token = sessionStorage.getItem('token');
       const url = selectedStaff ? `${API_BASE}/${selectedStaff.staff_id}` : `${API_BASE}/`;
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
       const response = await fetch(url, {
         method: selectedStaff ? 'PUT' : 'POST',
@@ -1175,8 +1711,11 @@ const StaffTenants = () => {
       const data = await response.json();
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
       if (data.success) {
         await fetchStaff();
         setIsStaffModalOpen(false);
@@ -1192,14 +1731,20 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // Handlers for Tenants
   const handleAddTenant = () => { setSelectedTenant(null); setIsTenantModalOpen(true); };
   const handleEditTenant = (tenant: Tenant) => { setSelectedTenant(tenant); setIsTenantModalOpen(true); };
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
   const handleSaveTenant = async (tenantData: any) => {
     try {
@@ -1207,8 +1752,11 @@ const StaffTenants = () => {
       const token = sessionStorage.getItem('token');
       const url = selectedTenant ? `${API_BASE}/${selectedTenant.tenant_id}` : `${API_BASE}/`;
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
       const response = await fetch(url, {
         method: selectedTenant ? 'PUT' : 'POST',
@@ -1218,8 +1766,11 @@ const StaffTenants = () => {
       const data = await response.json();
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
       if (data.success) {
         await fetchTenants();
         setIsTenantModalOpen(false);
@@ -1235,14 +1786,20 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   // Handlers for Contracts
   const handleAddContract = () => { setSelectedContract(null); setIsContractModalOpen(true); };
   const handleEditContract = (contract: Contract) => { setSelectedContract(contract); setIsContractModalOpen(true); };
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
   const handleSaveContract = async (contractData: any) => {
     try {
@@ -1250,8 +1807,11 @@ const StaffTenants = () => {
       const token = sessionStorage.getItem('token');
       const url = selectedContract ? `${API_BASE}/contracts/${selectedContract.contract_id}` : `${API_BASE}/contracts`;
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
 
       const response = await fetch(url, {
         method: selectedContract ? 'PUT' : 'POST',
@@ -1261,8 +1821,11 @@ const StaffTenants = () => {
       const data = await response.json();
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
       if (data.success) {
         await fetchContracts();
         setIsContractModalOpen(false);
@@ -1278,8 +1841,11 @@ const StaffTenants = () => {
   };
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
   return (
     <Layout>
       <PageWrapper>
@@ -1314,8 +1880,11 @@ const StaffTenants = () => {
           </div>
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
           {/* Header and Tabs */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div className="flex gap-1 bg-slate-100 p-1.5 rounded-2xl w-fit border border-slate-200">
@@ -1331,8 +1900,11 @@ const StaffTenants = () => {
             </div>
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
             <button
               onClick={() => {
                 if (activeTab === 'staff') handleAddStaff();
@@ -1347,8 +1919,11 @@ const StaffTenants = () => {
           </div>
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
           {/* Search Bar */}
           <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-6">
             <div className="relative">
@@ -1364,8 +1939,11 @@ const StaffTenants = () => {
           </div>
 
 
+<<<<<<< HEAD
 
 
+=======
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
           {/* Table Container */}
           <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
             {loading ? (
@@ -1500,6 +2078,7 @@ const StaffTenants = () => {
         </div>
 
 
+<<<<<<< HEAD
 
 
         {/* --- MODALS --- */}
@@ -1516,6 +2095,20 @@ const StaffTenants = () => {
 
 
 
+=======
+        {/* --- MODALS --- */}
+        <StaffModal isOpen={isStaffModalOpen} onClose={() => setIsStaffModalOpen(false)} onSave={handleSaveStaff} staff={selectedStaff} loading={modalLoading} />
+        <TenantModal isOpen={isTenantModalOpen} onClose={() => setIsTenantModalOpen(false)} onSave={handleSaveTenant} tenant={selectedTenant as Tenant} loading={modalLoading} />
+        <ContractModal isOpen={isContractModalOpen} onClose={() => setIsContractModalOpen(false)} onSave={handleSaveContract} contract={selectedContract} tenants={tenants} loading={modalLoading} />
+       
+        {/* Visual Map Assigner */}
+        <TenantMapAssigner isOpen={isAllocationModalOpen} onClose={() => setIsAllocationModalOpen(false)} tenant={selectedTenant as Tenant} />
+       
+        {/* Vehicle Plate Assigner */}
+        <VehicleManagerModal isOpen={isVehicleModalOpen} onClose={() => setIsVehicleModalOpen(false)} tenant={selectedTenant as Tenant} />
+
+
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
         <NotificationModal isOpen={notification.isOpen} onClose={() => setNotification({ ...notification, isOpen: false })} title={notification.title} message={notification.message} type={notification.type} />
       </PageWrapper>
     </Layout>
@@ -1523,6 +2116,10 @@ const StaffTenants = () => {
 };
 
 
+<<<<<<< HEAD
 
 
 export default StaffTenants;
+=======
+export default StaffTenants;
+>>>>>>> c054a0000586b42e27d352e60491f1388db2c191
